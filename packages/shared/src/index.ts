@@ -10,3 +10,5 @@ export * from "./hostApp";
 export * from "./lanMouse";
 export * from "./pcMode";
 export * from "./cleanup";
+export * from "./workModeIdle";
+export * from "./workModeIdleDryRun";
