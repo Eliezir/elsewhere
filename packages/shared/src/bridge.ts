@@ -1,4 +1,5 @@
 import type { CleanupPreview } from "./cleanup";
+import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
 import type { MoveProgress, MoveRequest, MoveResult, TwinSyncInput, TwinSyncResult } from "./move";
@@ -45,6 +46,8 @@ export const IPC = {
   cleanupPreview: "vm:cleanup-preview",
   vmStorage: "vm:storage",
   macStorage: "storage:mac",
+  getPcModeSelection: "local:pc-mode:read",
+  setPcModeSelection: "local:pc-mode:set",
   idleSleepPreview: "shutdown:preview",
   shutdownStatus: "shutdown:status",
   hostApp: "host:app",
@@ -96,6 +99,8 @@ export interface Api {
   controlLanMouse(input: LanMouseInput): Promise<LanMouseStatus>;
   sendTestNotification(): Promise<boolean>;
   controlHostApp(input: HostAppInput): Promise<HostAppResult>;
+  getPcModeSelection(): Promise<PcModeSelection>;
+  setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
   getIdleSleepPreview(input: ShutdownTarget): Promise<IdleSleepPreview>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;

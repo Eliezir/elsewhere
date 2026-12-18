@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
 import { TAILSCALE_APP } from "./config";
 import { DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, WakeInputSchema, RemoteT3InputSchema, type DeleteResult, type MoveResult } from "@vmc/shared";
 import { runMove, writeMoveRecord, defaultRecordDir } from "./services/move/flow";
@@ -21,6 +21,7 @@ import { lanMouse } from "./services/lanMouse";
 import { sendTestNotification } from "./services/notifications";
 import { startGamingMode } from "./services/pcMode";
 import { powerAction } from "./services/power";
+import { createPcModeSelectionStore } from "./services/pcModeSelection";
 import { getIdleSleepPreview } from "./services/idleSleepPreview";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
 import { deleteWorktree, prune } from "./services/cleanup";
@@ -85,6 +86,9 @@ export function registerIpc(actions: IpcActions): void {
     return controlHostApp(parsed.target, parsed.action);
   });
   ipcMain.handle(IPC.macStorage, () => getMacStorage());
+  const pcMode = createPcModeSelectionStore(process.platform, app.getPath("userData"));
+  ipcMain.handle(IPC.getPcModeSelection, () => pcMode.get());
+  ipcMain.handle(IPC.setPcModeSelection, (_event, mode: unknown) => pcMode.set(mode));
   ipcMain.handle(IPC.idleSleepPreview, (_event, input: unknown) => getIdleSleepPreview(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownStatus, (_event, input: unknown) => getShutdownStatus(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownArm, (_event, input: unknown) => {

@@ -52,7 +52,7 @@ it("does not touch any source on a non-Windows system", async () => {
 
 it.each([
   [null, "missing"], ["", "invalid"], ['{"version":99,"mode":"work"}', "invalid"],
-  ['{"version":1,"mode":"transitioning"}', "transitioning"], ['{"version":1,"mode":"unknown"}', "invalid"],
+  ['{"version":1,"mode":"transitioning"}', "transitioning"], ['{"version":1,"mode":"unknown"}', "unknown"],
 ])("parses versioned mode records conservatively", (input, output) => {
   expect(parseModeRecord(input)).toBe(output);
 });

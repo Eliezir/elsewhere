@@ -36,6 +36,7 @@
 - Optional **shut down or sleep when idle**: a watcher on the machine that does nothing while a build, agent or dev server is busy.
 
 **Gaming mode**
+- In Elsewhere on Windows, Settings can save this PC’s local Work/Game/Unknown selection. It does not change WSL or power and is separate from the Mac Gaming Mode action.
 - Stops the development environment on the PC so it is free for games, and returns to dev mode on its own the next time the PC starts.
 - Hold to start. It declines to switch while something is still running.
 
