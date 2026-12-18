@@ -10,6 +10,8 @@ import { enabledProfiles, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
 
+import { cleanupCheckKey, countsAsWeeklyCheck, readCleanupCheck, saveCleanupCheck, weeklyCleanupStatus } from "@/lib/weeklyCleanup";
+
 const DAY = 24 * 3600 * 1000;
 const TOP = 8;
 const GIGABYTE = 1024 ** 3;
@@ -101,22 +103,36 @@ function CleanupPreview({ host, user }: { host: string; user: string }) {
     retry: false,
   });
   const result = !preview.isFetching && !preview.isError ? preview.data : undefined;
+  const checkKey = cleanupCheckKey(target.host, target.user);
+  const [recent, setRecent] = useState<{ key: string; at: number } | null>(null);
+  const check = weeklyCleanupStatus(recent?.key === checkKey ? String(recent.at) : readCleanupCheck(checkKey), Date.now());
+  const checkCaches = async () => {
+    const scan = await preview.refetch();
+    if (scan.isSuccess && countsAsWeeklyCheck(scan.data)) {
+      saveCleanupCheck(checkKey, scan.dataUpdatedAt);
+      setRecent({ key: checkKey, at: scan.dataUpdatedAt });
+    }
+  };
   return (
     <section className="mt-4 border-t border-[var(--hairline)] pt-3 text-xs" aria-label="Cleanup preview">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium">Cleanup preview</h3>
-        <Button className="!py-1" disabled={preview.isFetching || !VmTargetSchema.safeParse(target).success} onClick={() => void preview.refetch()}>
+        <Button className="!py-1" disabled={preview.isFetching || !VmTargetSchema.safeParse(target).success} onClick={() => void checkCaches()}>
           {preview.isFetching ? "Checking…" : "Check caches"}
         </Button>
       </div>
       <p className="mt-1 text-[var(--text-secondary)]">Checks known WSL cache folders only. Nothing is deleted or scheduled.</p>
+      <p className="mt-1 text-[var(--text-secondary)]">
+        {check.due ? "Weekly check due." : "Weekly check up to date."}{" "}
+        {check.lastCheck === null ? "No completed check recorded." : `Last complete check: ${new Date(check.lastCheck).toLocaleString()}.`}
+      </p>
       <div className="mt-2" aria-live="polite">
         {preview.isError && !preview.isFetching && <p>Cache check unavailable.</p>}
         {result?.status === "unavailable" && <p>{result.reason}</p>}
         {result?.status === "ready" && (
           <>
             <p className="text-[var(--text-secondary)]">
-              Approximate disk usage, not guaranteed space savings. Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}.
+              Approximate WSL cache usage, not guaranteed free space on the Windows disk. Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}.
             </p>
             {result.caches.every((cache) => cache.state === "missing") ? (
               <p className="mt-2">None of the listed cache folders were found.</p>
