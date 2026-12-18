@@ -1,3 +1,4 @@
+import { getNativeWorkModeDiagnostic } from "./services/workModeHostNative";
 import { stopAllForwards } from "./services/forwards";
 import { startDiskWatch, stopDiskWatch } from "./services/diskWatch";
 import { getForwardConfig, startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
@@ -99,6 +100,12 @@ function syncTray(popover: BrowserWindow): void {
 }
 
 void app.whenReady().then(async () => {
+  if (process.argv.includes("--work-mode-diagnostic")) {
+    const report = await getNativeWorkModeDiagnostic(userDataPath).catch(() => ({ status: "unavailable" }));
+    process.stdout.write(JSON.stringify(report) + "\n", () => app.exit());
+    return;
+  }
+
   powerMonitor.on("shutdown", () => {
     quitRequested = true;
   });
