@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Segmented, SliderRow, ToggleRow } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
@@ -23,6 +23,12 @@ export function ShutdownCard({ index }: { index: number }) {
   const target = { host: profile.host.trim(), user: profile.user.trim() };
   const status = useShutdownStatus(profile.host, profile.user);
   const queryClient = useQueryClient();
+  const preview = useQuery({
+    queryKey: ["idle-sleep-preview", target.host, target.user],
+    queryFn: () => window.api.getIdleSleepPreview({ target }),
+    enabled: false,
+    retry: false,
+  });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const state = status.data?.state ?? "off";
@@ -47,6 +53,29 @@ export function ShutdownCard({ index }: { index: number }) {
 
   return (
     <Tile className="col-span-6" index={index} title={`${sleeping ? "Sleep" : "Shut down"} ${profile.name} when idle`} action={<Pill tone={state === "counting-down" ? "warn" : armed ? "ok" : "neutral"}>{pill}</Pill>}>
+      <div className="mb-3 border-b border-current/10 pb-3 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-medium">Idle sleep preview</h3>
+          <button type="button" className="rounded border border-current/20 px-2 py-1 disabled:opacity-50"
+            disabled={!target.host || !target.user || preview.isFetching}
+            onClick={() => void preview.refetch()}>
+            {preview.isFetching ? "Checking…" : "Check now"}
+          </button>
+        </div>
+        <p className="mt-1 text-[var(--text-secondary)]">Read-only snapshot. It never arms or triggers a power action.</p>
+        <div aria-live="polite">
+          {preview.isError && !preview.isFetching && <p className="mt-1">Couldn't check activity. No sleep decision.</p>}
+          {preview.data && !preview.isFetching && !preview.isError && (
+            <div className="mt-1">
+              <strong>{preview.data.decision === "stay-awake" ? "Would stay awake" : "Not enough information to recommend sleep"}</strong>
+              <p className="mt-1 text-[var(--text-secondary)]">Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                {preview.data.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
       <div className="pb-2">
         <Segmented id="idle-mode" label="When idle" options={MODES} value={settings.shutdownMode} onChange={(value) => update({ shutdownMode: value })} />
       </div>

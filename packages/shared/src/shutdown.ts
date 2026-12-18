@@ -26,3 +26,8 @@ export const ShutdownStatusSchema = z.object({
   secondsLeft: z.number().nullable(),
 });
 export type ShutdownStatus = z.infer<typeof ShutdownStatusSchema>;
+
+export type IdleSleepPreview = {
+  decision: "stay-awake" | "unknown";
+  reasons: string[];
+};
