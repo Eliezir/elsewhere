@@ -2,7 +2,8 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { powerMonitor } from "electron";
-import { readBoundedModeRecord } from "./pcModeSelection";
+import { createWorkModeHostWatch } from "./workModeHostWatch";
+import { createPcModeSelectionStore, readBoundedModeRecord } from "./pcModeSelection";
 import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiagnostic";
 
 function listRunningWsl(): Promise<string> {
@@ -23,4 +24,75 @@ export function getNativeWorkModeDiagnostic(userData: string): Promise<WorkModeH
     readWindowsIdleState: (threshold) => powerMonitor.getSystemIdleState(threshold),
     listRunningWsl,
   });
+}
+
+
+/** Opt-in foreground loop. Never used by normal desktop startup. */
+export function runNativeWorkModeWatch(userData: string, write: (line: string) => void, exit: () => void): void {
+  if (process.platform !== "win32") {
+    write(JSON.stringify({ status: "unsupported" }));
+    exit();
+    return;
+  }
+  const store = createPcModeSelectionStore(process.platform, userData);
+  const watcher = createWorkModeHostWatch({
+    nowMs: () => Math.floor(performance.now()),
+    readModeSelection: store.get,
+    readWindowsIdleState: (threshold) => powerMonitor.getSystemIdleState(threshold),
+    listRunningWsl,
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  let suspended = false;
+  let previous = "";
+  let generation = 0;
+
+  async function tick(): Promise<void> {
+    const tickGeneration = generation;
+    if (stopped || suspended) return;
+    const sample = await watcher.sample();
+    if (stopped || suspended || generation !== tickGeneration) return;
+    if (sample !== null) {
+      const line = JSON.stringify(sample);
+      if (line !== previous) {
+        previous = line;
+        write(line);
+      }
+    }
+    timer = setTimeout(() => void tick(), 5_000);
+  }
+
+  const suspend = () => {
+    suspended = true;
+    generation++;
+    clearTimeout(timer);
+    watcher.reset();
+    previous = "";
+    write(JSON.stringify({ status: "dry-run", decision: "hold", reason: "suspended" }));
+  };
+  const resume = () => {
+    suspended = false;
+    generation++;
+    clearTimeout(timer);
+    watcher.reset();
+    previous = "";
+    void tick();
+  };
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+    watcher.stop();
+    powerMonitor.removeListener("suspend", suspend);
+    powerMonitor.removeListener("resume", resume);
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+    exit();
+  };
+
+  powerMonitor.on("suspend", suspend);
+  powerMonitor.on("resume", resume);
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  void tick();
 }

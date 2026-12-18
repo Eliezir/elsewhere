@@ -4,8 +4,8 @@ const RECENT_INPUT_SECONDS = 60;
 const MODES = ["work", "game", "transitioning", "unknown"] as const;
 type RecordedMode = typeof MODES[number];
 type ModeRecord = RecordedMode | "missing" | "invalid" | "unavailable";
-type WindowsInput = "recent" | "idle-or-locked" | "unknown";
-type WslListing = "empty-response" | "reported-entries" | "unavailable";
+export type WindowsInput = "recent" | "idle-or-locked" | "unknown";
+export type WslListing = "empty-response" | "reported-entries" | "unavailable";
 
 interface Sources {
   platform: string;
@@ -37,19 +37,27 @@ export function parseModeRecord(text: string | null): ModeRecord {
   }
 }
 
+export function classifyWindowsInput(readIdleState: (thresholdSeconds: number) => string): WindowsInput {
+  try {
+    const state = readIdleState(RECENT_INPUT_SECONDS);
+    if (state === "active") return "recent";
+    if (state === "idle" || state === "locked") return "idle-or-locked";
+  } catch {
+    // An inaccessible interactive session is not idle.
+  }
+  return "unknown";
+}
+
+export function classifyWslListing(stdout: string): WslListing {
+  return stdout.replace(/\0/g, "").trim() ? "reported-entries" : "empty-response";
+}
+
 /** Reads one Windows-local diagnostic; incomplete native coverage cannot establish idle. */
 export async function inspectWorkModeHost(source: Sources): Promise<WorkModeHostReport> {
   if (source.platform !== "win32") return { status: "unsupported" };
 
   const windowsAt = source.nowMs();
-  let windowsInput: WindowsInput = "unknown";
-  try {
-    const state = source.readWindowsIdleState(RECENT_INPUT_SECONDS);
-    if (state === "active") windowsInput = "recent";
-    else if (state === "idle" || state === "locked") windowsInput = "idle-or-locked";
-  } catch {
-    // An inaccessible interactive session is not idle.
-  }
+  const windowsInput = classifyWindowsInput(source.readWindowsIdleState);
 
   const [record, listing] = await Promise.allSettled([
     Promise.resolve().then(() => source.readModeRecord()),
@@ -57,7 +65,7 @@ export async function inspectWorkModeHost(source: Sources): Promise<WorkModeHost
   ]);
   const modeRecord: ModeRecord = record.status === "fulfilled" ? parseModeRecord(record.value) : "unavailable";
   const wslListing: WslListing = listing.status === "fulfilled"
-    ? listing.value.replace(/\0/g, "").trim() ? "reported-entries" : "empty-response"
+    ? classifyWslListing(listing.value)
     : "unavailable";
   const now = source.nowMs();
   const readout: Omit<WorkModeIdleObservation, "nowMs"> = {
