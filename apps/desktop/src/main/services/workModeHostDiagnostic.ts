@@ -1,7 +1,7 @@
 import { createWorkModeIdleDryRun, type WorkModeIdleObservation } from "@vmc/shared";
 
 const RECENT_INPUT_SECONDS = 60;
-const MODES = ["work", "game", "transitioning"] as const;
+const MODES = ["work", "game", "transitioning", "unknown"] as const;
 type RecordedMode = typeof MODES[number];
 type ModeRecord = RecordedMode | "missing" | "invalid" | "unavailable";
 type WindowsInput = "recent" | "idle-or-locked" | "unknown";
