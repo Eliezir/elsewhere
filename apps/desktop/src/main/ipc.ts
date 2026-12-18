@@ -20,6 +20,7 @@ import { lanMouse } from "./services/lanMouse";
 import { sendTestNotification } from "./services/notifications";
 import { startGamingMode } from "./services/pcMode";
 import { powerAction } from "./services/power";
+import { getIdleSleepPreview } from "./services/idleSleepPreview";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
 import { deleteWorktree, prune } from "./services/cleanup";
 import { clearCustomIcon, getProjectIcons, saveCustomIcon } from "./services/projectIcon";
@@ -82,6 +83,7 @@ export function registerIpc(actions: IpcActions): void {
     return controlHostApp(parsed.target, parsed.action);
   });
   ipcMain.handle(IPC.macStorage, () => getMacStorage());
+  ipcMain.handle(IPC.idleSleepPreview, (_event, input: unknown) => getIdleSleepPreview(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownStatus, (_event, input: unknown) => getShutdownStatus(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownArm, (_event, input: unknown) => {
     const parsed = ShutdownArmSchema.parse(input);

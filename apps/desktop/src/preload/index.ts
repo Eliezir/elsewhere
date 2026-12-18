@@ -23,6 +23,7 @@ const api: Api = {
   controlLanMouse: (input) => ipcRenderer.invoke(IPC.lanMouse, input),
   sendTestNotification: () => ipcRenderer.invoke(IPC.notifyTest),
   controlHostApp: (input) => ipcRenderer.invoke(IPC.hostApp, input),
+  getIdleSleepPreview: (input) => ipcRenderer.invoke(IPC.idleSleepPreview, input),
   getShutdownStatus: (input) => ipcRenderer.invoke(IPC.shutdownStatus, input),
   armShutdown: (input) => ipcRenderer.invoke(IPC.shutdownArm, input),
   disarmShutdown: (input) => ipcRenderer.invoke(IPC.shutdownDisarm, input),

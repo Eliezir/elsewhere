@@ -4,7 +4,7 @@ import type { MoveProgress, MoveRequest, MoveResult, TwinSyncInput, TwinSyncResu
 import type { HostAppInput, HostAppResult } from "./hostApp";
 import type { LanMouseInput, LanMouseStatus } from "./lanMouse";
 import type { GamingInput, GamingResult, PowerInput } from "./pcMode";
-import type { ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
+import type { IdleSleepPreview, ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
 import type { AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeInput, WakeResult } from "./ports";
 import type { T3Threads, ToolOpenInput, ToolOpenResult, RemoteT3Input, RemoteT3Result, ToolsInfo, DeleteRequest, DeleteResult, IconChoiceResult, IconInput, ProjectIcons, PruneInput, PruneResult, SizeInput, SizeResult, VmInput, VmSnapshot, Worktree, TerminalInput } from "./worktree";
 
@@ -43,6 +43,7 @@ export const IPC = {
   linkChanged: "vm:link-changed",
   vmStorage: "vm:storage",
   macStorage: "storage:mac",
+  idleSleepPreview: "shutdown:preview",
   shutdownStatus: "shutdown:status",
   hostApp: "host:app",
   notifyTest: "app:notify-test",
@@ -92,6 +93,7 @@ export interface Api {
   controlLanMouse(input: LanMouseInput): Promise<LanMouseStatus>;
   sendTestNotification(): Promise<boolean>;
   controlHostApp(input: HostAppInput): Promise<HostAppResult>;
+  getIdleSleepPreview(input: ShutdownTarget): Promise<IdleSleepPreview>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;
   disarmShutdown(input: ShutdownTarget): Promise<ShutdownStatus>;

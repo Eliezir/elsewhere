@@ -32,6 +32,7 @@
 **Power**
 - **Wake** sends a Wake-on-LAN packet when the machine is asleep or off. It needs the machine's MAC address in Settings and Wake-on-LAN enabled on the PC.
 - **Sleep**, **Shut down** and **Restart** run over SSH. Each one is a **press and hold**, so a stray click never ends a session.
+- **Idle sleep preview** checks the current WSL activity snapshot without starting the idle watcher or taking a power action. It reports detected activity or leaves the decision unknown; it does not verify Windows input, games, remote sessions, or elapsed idle time.
 - Optional **shut down or sleep when idle**: a watcher on the machine that does nothing while a build, agent or dev server is busy.
 
 **Gaming mode**
