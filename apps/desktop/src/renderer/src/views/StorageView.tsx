@@ -1,12 +1,12 @@
-import type { UseQueryResult } from "@tanstack/react-query";
-import type { VmStorage } from "@vmc/shared";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { CLEANUP_CACHES, VmTargetSchema, type VmStorage } from "@vmc/shared";
 import { useEffect, useState } from "react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
 import { useHostStorage, useMacStorage } from "@/data/hooks";
 import { formatBytes } from "@/lib/format";
-import { enabledProfiles } from "@/lib/hosts";
+import { enabledProfiles, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
 
@@ -19,9 +19,10 @@ interface CardProps {
   name: string;
   index: number;
   query: UseQueryResult<VmStorage>;
+  cleanup?: React.ReactNode;
 }
 
-function HostCard({ id, name, index, query }: CardProps) {
+function HostCard({ id, name, index, query, cleanup }: CardProps) {
   const [settings] = useSettings();
   const [samples, setSamples] = useState<StorageSample[]>(() => loadHistory()[id] ?? []);
   const data = query.data;
@@ -81,6 +82,7 @@ function HostCard({ id, name, index, query }: CardProps) {
           </ul>
         </>
       )}
+      {cleanup}
     </Tile>
   );
 }
@@ -90,9 +92,56 @@ function MacCard() {
   return <HostCard id="mac" name="This Mac" index={0} query={query} />;
 }
 
-function RemoteCard({ id, name, host, user, index }: { id: string; name: string; host: string; user: string; index: number }) {
+function CleanupPreview({ host, user }: { host: string; user: string }) {
+  const target = { host: host.trim(), user: user.trim() };
+  const preview = useQuery({
+    queryKey: ["cleanup-preview", target.host, target.user],
+    queryFn: () => window.api.getCleanupPreview({ target }),
+    enabled: false,
+    retry: false,
+  });
+  const result = !preview.isFetching && !preview.isError ? preview.data : undefined;
+  return (
+    <section className="mt-4 border-t border-[var(--hairline)] pt-3 text-xs" aria-label="Cleanup preview">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-medium">Cleanup preview</h3>
+        <Button className="!py-1" disabled={preview.isFetching || !VmTargetSchema.safeParse(target).success} onClick={() => void preview.refetch()}>
+          {preview.isFetching ? "Checking…" : "Check caches"}
+        </Button>
+      </div>
+      <p className="mt-1 text-[var(--text-secondary)]">Checks known WSL cache folders only. Nothing is deleted or scheduled.</p>
+      <div className="mt-2" aria-live="polite">
+        {preview.isError && !preview.isFetching && <p>Cache check unavailable.</p>}
+        {result?.status === "unavailable" && <p>{result.reason}</p>}
+        {result?.status === "ready" && (
+          <>
+            <p className="text-[var(--text-secondary)]">
+              Approximate disk usage, not guaranteed space savings. Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}.
+            </p>
+            {result.caches.every((cache) => cache.state === "missing") ? (
+              <p className="mt-2">None of the listed cache folders were found.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-white/5">
+                {result.caches.map((cache) => (
+                  <li key={cache.id} className="flex items-center justify-between gap-3 py-2">
+                    <span>{CLEANUP_CACHES[cache.id].label}<br /><code className="text-[var(--text-secondary)]">{CLEANUP_CACHES[cache.id].path}</code></span>
+                    <span className="shrink-0 tabular-nums">
+                      {cache.state === "measured" ? cache.bytes === 0 ? "0 B" : formatBytes(cache.bytes) : cache.state === "missing" ? "Not found" : "Not measured"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RemoteCard({ id, name, host, user, index, pc }: { id: string; name: string; host: string; user: string; index: number; pc: boolean }) {
   const query = useHostStorage(host, user);
-  return <HostCard id={id} name={name} index={index} query={query} />;
+  return <HostCard id={id} name={name} index={index} query={query} cleanup={pc ? <CleanupPreview host={host} user={user} /> : undefined} />;
 }
 
 export function StorageView() {
@@ -102,7 +151,7 @@ export function StorageView() {
     <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 xl:grid-cols-2">
       <MacCard />
       {hosts.map((profile, index) => (
-        <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} />
+        <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} />
       ))}
     </div>
   );

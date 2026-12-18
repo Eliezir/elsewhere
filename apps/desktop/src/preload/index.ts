@@ -16,6 +16,7 @@ const api: Api = {
   },
   setAppPrefs: (input) => ipcRenderer.invoke(IPC.appPrefs, input),
   setForwardConfig: (input) => ipcRenderer.invoke(IPC.forwardConfig, input),
+  getCleanupPreview: (input) => ipcRenderer.invoke(IPC.cleanupPreview, input),
   getVmStorage: (input) => ipcRenderer.invoke(IPC.vmStorage, input),
   getMacStorage: () => ipcRenderer.invoke(IPC.macStorage),
   powerAction: (input) => ipcRenderer.invoke(IPC.power, input),
