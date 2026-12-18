@@ -13,6 +13,7 @@ import { compareTwins } from "./services/move/twin";
 import { refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
+import { getCleanupPreview } from "./services/cleanupPreview";
 import { getVmStorage } from "./services/vmStorage";
 import { getMacStorage } from "./services/macStorage";
 import { controlHostApp } from "./services/hostApp";
@@ -67,6 +68,7 @@ export function registerIpc(actions: IpcActions): void {
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
+  ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => getCleanupPreview(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.vmStorage, (_event, input: unknown) => getVmStorage(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.power, (_event, input: unknown) => {
     const parsed = PowerInputSchema.parse(input);

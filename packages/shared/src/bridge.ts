@@ -1,3 +1,4 @@
+import type { CleanupPreview } from "./cleanup";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
 import type { MoveProgress, MoveRequest, MoveResult, TwinSyncInput, TwinSyncResult } from "./move";
@@ -41,6 +42,7 @@ export const IPC = {
   linkStatus: "vm:link-status",
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
+  cleanupPreview: "vm:cleanup-preview",
   vmStorage: "vm:storage",
   macStorage: "storage:mac",
   idleSleepPreview: "shutdown:preview",
@@ -86,6 +88,7 @@ export interface Api {
   getLinkStatus(): Promise<LinkStatus>;
   refreshLinkStatus(): Promise<LinkStatus>;
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
+  getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
   getVmStorage(input: VmStorageInput): Promise<VmStorage>;
   getMacStorage(): Promise<VmStorage>;
   powerAction(input: PowerInput): Promise<GamingResult>;

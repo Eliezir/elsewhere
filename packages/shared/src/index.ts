@@ -9,3 +9,4 @@ export * from "./shutdown";
 export * from "./hostApp";
 export * from "./lanMouse";
 export * from "./pcMode";
+export * from "./cleanup";

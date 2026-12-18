@@ -52,6 +52,7 @@
 **Worktrees and storage**
 - Send a worktree to the machine with its branch, unsaved changes (committed as a WIP commit) and Claude sessions, with paths rewritten, and bring it back. Sync only fast-forwards and never guesses when both sides changed.
 - Worktrees on both machines, labelled by origin (Conductor, T3 Code, Claude agent or manual), with stale and merged ones flagged.
+- **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage, never deletes anything or schedules cleanup, and does not scan Windows storage.
 - A Storage tab for what each machine spends on projects and caches, and a delete that asks which copy and needs a press and hold when changes would be lost.
 
 **More than one machine**
