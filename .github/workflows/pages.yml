@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["apps/site/**", ".github/workflows/pages.yml"]
+    paths: ["apps/site/**", "apps/desktop/src/renderer/src/assets/**", "docs/screenshots/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,8 +23,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - run: sh apps/site/build.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/site
+          path: apps/site/dist
       - id: deployment
         uses: actions/deploy-pages@v4

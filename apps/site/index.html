@@ -1,309 +1,128 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Elsewhere</title>
-  <meta name="description" content="Control your dev PC from your Mac. Wake, sleep, shut down or switch it to gaming mode, share your keyboard and mouse, and keep dev-server ports forwarded in the background." />
-  <meta name="theme-color" content="#0b0716" />
-  <meta property="og:title" content="Elsewhere" />
-  <meta property="og:description" content="Control your dev PC from your Mac: power, gaming mode, shared keyboard and mouse, and ports that just work." />
-  <meta property="og:image" content="https://eliezir.github.io/elsewhere/assets/social-preview.png" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://eliezir.github.io/elsewhere/" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="assets/icon.png" />
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Elsewhere by Done. — Build on your PC. Preview on your Mac.</title>
+  <meta name="description" content="Open WSL Electron projects in separate Mac windows with independent hot reload. Check running projects, SSH status and available disk space with Elsewhere by Done.">
+  <meta name="theme-color" content="#072f25">
+  <meta property="og:title" content="Elsewhere by Done.">
+  <meta property="og:description" content="Build on your PC. Preview on your Mac. Open WSL Electron renderers in separate windows over SSH.">
+  <meta property="og:image" content="https://eliezir.github.io/elsewhere/assets/social-preview.png">
+  <meta property="og:image:alt" content="Elsewhere by Done. Build on your PC. Preview on your Mac.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://eliezir.github.io/elsewhere/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preload" as="font" type="font/woff2" href="assets/caprasimo.woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
   <header class="nav">
     <div class="wrap">
-      <a class="brand" href="#top"><img src="assets/icon.png" alt="" />Elsewhere</a>
-      <nav class="nav-links">
-        <a class="hide-sm" href="#features">Features</a>
-        <a class="hide-sm" href="#how">How it works</a>
-        <a class="hide-sm" href="#download">Versions</a>
-        <a href="https://github.com/Eliezir/elsewhere">GitHub</a>
-        <a class="btn primary small" href="#download">Download</a>
+      <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="44" height="44">Elsewhere</a>
+      <nav id="navigation" class="nav-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#versions">Versions</a>
+        <a class="github" href="https://github.com/Eliezir/elsewhere">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.38c.6.1.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.38-1.34-1.75-1.34-1.75-1.09-.74.09-.73.09-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.1-.78.41-1.31.76-1.61-2.67-.31-5.47-1.34-5.47-5.94 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1-.32 3.3 1.23a11.4 11.4 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18a4.62 4.62 0 0 1 1.24 3.22c0 4.61-2.81 5.63-5.49 5.93.44.38.82 1.11.82 2.24v3.28c0 .32.21.69.82.58A12 12 0 0 0 12 .5Z"/></svg>
+          GitHub
+        </a>
       </nav>
+      <a class="btn small" href="#download">Download <span aria-hidden="true">↓</span></a>
+      <button class="menu-toggle" hidden aria-expanded="false" aria-controls="navigation" aria-label="Navigation menu" type="button">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero wrap">
-      <img class="icon" src="assets/icon.png" alt="Elsewhere app icon" />
-      <h1>Your dev PC,<br /><span>one click away</span>.</h1>
-      <p class="lead">A desktop app that connects your Mac to the machine you build on. See if it is online, wake it, put it to sleep or shut it down, switch it to gaming mode, share your keyboard and mouse, and let dev-server ports forward themselves in the background.</p>
-      <div class="cta">
-        <a class="btn primary" href="#download">Download</a>
-        <a class="btn" href="https://github.com/Eliezir/elsewhere">View on GitHub</a>
-      </div>
-      <p class="note">Free and open source. macOS (Apple Silicon and Intel) and Windows (preview). Works over Tailscale, no public ports.</p>
-
-      <div class="window reveal" aria-label="Elsewhere app preview">
-        <div class="window-bar">
-          <i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
-          <div class="tabs"><span class="on">Overview</span><span>Worktrees</span><span>Storage</span><span>Settings</span></div>
-        </div>
-        <div class="window-body">
-          <div class="tile span7">
-            <h3>Dev PC <span class="pill ok">Connected</span></h3>
-            <div class="row"><div>Connection<span>Over Tailscale · checked a few seconds ago</span></div><span class="pill ok">Online</span></div>
-            <div class="row"><div>CPU<span>12% now</span></div></div>
-            <div class="row"><div>Disk<span>212 GB free of 465 GB</span></div></div>
-            <div class="meter"><i style="width: 54%"></i></div>
-          </div>
-          <div class="tile span5">
-            <h3>Power</h3>
-            <div class="btnrow"><a class="mbtn">Sleep</a><a class="mbtn">Shut down</a><a class="mbtn">Restart</a></div>
-            <div class="muted">Hold to confirm. Wake works from sleep or off.</div>
-          </div>
-          <div class="tile span6">
-            <h3>PC mode <span class="pill">Dev</span></h3>
-            <div class="muted" style="margin:0">Stop the dev environment while you game. It comes back on its own the next time the PC starts.</div>
-            <div class="holdrow"><a class="mbtn hold calm"><i></i><span>Hold to start gaming mode</span></a></div>
-          </div>
-          <div class="tile span6">
-            <h3>Lan Mouse <span class="pill ok">Ready</span></h3>
-            <div class="muted" style="margin:0">Use this Mac's keyboard and mouse on the PC.</div>
-            <div class="btnrow"><a class="mbtn primary">Open on the PC</a><a class="mbtn">Use for 15 min</a></div>
-          </div>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="landscape" aria-hidden="true"></div>
+      <div class="wrap">
+        <h1 id="headline">Build on your PC.<br><span>Preview on your Mac.</span></h1>
+        <p class="lead">Run your Electron projects in WSL. Open each one in its own Mac window with independent hot reload.</p>
+        <div class="cta">
+          <a class="btn primary" href="#download">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            Download Elsewhere
+          </a>
+          <a class="btn secondary" href="#how">How it works <span aria-hidden="true">↘</span></a>
         </div>
       </div>
     </section>
 
-    <section class="block wrap" id="features">
-      <div class="eyebrow">What it does</div>
-      <h2 class="reveal">Everything about reaching your PC, in one calm window.</h2>
-      <p class="sub reveal">Elsewhere talks to your machine over the SSH and Tailscale connection you already have. No agent to install and nothing exposed to the internet.</p>
-
-      <div class="rows">
-        <article class="frow reveal">
-          <div class="ftext">
-            <div class="kicker">Power</div>
-            <h3>Wake it, sleep it, shut it down, from anywhere in the house.</h3>
-            <p>Send a Wake-on-LAN packet when the PC is asleep or off, and put it to sleep, shut it down or restart it when you are done. Every action that takes the machine away asks for a deliberate press and hold, so a stray click never ends a session.</p>
-            <ul class="ticks">
-              <li>Wake, Sleep, Shut down and Restart in one card</li>
-              <li>Live connection status, so the buttons match the PC's real state</li>
-              <li>Optional shut down or sleep when the PC has been idle for a while</li>
-            </ul>
-          </div>
-          <div class="fvisual">
-            <div class="tile mock">
-              <h3>Power <span class="pill ok">Online</span></h3>
-              <div class="btnrow"><a class="mbtn">Sleep</a><a class="mbtn">Shut down</a><a class="mbtn">Restart</a></div>
-              <p class="mini dimmed">Press and hold to confirm</p>
-              <div class="holdrow"><a class="mbtn">Keep it on</a><a class="mbtn hold"><i></i><span>Hold to shut down</span></a></div>
-            </div>
-          </div>
-        </article>
-
-        <article class="frow flip reveal">
-          <div class="ftext">
-            <div class="kicker">Gaming mode</div>
-            <h3>Dev mode for work, gaming mode for the rest of the night.</h3>
-            <p>One switch stops the development environment so the PC is all yours for games, then it returns to dev mode on its own the next time the machine starts. Elsewhere waits if something is still busy, so it never pulls the floor from under a running job.</p>
-            <ul class="ticks">
-              <li>Hold to start, so it is never an accident</li>
-              <li>Skips the switch while work is running</li>
-              <li>Back in dev mode after every boot</li>
-            </ul>
-          </div>
-          <div class="fvisual">
-            <div class="tile mock">
-              <h3>PC mode <span class="pill">Dev</span></h3>
-              <div class="seg"><span class="on">Dev</span><span>Gaming</span></div>
-              <p class="mini">Stop the dev environment on the PC?</p>
-              <p class="mini dimmed">Nothing is running right now, so it is safe to switch.</p>
-              <div class="holdrow"><a class="mbtn">Stay in dev</a><a class="mbtn hold calm"><i></i><span>Hold to start gaming</span></a></div>
-            </div>
-          </div>
-        </article>
-
-        <article class="frow reveal">
-          <div class="ftext">
-            <div class="kicker">Keyboard and mouse</div>
-            <h3>One keyboard, one mouse, two computers.</h3>
-            <p>Elsewhere drives Lan Mouse on both machines, so your Mac's keyboard and mouse can move onto the PC's screen. Open it on the PC from the app or the menu bar, borrow it for 15 minutes, and release it with a shortcut when you want the cursor back.</p>
-            <ul class="ticks">
-              <li>Open and close Lan Mouse on the PC remotely</li>
-              <li>Use for 15 minutes, then hand control back</li>
-              <li>Set up from the app, with a release shortcut</li>
-            </ul>
-          </div>
-          <div class="fvisual">
-            <div class="tile mock">
-              <h3>Lan Mouse <span class="pill ok">Ready</span></h3>
-              <div class="sync">
-                <div>Use this Mac's keyboard and mouse on the PC.<span>Move the cursor off the left edge to cross over.</span></div>
-                <a class="mbtn primary">Use for 15 min</a>
-              </div>
-              <div class="steps-mini">
-                <div><i class="ok"></i>Open on the PC</div>
-                <div><i class="ok"></i>Fingerprint authorized</div>
-                <div><i class="run"></i>Release with the shortcut</div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <article class="frow flip reveal">
-          <div class="ftext">
-            <div class="kicker">In the background</div>
-            <h3>Ports forward themselves, and you hear about it when something needs you.</h3>
-            <p>Elsewhere watches what is listening on the PC, groups it by project and branch, and opens a tunnel for each dev server without a settings screen to manage. If a port is taken on your Mac it picks another one. Native notifications tell you when the PC goes offline, comes back, or a disk is nearly full.</p>
-            <ul class="ticks">
-              <li>Nothing to configure: forwards appear and disappear on their own</li>
-              <li>Notifications for offline, back online, low disk and port conflicts</li>
-              <li>Menu bar popover with health, power and quick actions</li>
-            </ul>
-          </div>
-          <div class="fvisual">
-            <div class="tile mock">
-              <h3>Notifications</h3>
-              <div class="row"><div>Dev PC is back<span>Online again over Tailscale</span></div><span class="pill ok">now</span></div>
-              <div class="row"><div>Disk almost full<span>Dev PC has 9 GB left</span></div><span class="pill">2 h</span></div>
-              <div class="row"><div>Port 5173 is busy on this Mac<span>Use localhost:25173 instead</span></div><span class="pill">5 h</span></div>
-            </div>
-          </div>
-        </article>
+    <section class="showcase wrap" id="features" aria-label="Explore the app">
+      <div class="window">
+        <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img id="screen" src="assets/home.png" width="1240" height="800" fetchpriority="high" alt="Home showing running projects, WSL disk space and shortcuts">
       </div>
-
-      <div class="grid3 more">
-        <div class="feature reveal"><div class="ico">❖</div><h3>Worktrees, labelled</h3><p>Send a project to the PC with its branch, unsaved changes and Claude sessions, and see where each worktree came from. Sync only fast-forwards, so nothing is overwritten.</p></div>
-        <div class="feature reveal"><div class="ico">◐</div><h3>Storage at a glance</h3><p>See what each machine spends on projects and caches, and clean up the right copy with a press and hold.</p></div>
-        <div class="feature reveal"><div class="ico">⌘</div><h3>Claude Code mods</h3><p>The <code>workbench</code> mod brings the Ports pane, with Kill, and a status line into Claude Code and the Desktop Code tab. Install it from this repository.</p></div>
-        <div class="feature reveal"><div class="ico">⇄</div><h3>More than one machine</h3><p>Add a second host, such as a VM, and switch which one is primary. Each machine can be turned on or off from Settings.</p></div>
-        <div class="feature reveal"><div class="ico">◧</div><h3>Private by design</h3><p>No servers of ours, no account, no analytics. It uses your own SSH and Tailscale, and never opens a public port.</p></div>
-        <div class="feature reveal"><div class="ico">⇪</div><h3>macOS and Windows</h3><p>A native Electron app for Apple Silicon and Intel Macs, and a preview build for Windows 10 and 11. Lan Mouse control is for macOS.</p></div>
+      <div class="views" role="group" aria-label="Choose an app screenshot" hidden>
+        <button type="button" aria-pressed="true" data-screen="home">Home</button>
+        <button type="button" aria-pressed="false" data-screen="dev-preview">Dev Preview</button>
       </div>
+      <p class="caption">Sample projects and readings from Elsewhere for macOS.</p>
     </section>
 
     <section class="block wrap" id="how">
       <div class="eyebrow">How it works</div>
-      <h2 class="reveal">From your laptop to your PC in four steps.</h2>
-      <div class="steps">
-        <div class="step reveal"><h3>Connect</h3><p>Enter the PC's Tailscale host name and user in Settings. Add its MAC address to enable Wake.</p></div>
-        <div class="step reveal"><h3>Check</h3><p>The Overview and the menu bar show if the PC is online, how busy it is and how much disk is left.</p></div>
-        <div class="step reveal"><h3>Control</h3><p>Wake it, switch to gaming mode, borrow the keyboard and mouse, or send it to sleep.</p></div>
-        <div class="step reveal"><h3>Forget it</h3><p>Ports forward on their own and notifications speak up only when something needs you.</p></div>
+      <h2>From WSL to a Mac window.</h2>
+      <ol class="steps">
+        <li><h3>Connect your PC</h3><p>Put both computers on your Tailscale network. In Settings → Connection, select PC and enter the SSH host and user for WSL.</p></li>
+        <li><h3>Choose a project</h3><p>Start an Electron renderer in WSL. Select Scan WSL in Dev Preview, then check its Git branch and port. Ordinary Vite servers stay out of the list.</p></li>
+        <li><h3>Open a preview</h3><p>Each project gets its own window. Edit one renderer and only that window updates. The project’s main process and preload stay off your Mac.</p></li>
+      </ol>
+      <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/DEV-PREVIEW.md">Set up a headless renderer <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section class="tools">
+      <div class="wrap frow">
+        <div>
+          <div class="eyebrow">On your Mac</div>
+          <h2>Check in from the menu bar.</h2>
+          <p>See which PC is connected and when it last responded. Switch hosts in the main window and Elsewhere clears the previous PC’s readings and closes its previews.</p>
+          <ul class="choices" aria-label="Menu bar examples" hidden>
+            <li><button type="button" aria-pressed="true" data-state="connected">Connected</button></li>
+            <li><button type="button" aria-pressed="false" data-state="offline">No response</button></li>
+          </ul>
+        </div>
+        <div class="menu-example">
+          <img id="popover" loading="lazy" src="assets/menu-connected.png" width="386" height="348" alt="Connected menu with three previews and a timestamped disk reading">
+        </div>
+      </div>
+      <div class="wrap more">
+        <article><h3>Review disk space</h3><p>Cleanup shows available WSL space, cache estimates and folder dates. Enable weekly reminders to review them. WSL scans never delete files.</p></article>
+        <article><h3>Manage your PC</h3><p>Use Home for power controls, Lan Mouse and OpenRGB. After waking the PC with your own Alexa routine, wait for SSH to confirm it’s back.</p></article>
       </div>
     </section>
 
     <section class="block wrap" id="download">
-      <div class="eyebrow">Download</div>
-      <h2 class="reveal">Get Elsewhere <span id="latest-tag" class="tag"></span></h2>
-      <p class="sub reveal">Free and open source. The builds are not signed yet. On macOS, right-click the app and choose Open the first time. On Windows, choose More info, then Run anyway.</p>
-      <div class="downloads reveal" id="downloads">
-        <a class="dl" data-os="mac" data-kind="arm64" href="https://github.com/Eliezir/elsewhere/releases/latest"><b>macOS</b><span>Apple Silicon · .dmg</span></a>
-        <a class="dl" data-os="mac" data-kind="x64" href="https://github.com/Eliezir/elsewhere/releases/latest"><b>macOS</b><span>Intel · .dmg</span></a>
-        <a class="dl" data-os="win" data-kind="exe" href="https://github.com/Eliezir/elsewhere/releases/latest"><b>Windows</b><span>64-bit installer · .exe (preview)</span></a>
+      <div class="eyebrow">Free and open source</div>
+      <h2>Get Elsewhere <a id="latest-tag" href="https://github.com/Eliezir/elsewhere/releases/tag/v0.4.1">v0.4.1</a></h2>
+      <p class="sub">Install the Mac app for Dev Preview and WSL storage review. Add the Windows companion for OpenRGB pairing, Work/Game preferences and phone presence.</p>
+      <div id="downloads" class="downloads">
+        <a class="dl" data-os="mac" data-kind="arm64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-arm64.dmg"><b>Mac · Apple silicon</b><span>ARM64 · DMG</span></a>
+        <a class="dl" data-os="mac" data-kind="x64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-x64.dmg"><b>Mac · Intel</b><span>x64 · DMG</span></a>
+        <a class="dl" data-os="win" data-kind="exe" href="https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-x64.exe"><b>Windows preview</b><span>x64 · EXE</span></a>
       </div>
-      <div class="versions reveal">
-        <div class="versions-head"><h3>All versions</h3><a href="https://github.com/Eliezir/elsewhere/releases">View all releases on GitHub</a></div>
-        <ul id="version-list"><li class="muted-row">Loading versions…</li></ul>
-      </div>
-    </section>
-
-    <section class="wrap">
-      <div class="final reveal">
-        <h2>Ready to reach your PC?</h2>
-        <p>The builds are not signed yet. On macOS, right-click the app and choose Open the first time. On Windows, choose More info, then Run anyway.</p>
-        <div class="cta" style="margin:0">
-          <a class="btn primary" href="#download">Download</a>
-          <a class="btn" href="https://github.com/Eliezir/elsewhere#readme">Read the docs</a>
-        </div>
-      </div>
+      <p class="note">These builds are unsigned. <a href="https://github.com/Eliezir/elsewhere/releases/latest">ZIP downloads and release notes ↗</a></p>
+      <details id="versions" class="versions">
+        <summary>All versions</summary>
+        <ul id="version-list"><li><a href="https://github.com/Eliezir/elsewhere/releases">Browse releases on GitHub ↗</a></li></ul>
+      </details>
+      <a class="inline" href="https://github.com/Eliezir/elsewhere#readme">Read the setup guide ↗</a>
     </section>
   </main>
-
   <footer>
     <div class="wrap">
-      <span>Elsewhere · MIT license</span>
-      <span><a href="https://github.com/Eliezir/elsewhere">GitHub</a> · <a href="https://github.com/Eliezir/elsewhere/releases">Releases</a></span>
+      <span>Elsewhere <small>by Done.</small></span>
+      <a href="https://github.com/Eliezir/elsewhere">GitHub</a>
+      <a href="https://github.com/Eliezir/elsewhere/blob/main/LICENSE">MIT license</a>
+      <a href="#top">Back to top ↑</a>
     </div>
   </footer>
-
-  <script>
-    const items = document.querySelectorAll(".reveal");
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("in");
-            io.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.12 });
-      items.forEach((el) => io.observe(el));
-    } else {
-      items.forEach((el) => el.classList.add("in"));
-    }
-
-    const REPO = "Eliezir/elsewhere";
-    const isWindows = /Win/i.test(navigator.platform || navigator.userAgent);
-    const downloads = document.getElementById("downloads");
-    const preferred = isWindows ? "win" : "mac";
-    downloads.querySelectorAll(".dl").forEach((el) => {
-      if (el.dataset.os === preferred) el.classList.add("suggested");
-    });
-
-    const assetFor = (release, kind) => release.assets.find((a) => {
-      const n = a.name.toLowerCase();
-      if (kind === "arm64") return n.endsWith("arm64.dmg");
-      if (kind === "x64") return n.endsWith("x64.dmg");
-      return n.endsWith(".exe");
-    });
-    const size = (bytes) => Math.round(bytes / 1048576) + " MB";
-    const day = (iso) => new Date(iso).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
-
-    fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=20")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((all) => {
-        const releases = all.filter((r) => !r.draft && !r.prerelease);
-        const latest = releases[0];
-        if (!latest) return;
-        document.getElementById("latest-tag").textContent = latest.tag_name;
-        downloads.querySelectorAll(".dl").forEach((el) => {
-          const asset = assetFor(latest, el.dataset.kind);
-          if (asset) {
-            el.href = asset.browser_download_url;
-            el.querySelector("span").textContent += " · " + size(asset.size);
-          }
-        });
-        const list = document.getElementById("version-list");
-        list.replaceChildren(...releases.map((release, index) => {
-          const li = document.createElement("li");
-          const head = document.createElement("a");
-          head.href = release.html_url;
-          head.className = "ver";
-          head.textContent = release.tag_name;
-          if (index === 0) {
-            const badge = document.createElement("em");
-            badge.textContent = "Latest";
-            head.append(badge);
-          }
-          const date = document.createElement("span");
-          date.className = "when";
-          date.textContent = day(release.published_at);
-          const files = document.createElement("span");
-          files.className = "files";
-          [["arm64", "macOS (Apple Silicon)"], ["x64", "macOS (Intel)"], ["exe", "Windows"]].forEach(([kind, label]) => {
-            const asset = assetFor(release, kind);
-            if (!asset) return;
-            const a = document.createElement("a");
-            a.href = asset.browser_download_url;
-            a.textContent = label;
-            files.append(a);
-          });
-          li.append(head, date, files);
-          return li;
-        }));
-      })
-      .catch(() => {
-        document.getElementById("version-list").innerHTML = '<li class="muted-row">Could not load the list. See <a href="https://github.com/' + REPO + '/releases">all releases on GitHub</a>.</li>';
-      });
-  </script>
 </body>
 </html>
