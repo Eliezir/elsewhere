@@ -24,10 +24,15 @@
 
 ## Features
 
+**Home and Dev Preview**
+- Home shows running projects with Git branches or detached commits, disk headroom and shortcuts to power, OpenRGB and Lan Mouse.
+- [Dev Preview](docs/DEV-PREVIEW.md) detects supported Electron renderers on the selected WSL host. Open each in a separate Mac window with independent hot reload. The preview runs without the project’s main or preload scripts.
+- Existing Git worktrees stay on disk when updating. The Worktrees tab is no longer in the sidebar.
+
 **Connection**
-- Live status of the machine: online or offline, CPU, disk and load, refreshed every few seconds.
-- A menu bar popover with health, power and quick actions, so you rarely need to open the window.
-- Tailscale state, SSH approval prompts and reconnecting without leaving the app. The menu bar icon shows a dot when Tailscale SSH needs your approval and a ring when the machine is unreachable.
+- Switch hosts in the top bar. Changing the selected host closes existing preview windows and clears the previous connection status.
+- The macOS menu bar shows connection status and timestamps for earlier readings. Right-click for navigation and Quit. Power controls are in Home.
+- Review Tailscale and SSH approval requests in Settings → Connection.
 
 **Power**
 - **Wake** sends a local Wake-on-LAN request, or lets you use an existing Alexa routine separately when away. **Check SSH** confirms a fresh connection to the selected PC; a wake request alone does not confirm it is awake.
@@ -39,22 +44,20 @@
 **Gaming mode**
 - In Elsewhere on Windows, Settings can save this PC’s local Work/Game/Unknown selection. It does not change WSL or power and is separate from the Mac Gaming Mode action.
 - Stops the development environment on the PC so it is free for games, and returns to dev mode on its own the next time the PC starts.
-- Hold to start. It declines to switch while something is still running.
+- Review the confirmation before switching. Elsewhere warns if something is still running.
 
 **Lan Mouse** (macOS)
-- Open and close [Lan Mouse](https://github.com/feschber/lan-mouse) on the PC and on your Mac from the app or the menu bar, borrow the keyboard and mouse for 15 minutes, and release them with a shortcut. Setup is guided, including the fingerprint authorization.
+- Open and close [Lan Mouse](https://github.com/feschber/lan-mouse) on the PC and on your Mac from the main window, borrow the keyboard and mouse for 15 minutes, and release them with a shortcut. Setup is guided, including the fingerprint authorization.
 
 **Notifications**
 - Native notifications when the machine goes offline, comes back, a disk is nearly full, or a port can't be forwarded. Each can be switched off in Settings.
 
-**Ports, in the background**
-- Every dev server on the machine is found, grouped by project and branch and forwarded to your Mac without any setup.
-- If a port is already used on your Mac, Elsewhere picks a free one and shows the link to use. Pin a port to keep a number for a project.
-
-**Storage and cleanup**
-- **Clear app cache** in Windows Storage asks for native confirmation and removes only Elsewhere’s rebuildable HTTP cache. It does not change sign-ins, settings, projects, WSL, or other browsers.
-- **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage and never deletes anything. While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly and opens Storage when you click the reminder. Reported free space is inside WSL, not on the Windows drive.
-- The Storage tab reports project and cache usage. WSL cleanup candidates are review-only.
+**Ports and storage**
+- Elsewhere forwards project ports over SSH and can choose a free local port if the requested one is busy.
+- **Cleanup** shows the space available to your account inside WSL. This figure excludes reserved blocks and can differ from free space on the Windows drive.
+- **Check caches** reviews the default npm, pip and node-gyp cache folders in a supported WSL Linux home. Folder sizes are estimates. Dates describe the folders themselves. The confirmation rehearsal uses sample data and WSL cleanup stays read-only.
+- While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly. Click the reminder to open Cleanup.
+- **Clear app cache** on Windows requires native confirmation and removes only Elsewhere’s rebuildable HTTP cache.
 
 **More than one machine**
 - Add a second host, such as a VM, and choose the primary one. Each host can be switched on or off in Settings.
@@ -73,7 +76,7 @@
 
 ## How it works
 
-- **Connection.** A background loop checks the machine over SSH every few seconds, so the power and mode buttons always match its real state.
+- **Connection.** A background loop checks the selected machine over SSH every few seconds. The Windows Work/Game selection is local to the PC.
 - **Power.** Local Wake is a Wake-on-LAN magic packet to the local broadcast address; Alexa wake happens outside the app. Sleep, shut down and restart run detached on the machine, so they still finish after the SSH session they started from ends.
 - **Ports.** Elsewhere lists listeners with `ss` over SSH, finds the folder and git branch each one runs from, and opens one `ssh -L` tunnel per project port from the same loop.
 - **Moves.** Each project gets a bare hub repository on the machine. The branch is pushed to a private ref, a worktree is created from it, and Claude session folders are copied with the path inside them rewritten. Bringing work back is fast-forward only.
