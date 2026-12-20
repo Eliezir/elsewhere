@@ -6,7 +6,7 @@ export const CLEANUP_CACHES = {
 
 export type CleanupCacheId = keyof typeof CLEANUP_CACHES;
 export type CleanupCacheEstimate =
-  | { id: CleanupCacheId; state: "measured"; bytes: number }
+  | { id: CleanupCacheId; state: "measured"; bytes: number; modifiedAtMs?: number }
   | { id: CleanupCacheId; state: "missing" | "skipped" };
 
 export type CleanupPreview =

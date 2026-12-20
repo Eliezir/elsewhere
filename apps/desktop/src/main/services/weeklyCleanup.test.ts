@@ -1,5 +1,5 @@
 import type { ForwardConfig } from "@vmc/shared";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -37,7 +37,7 @@ it("scans and persists a synthetic review, and its native notification opens Sto
   mocked.runSsh.mockResolvedValue({
     code: 0,
     stderr: "",
-    stdout: "@@CACHE npm bytes 805306368\n@@CACHE pip missing\n@@CACHE nodeGyp missing\n@@FREE 5242880\n@@CLEANUP complete\n",
+    stdout: "@@CACHE npm bytes 805306368 modified 1764000000\n@@CACHE pip missing\n@@CACHE nodeGyp missing\n@@FREE 5242880\n@@CLEANUP complete\n",
   });
   try {
     mocked.notifyDisk = false;
@@ -58,11 +58,40 @@ it("scans and persists a synthetic review, and its native notification opens Sto
     mocked.click?.();
     expect(navigate).toHaveBeenCalledExactlyOnceWith("storage");
     const review = await weeklyCleanup.read({ host: "fixture", user: "dev" });
-    expect(review?.caches[0]).toEqual({ id: "npm", state: "measured", bytes: 805306368 });
+    expect(review?.caches[0]).toEqual({ id: "npm", state: "measured", bytes: 805306368, modifiedAtMs: 1764000000000 });
     expect(review?.freeBytes).toBe(5 * 1024 ** 3);
     expect(JSON.parse(await readFile(state, "utf8"))).toHaveLength(1);
     await weeklyCleanup.tick();
     expect(mocked.runSsh).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("loads legacy and invalid modification dates without losing the saved review", async () => {
+  const home = await mkdtemp(join(tmpdir(), "elsewhere-legacy-cleanup-test-"));
+  vi.stubEnv("VMC_HOME", home);
+  const target = { host: "legacy-fixture", user: "dev" };
+  const at = 1764000000000;
+  try {
+    await writeFile(join(home, "weekly-cleanup-v1.json"), JSON.stringify([[JSON.stringify([target.host, target.user]), {
+      at,
+      freeBytes: null,
+      caches: [
+        { id: "npm", state: "measured", bytes: 1 },
+        { id: "pip", state: "measured", bytes: 2, modifiedAtMs: "invalid" },
+        { id: "nodeGyp", state: "measured", bytes: 3, modifiedAtMs: 9e15 },
+      ],
+    }]]));
+    await expect(weeklyCleanup.read(target)).resolves.toEqual({
+      at,
+      freeBytes: null,
+      caches: [
+        { id: "npm", state: "measured", bytes: 1 },
+        { id: "pip", state: "measured", bytes: 2 },
+        { id: "nodeGyp", state: "measured", bytes: 3 },
+      ],
+    });
   } finally {
     vi.unstubAllEnvs();
   }

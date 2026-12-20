@@ -26,7 +26,9 @@ function parseReview(raw: unknown): WeeklyCleanupReview | null {
     if (!item || typeof item.id !== "string" || !ids.delete(item.id)) return null;
     if (item.state === "missing") rows.push({ id: item.id, state: "missing" });
     else if (item.state === "measured" && typeof item.bytes === "number" && Number.isSafeInteger(item.bytes) && item.bytes >= 0) {
-      rows.push({ id: item.id, state: "measured", bytes: item.bytes });
+      const modifiedAtMs = item.modifiedAtMs;
+      const knownDate = typeof modifiedAtMs === "number" && Number.isSafeInteger(modifiedAtMs) && Math.abs(modifiedAtMs) <= 8.64e15;
+      rows.push({ id: item.id, state: "measured", bytes: item.bytes, ...(knownDate ? { modifiedAtMs } : {}) });
     } else return null;
   }
   return { at, caches: rows, freeBytes };

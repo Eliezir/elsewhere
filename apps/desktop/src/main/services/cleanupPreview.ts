@@ -29,7 +29,13 @@ measure() {
   fi
   # Never follow symlinks or cross filesystems. Keep complete measurements only.
   if size=$(LC_ALL=C du -s -x -B1 -- "$candidate" 2>/dev/null); then
-    printf '@@CACHE %s bytes %s\n' "$id" "$(printf '%s\n' "$size" | cut -f1)"
+    size=$(printf '%s\n' "$size" | cut -f1)
+    # Directory mtime only: it does not establish when descendants were modified.
+    if [ ! -L "$candidate" ] && modified=$(LC_ALL=C stat -c %Y -- "$candidate" 2>/dev/null); then
+      printf '@@CACHE %s bytes %s modified %s\n' "$id" "$size" "$modified"
+    else
+      printf '@@CACHE %s bytes %s\n' "$id" "$size"
+    fi
   else
     printf '@@CACHE %s skipped\n' "$id"
   fi
@@ -79,10 +85,11 @@ export function interpretCleanupPreview(result: SshResult): CleanupPreview {
         caches.push({ id, state: value });
         continue;
       }
-      const measurement = /^bytes (\d+)$/.exec(value ?? "");
+      const measurement = /^bytes (\d+)(?: modified (\S+))?$/.exec(value ?? "");
       const bytes = Number(measurement?.[1]);
       if (!Number.isSafeInteger(bytes) || bytes < 0) break;
-      caches.push({ id, state: "measured", bytes });
+      const modifiedAtMs = /^-?\d+$/.test(measurement?.[2] ?? "") ? Number(measurement?.[2]) * 1000 : NaN;
+      caches.push({ id, state: "measured", bytes, ...(Number.isSafeInteger(modifiedAtMs) && Math.abs(modifiedAtMs) <= 8.64e15 ? { modifiedAtMs } : {}) });
     }
     if (caches.length === CACHE_IDS.length) {
       const rows = lines.filter((line) => line.startsWith("@@FREE "));
