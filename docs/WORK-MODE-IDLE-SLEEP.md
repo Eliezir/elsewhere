@@ -51,3 +51,12 @@ revisions still hold and then consume the gate's synchronous, single-use approva
 It must never queue a detached suspend afterward. A mode transition or resume
 invalidates in-flight decisions; an ambiguous attempt is not retried by the runner.
 The Windows input and WSL inventory sources above do not qualify as this adapter.
+
+On Windows, the opt-in watch now also reads `powercfg /requests` for a
+machine-local workload veto, even when the Mac is disconnected and the Windows
+session has no recent input. The watch logs only a coarse result
+(`activity-requested`, `no-requests-reported`, or `unavailable`). It doesn't log
+app names or run the command elevated. Unrecognized locale, permission errors,
+and timeouts are unavailable; absence of requests is not permission to suspend.
+Non-participating Windows jobs and WSL tasks still need authoritative coverage.
+The watch runs the shared suspend gate unarmed, with no native action adapter.
