@@ -1,0 +1,9 @@
+diff --git a/rimraf.js b/rimraf.js
+--- a/rimraf.js
++++ b/rimraf.js
+@@ -69,1 +69,1 @@
+-    glob(p, options.glob, afterGlob)
++    glob.glob(p, options.glob).then(function (paths) { afterGlob(null, paths) }, afterGlob)
+@@ -280,1 +280,1 @@
+-      results = glob.sync(p, options.glob)
++      results = glob.globSync(p, options.glob)
