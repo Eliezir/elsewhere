@@ -57,6 +57,7 @@ export type KillPortResult = z.infer<typeof KillPortResultSchema>;
 
 export const ForwardConfigSchema = z.object({
   target: VmTargetSchema.nullable(),
+  profileId: z.string().min(1).max(200).optional(),
   autoForward: z.boolean(),
   kind: z.enum(["pc", "vm"]).optional(),
   name: z.string().max(80).optional(),
@@ -69,6 +70,9 @@ export type LinkState = z.infer<typeof LinkStateSchema>;
 
 export const LinkStatusSchema = z.object({
   state: LinkStateSchema,
+  target: VmTargetSchema.nullable().optional(),
+  profileId: z.string().min(1).max(200).optional(),
+  canWake: z.boolean().optional(),
   approvalUrl: z.string().nullable(),
   message: z.string().nullable(),
 });
