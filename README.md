@@ -32,6 +32,7 @@
 **Power**
 - **Wake** sends a local Wake-on-LAN request, or lets you use an existing Alexa routine separately when away. **Check SSH** confirms a fresh connection to the selected PC; a wake request alone does not confirm it is awake.
 - **Sleep**, **Shut down** and **Restart** run over SSH. Each one is a **press and hold**, so a stray click never ends a session.
+- **Home/Away preview on Windows** uses an optional [Android sender](docs/PHONE-PRESENCE.md) or a temporary manual setting. Missing signals are Unknown. No location history or power actions.
 - **Idle sleep preview** checks the current WSL activity snapshot without starting the idle watcher or taking a power action. It reports detected activity or leaves the decision unknown; it does not verify Windows input, games, remote sessions, or elapsed idle time.
 - Optional **shut down or sleep when idle**: a watcher on the machine that does nothing while a build, agent or dev server is busy.
 
@@ -50,11 +51,10 @@
 - Every dev server on the machine is found, grouped by project and branch and forwarded to your Mac without any setup.
 - If a port is already used on your Mac, Elsewhere picks a free one and shows the link to use. Pin a port to keep a number for a project.
 
-**Worktrees and storage**
-- Send a worktree to the machine with its branch, unsaved changes (committed as a WIP commit) and Claude sessions, with paths rewritten, and bring it back. Sync only fast-forwards and never guesses when both sides changed.
-- Worktrees on both machines, labelled by origin (Conductor, T3 Code, Claude agent or manual), with stale and merged ones flagged.
+**Storage and cleanup**
+- **Clear app cache** in Windows Storage asks for native confirmation and removes only Elsewhere’s rebuildable HTTP cache. It does not change sign-ins, settings, projects, WSL, or other browsers.
 - **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage and never deletes anything. While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly and opens Storage when you click the reminder. Reported free space is inside WSL, not on the Windows drive.
-- A Storage tab for what each machine spends on projects and caches, and a delete that asks which copy and needs a press and hold when changes would be lost.
+- The Storage tab reports project and cache usage. WSL cleanup candidates are review-only.
 
 **More than one machine**
 - Add a second host, such as a VM, and choose the primary one. Each host can be switched on or off in Settings.
@@ -63,7 +63,7 @@
 
 **macOS:** download the latest `.dmg` from the [releases page](https://github.com/Eliezir/elsewhere/releases). The build is not signed yet, so on first launch right-click the app and choose Open (or run `xattr -dr com.apple.quarantine /Applications/Elsewhere.app`).
 
-**Windows (preview):** download the `.exe` installer from the same page. It is unsigned, so SmartScreen shows a warning: choose More info, then Run anyway. Connection health, ports and forwarding, storage and Tailscale are the parts built for Windows. Lan Mouse control, send and bring back, and the Conductor and T3 Code shortcuts are macOS only for now. It needs the OpenSSH client, included with Windows 10 and 11.
+**Windows (preview):** download the `.exe` installer from the same page. It is unsigned, so SmartScreen shows a warning: choose More info, then Run anyway. Connection health, ports and forwarding, storage and Tailscale are the parts built for Windows. Lan Mouse control is available on macOS only for now. It needs the OpenSSH client, included with Windows 10 and 11.
 
 ## Quick start
 

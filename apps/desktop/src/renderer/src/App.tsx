@@ -12,12 +12,10 @@ import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
 import { SettingsView } from "@/views/SettingsView";
 import { StorageView } from "@/views/StorageView";
-import { WorktreesView } from "@/views/WorktreesView";
 
 const VIEWS: Record<NavId, ReactNode> = {
   devPreview: <DevPreviewView />,
   overview: <OverviewView />,
-  worktrees: <WorktreesView />,
   storage: <StorageView />,
   settings: <SettingsView />,
 };

@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { CLEANUP_CACHES, VmTargetSchema, type VmStorage } from "@vmc/shared";
 import { useEffect, useState } from "react";
 import { Meter } from "@/components/charts";
@@ -94,6 +94,51 @@ function MacCard() {
   return <HostCard id="mac" name="This Mac" index={0} query={query} />;
 }
 
+function cacheBytes(bytes: number): string {
+  return bytes < 1024 ? `${bytes} B` : formatBytes(bytes);
+}
+
+function LocalAppCacheCard() {
+  const cache = useQuery({
+    queryKey: ["local-app-cache-size"],
+    queryFn: () => window.api.getLocalAppCacheSize(),
+    retry: false,
+  });
+  const clear = useMutation({
+    mutationFn: () => window.api.clearLocalAppCache(),
+    retry: false,
+    onSettled: () => cache.refetch(),
+  });
+  const bytes = cache.data?.status === "ready" ? cache.data.bytes : null;
+  const result = clear.data;
+  return (
+    <Tile
+      index={0}
+      title="This Windows PC"
+      action={(
+        <Button className="!py-1" disabled={bytes === null || bytes === 0 || clear.isPending || cache.isFetching} onClick={() => clear.mutate()}>
+          {clear.isPending ? "Checking…" : "Clear app cache…"}
+        </Button>
+      )}
+    >
+      <p className="text-xs font-medium">Elsewhere’s web cache only</p>
+      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+        {bytes === null ? cache.isPending ? "Measuring…" : "Cache size unavailable." : `${cacheBytes(bytes)} used.`}{" "}
+        This rebuildable cache is on Windows. This action does not clear npm, pip, other browsers, or anything in WSL.
+      </p>
+      <div className="mt-2 text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {result?.status === "cleared" && `Cache cleared. ${cacheBytes(Math.max(0, result.beforeBytes - result.remainingBytes))} less in the app cache after checking. This is not a Windows free-space measurement.`}
+        {result?.status === "cleared-unmeasured" && "Cache cleared, but its new size could not be measured."}
+        {result?.status === "empty" && "The cache is already empty."}
+        {result?.status === "cancelled" && "No cache was cleared."}
+        {result?.status === "busy" && "A cache check is already running."}
+        {result?.status === "unavailable" && "The cache could not be checked. No cleanup started."}
+        {(result?.status === "unverified" || clear.isError) && "The cache cleanup result could not be verified."}
+      </div>
+    </Tile>
+  );
+}
+
 function CleanupPreview({ host, user }: { host: string; user: string }) {
   const target = { host: host.trim(), user: user.trim() };
   const preview = useQuery({
@@ -176,7 +221,7 @@ export function StorageView() {
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
   return (
     <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 xl:grid-cols-2">
-      <MacCard />
+      {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacCard />}
       {hosts.map((profile, index) => (
         <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} />
       ))}

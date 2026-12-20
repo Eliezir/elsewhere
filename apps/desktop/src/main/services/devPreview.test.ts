@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type { DevPreviewCandidate } from "@vmc/shared";
 import { openDevPreview, listDevPreviews } from "./devPreview";
 
 const f = vi.hoisted(() => ({
@@ -34,12 +35,18 @@ vi.mock("electron", () => ({
   },
 }));
 
-const row = (port: number, pid: number, path: string) => `${port}\t${pid}\t${Buffer.from(path).toString("base64")}`;
-const entries = [{ port: 5173, pid: 81, cwd: "/home/dev/apresenta" }, { port: 5174, pid: 82, cwd: "/home/dev/adt" }];
+const entries: DevPreviewCandidate[] = [
+  { port: 5173, pid: 81, cwd: "/home/dev/apresenta", gitRef: { kind: "branch", name: "feat/preview" } },
+  { port: 5174, pid: 82, cwd: "/home/dev/adt", gitRef: { kind: "detached", commit: "a1b2c3d4e5f6" } },
+];
+const row = ({ port, pid, cwd, gitRef }: DevPreviewCandidate) => [
+  port, pid, Buffer.from(cwd).toString("base64"), gitRef.kind,
+  gitRef.kind === "branch" ? Buffer.from(gitRef.name).toString("base64") : gitRef.kind === "detached" ? gitRef.commit : "-",
+].join("\t");
 beforeEach(() => {
   vi.clearAllMocks();
   f.config.mockReturnValue({ target: f.host, kind: "pc" });
-  f.runSsh.mockResolvedValue({ code: 0, stdout: `ELSEWHERE_ELECTRON_PREVIEWS_V1\n${entries.map((e) => row(e.port, e.pid, e.cwd)).join("\n")}\n` });
+  f.runSsh.mockResolvedValue({ code: 0, stdout: `ELSEWHERE_ELECTRON_PREVIEWS_V2\n${entries.map(row).join("\n")}\n` });
   f.windows.length = 0;
   f.partitions.length = 0;
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { headers: { "Content-Type": "text/javascript" } })));

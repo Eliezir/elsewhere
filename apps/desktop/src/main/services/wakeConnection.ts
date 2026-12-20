@@ -39,5 +39,11 @@ export async function checkWakeConnection(
   if (/host key verification failed|remote host identification has changed/i.test(result.stderr)) {
     return { status: "unconfirmed", message: "SSH couldn't verify this host's identity. Verify the host key before trying again." };
   }
-  return { status: "unconfirmed", message: UNCONFIRMED };
+  if (/permission denied|authentication failed/i.test(result.stderr)) {
+    return { status: "unconfirmed", message: "SSH refused this login. Check the host's SSH user and access before trying again." };
+  }
+  // Only a missing/failed transport can plausibly become ready during boot.
+  // Never poll a wrong response, oversized output, or a missing local binary.
+  const retryable = result.code === 255 || (result.code === null && result.stderr.trim() === "");
+  return { status: "unconfirmed", message: UNCONFIRMED, ...(retryable ? { retryable: true as const } : {}) };
 }

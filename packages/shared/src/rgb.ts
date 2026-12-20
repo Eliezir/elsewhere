@@ -18,7 +18,7 @@ export type RgbPresence = "unknown" | "connected" | "disconnected";
 export type RgbRemoteOperation = "connect" | "heartbeat" | "disconnect" | RgbAction;
 export type RgbRemoteClientRequest =
   | { type: "connect"; host: string; code: string }
-  | { type: "disconnect" | RgbAction };
+  | { type: "disconnect" | "reconnect" | RgbAction };
 export type RgbRelayRequest = "start" | "stop" | "auto-on" | "auto-off" | "release";
 export interface RgbRelayStatus {
   running: boolean;
@@ -30,5 +30,6 @@ export interface RgbRelayStatus {
 }
 export interface RgbRemoteClientStatus {
   connection: "disconnected" | "connected" | "unverified";
+  canReconnect: boolean;
   reason: string;
 }

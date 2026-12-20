@@ -2,7 +2,7 @@ import { AreaChart, BigNumber, Meter } from "@/components/charts";
 import { GamingModeCard } from "@/components/GamingModeCard";
 import { PowerControls } from "@/components/PowerControls";
 import { Pill, Tile } from "@/components/Tile";
-import { WorktreeAccordion } from "@/components/WorktreeAccordion";
+import { ConnectionAccordion } from "@/components/ConnectionAccordion";
 import { useHostKind, useHostName } from "@/lib/useHost";
 import { useOverviewModel } from "./overview/model";
 import { Loadable, Unavailable } from "./overview/parts";
@@ -70,7 +70,7 @@ export function OverviewView() {
         </Tile>
       </div>
       <div className="col-span-3 flex min-h-0 flex-col gap-3">
-        <WorktreeAccordion model={model} />
+        <ConnectionAccordion model={model} />
         {kind === "pc" && (
           <Tile index={4} title="Power">
             <PowerControls />

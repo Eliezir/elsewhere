@@ -62,6 +62,10 @@ export function RgbRemoteCard({ index }: { index: number }) {
       {!connected && <div className="mt-3 grid gap-2">
         <TextField label="PC Tailscale address" placeholder="pc.example.ts.net" value={host} onChange={(event) => setHost(event.target.value)} />
         <TextField label="Windows pairing code" type="password" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} />
+        {query.data?.canReconnect && <div className="flex flex-wrap gap-2">
+          <Button disabled={update.isPending} onClick={() => update.mutate({ type: "reconnect" })}>Reconnect to paired PC</Button>
+          <Button disabled={update.isPending} onClick={() => update.mutate({ type: "disconnect" })}>Forget pairing</Button>
+        </div>}
         <Button disabled={update.isPending || host.trim() === "" || code.trim() === ""} onClick={() => update.mutate({ type: "connect", host: host.trim(), code: code.trim() })}>Connect</Button>
       </div>}
       {connected && <div className="mt-3 flex flex-wrap gap-2">

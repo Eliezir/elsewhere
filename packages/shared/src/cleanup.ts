@@ -18,3 +18,11 @@ export interface WeeklyCleanupReview {
   caches: CleanupCacheEstimate[];
   freeBytes: number | null;
 }
+
+export type LocalAppCacheSize =
+  | { status: "ready"; bytes: number }
+  | { status: "unsupported" | "unavailable" };
+
+export type LocalAppCacheClear =
+  | { status: "cleared"; beforeBytes: number; remainingBytes: number }
+  | { status: "cancelled" | "busy" | "unsupported" | "unavailable" | "unverified" | "cleared-unmeasured" | "empty" };

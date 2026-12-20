@@ -26,6 +26,8 @@ const debugView = process.env.VMC_DEBUG_VIEW ?? "main";
 
 let mainWindow: BrowserWindow | null = null;
 let quitRequested = false;
+let beforeRgbQuit: (() => Promise<void> | null) | null = null;
+let rgbQuitPending = false;
 
 function quitForReal(): void {
   quitRequested = true;
@@ -115,7 +117,7 @@ void app.whenReady().then(async () => {
   });
   await loadPrefs();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
-  registerIpc({ openMainWindow: showMainWindow });
+  beforeRgbQuit = registerIpc({ openMainWindow: showMainWindow });
   registerPcPresence();
   installNotifications((section) => showMainWindow(section));
   startForwardLoop();
@@ -154,6 +156,18 @@ app.on("before-quit", (event) => {
     event.preventDefault();
     if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
     applyDock();
+    return;
+  }
+  if (rgbQuitPending) {
+    event.preventDefault();
+    return;
+  }
+  const finishingRgb = beforeRgbQuit?.();
+  beforeRgbQuit = null;
+  if (finishingRgb) {
+    event.preventDefault();
+    rgbQuitPending = true;
+    void finishingRgb.finally(() => { rgbQuitPending = false; app.quit(); });
     return;
   }
   stopForwardLoop();

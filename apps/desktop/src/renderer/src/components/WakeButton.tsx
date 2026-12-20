@@ -1,10 +1,11 @@
 import { VmTargetSchema, WakeInputSchema, type WakeCheckResult } from "@vmc/shared";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/controls";
 import type { HostProfile } from "@/lib/settings";
+import { waitForWakeConnection } from "@/lib/wakeReconnect";
 
 type WakeAttempt = "idle" | "sending" | "requested" | "failed";
-type Check = WakeCheckResult | { status: "idle" | "checking" };
+type Check = WakeCheckResult | { status: "idle" | "checking" | "watching" };
 type Props = { profile: HostProfile; primary?: boolean; showWhileIdle?: boolean };
 
 // Remount per host, credentials, and method so results cannot follow a profile switch.
@@ -18,9 +19,15 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
   const [attempt, setAttempt] = useState<WakeAttempt>("idle");
   const [check, setCheck] = useState<Check>({ status: "idle" });
   const busy = useRef(false);
+  const watch = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    const running = watch.current;
+    watch.current = null;
+    running?.abort();
+  }, []);
   const selectedTarget = VmTargetSchema.safeParse({ host: profile.host.trim(), user: profile.user.trim() });
   const packet = WakeInputSchema.safeParse({ mac: profile.mac.trim() });
-  const isBusy = attempt === "sending" || check.status === "checking";
+  const isBusy = attempt === "sending" || check.status === "checking" || check.status === "watching";
   const note = "text-[11px] leading-snug text-[var(--text-secondary)]";
 
   const requestWake = async () => {
@@ -51,6 +58,20 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
     }
   };
 
+  const waitForSsh = async () => {
+    if (busy.current || !alexa || !selectedTarget.success) return;
+    const controller = new AbortController();
+    const target = selectedTarget.data;
+    busy.current = true;
+    watch.current = controller;
+    setCheck({ status: "watching" });
+    const result = await waitForWakeConnection(() => window.api.checkWakeConnection(target), controller.signal);
+    if (watch.current !== controller) return;
+    watch.current = null;
+    busy.current = false;
+    setCheck(result.status === "cancelled" ? { status: "idle" } : result);
+  };
+
   if (!showWhileIdle && attempt === "idle" && check.status === "idle") return null;
 
   return (
@@ -59,13 +80,18 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
         {!alexa && <Button variant={primary ? "primary" : "ghost"} disabled={isBusy || !packet.success} onClick={() => void requestWake()}>
           {attempt === "sending" ? "Sending…" : "Wake on local network"}
         </Button>}
-        <Button variant={primary && alexa ? "primary" : "ghost"} disabled={isBusy || !selectedTarget.success} onClick={() => void checkSsh()}>
+        {alexa && (check.status === "watching"
+          ? <Button onClick={() => watch.current?.abort()}>Cancel wait</Button>
+          : <Button variant={primary ? "primary" : "ghost"} disabled={isBusy || !selectedTarget.success} onClick={() => void waitForSsh()}>
+            Wait for SSH
+          </Button>)}
+        <Button disabled={isBusy || !selectedTarget.success} onClick={() => void checkSsh()}>
           {check.status === "checking" ? "Checking SSH…" : "Check SSH"}
         </Button>
       </div>
       <p className={note}>
         {alexa
-          ? "Run your existing Alexa wake routine, then check SSH here. Elsewhere doesn't trigger Alexa."
+          ? "Run your existing Alexa wake routine, then check once or wait up to 1 minute for SSH. Elsewhere doesn't trigger Alexa."
           : packet.success
             ? "Local wake uses the PC's home network. For away access, choose an existing Alexa routine in Settings."
             : "Set the PC's MAC address in Settings for local wake, or select an existing Alexa routine."}
@@ -74,6 +100,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
       <div role="status" className={note}>
         {attempt === "requested" && check.status === "idle" && "Wake packet sent. The PC's wake state is unverified."}
         {attempt === "failed" && check.status === "idle" && "Couldn't send the local wake packet."}
+        {check.status === "watching" && "Waiting for SSH for this host…"}
         {check.status === "confirmed" && "SSH connection confirmed for this host."}
         {check.status === "unconfirmed" && check.message}
         {check.status === "approval" && "Tailscale SSH needs approval. This isn't a confirmed SSH connection."}

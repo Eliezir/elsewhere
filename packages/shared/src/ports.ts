@@ -91,7 +91,7 @@ export type WakeMethod = "lan" | "alexa";
 export type WakeCheckResult =
   | { status: "confirmed" }
   | { status: "approval"; url: string }
-  | { status: "unconfirmed"; message: string };
+  | { status: "unconfirmed"; message: string; retryable?: true };
 
 export const WakeInputSchema = z.object({
   mac: z.string().regex(/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/, "Use the format aa:bb:cc:dd:ee:ff"),

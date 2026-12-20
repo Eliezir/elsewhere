@@ -11,9 +11,17 @@ in this preview does not install or copy that project locally.
    localhost. No public bind or firewall opening is needed.
 2. Select the Windows/WSL profile in Elsewhere and open **Dev Preview → Scan WSL**.
    The app identifies same-user electron-vite listeners whose loopback port
-   serves the Vite client. Ordinary Vite servers and Node inspector ports do
+   serves the Vite client. For Electron projects that run the renderer without
+   starting Electron itself, a Git checkout can opt in using the exact package
+   script `"dev:renderer": "tsx scripts/dev-renderer.ts"` and declaring an
+   `electron` dependency. Run that script from the checkout root, with a local
+   TSX install and an IPv4 loopback renderer. The scan checks the actual
+   listener's Node/TSX entry point and the Vite client; it never runs the script.
+   Ordinary Vite servers and Node inspector ports do
    not count. The scan is bounded and does not invoke project scripts.
-3. Open a preview for each renderer. Elsewhere rechecks the project and remote
+3. The project list shows a locally rendered project icon, WSL port, and the
+   checkout's current Git branch (or a short commit for detached HEAD). Open a
+   preview for each renderer. Elsewhere rechecks the project and remote
    port, then uses a target-bound loopback SSH forward. HMR normally uses the
    same forwarded origin. Projects with hardcoded WebSocket hosts/ports or
    separate backend ports need tailored configuration.
@@ -23,7 +31,8 @@ in this preview does not install or copy that project locally.
    shell and is not part of this version.
 
 The scanner expects standard Linux `ss`, `curl`, `git`, `awk` and GNU
-coreutils on the selected WSL host. It doesn't enumerate other users' jobs or
+coreutils on the selected WSL host. The additional headless TSX check needs
+`python3`; without it the legacy electron-vite check remains available. It doesn't enumerate other users' jobs or
 open windows merely because a process appeared. Preview windows have no
 Elsewhere IPC bridge, use a nonpersistent session, and block permission grants,
 downloads, window opening and off-origin requests.
