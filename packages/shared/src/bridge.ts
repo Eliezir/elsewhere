@@ -1,7 +1,9 @@
+import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
 import type { RgbAction, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
-import type { CleanupPreview, WeeklyCleanupReview } from "./cleanup";
+import type { CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcPresence, PcPresenceStatus } from "./pcPresence";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
+import type { WorkModeReadiness } from "./workModeReadiness";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
 import type { MoveProgress, MoveRequest, MoveResult, TwinSyncInput, TwinSyncResult } from "./move";
@@ -24,6 +26,8 @@ export const IPC = {
   openTerminal: "vm:open-terminal",
   openMacTerminal: "terminal:open-mac",
   openTailscale: "app:open-tailscale",
+  scanDevPreviews: "dev-preview:scan",
+  openDevPreview: "dev-preview:open",
   wakeHost: "host:wake",
   checkWakeConnection: "host:wake:check",
   remoteT3Open: "tools:remote-t3-open",
@@ -48,6 +52,8 @@ export const IPC = {
   linkChanged: "vm:link-changed",
   cleanupPreview: "vm:cleanup-preview",
   weeklyCleanupReview: "vm:weekly-cleanup-review",
+  localAppCacheSize: "local:app-http-cache:size",
+  clearLocalAppCache: "local:app-http-cache:confirm-clear",
   vmStorage: "vm:storage",
   macStorage: "storage:mac",
   rgbRelayStatus: "local:rgb:relay-status",
@@ -59,6 +65,7 @@ export const IPC = {
   rgbApply: "local:rgb:apply",
   rgbClear: "local:rgb:clear",
   getPcModeSelection: "local:pc-mode:read",
+  checkWorkModeReadiness: "local:work-mode:readiness",
   setPcModeSelection: "local:pc-mode:set",
   pcPresenceStatus: "local:presence:read",
   pcPresenceEnable: "local:presence:enable",
@@ -87,6 +94,8 @@ export interface Api {
   openVmTerminal(input: TerminalInput): Promise<string | null>;
   openMacTerminal(path: string): Promise<string | null>;
   openTailscale(): Promise<string | null>;
+  scanDevPreviews(): Promise<DevPreviewList>;
+  openDevPreview(input: DevPreviewRequest): Promise<DevPreviewOpen>;
   wakeHost(input: WakeInput): Promise<WakeResult>;
   checkWakeConnection(target: VmTarget): Promise<WakeCheckResult>;
   openInRemoteT3(input: RemoteT3Input): Promise<RemoteT3Result>;
@@ -111,6 +120,8 @@ export interface Api {
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
   getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
   getWeeklyCleanupReview(input: VmStorageInput): Promise<WeeklyCleanupReview | null>;
+  getLocalAppCacheSize(): Promise<LocalAppCacheSize>;
+  clearLocalAppCache(): Promise<LocalAppCacheClear>;
   getVmStorage(input: VmStorageInput): Promise<VmStorage>;
   getMacStorage(): Promise<VmStorage>;
   powerAction(input: PowerInput): Promise<GamingResult>;
@@ -127,6 +138,7 @@ export interface Api {
   applyRgb(input: RgbAction): Promise<RgbResult>;
   clearRgb(): Promise<RgbResult>;
   getPcModeSelection(): Promise<PcModeSelection>;
+  checkWorkModeReadiness(): Promise<WorkModeReadiness>;
   setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
   getPcPresence(): Promise<PcPresenceStatus>;
   enablePcPresence(): Promise<PcPresenceStatus>;

@@ -52,6 +52,16 @@ describe("unreachable", () => {
     for (let i = 0; i < 5; i += 1) notifier.handleLink({ state: "unknown", approvalUrl: null, message: null }, "PC");
     expect(shown).toEqual([]);
   });
+
+  it("resets connection and failed-port alerts when switching hosts", () => {
+    const { notifier, shown } = setup();
+    notifier.handleLink({ state: "approval", approvalUrl: "https://x", message: null }, "Old host");
+    notifier.handlePorts([port(5173, "failed")], "Old host");
+    notifier.resetLink();
+    notifier.handleLink(OK, "New host");
+    notifier.handlePorts([port(5173, "failed")], "New host");
+    expect(shown).toEqual(["Old host needs your approval", "Port 5173 wasn't forwarded", "Port 5173 wasn't forwarded"]);
+  });
 });
 
 describe("ports", () => {

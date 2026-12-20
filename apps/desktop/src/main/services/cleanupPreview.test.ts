@@ -35,6 +35,21 @@ describe("cleanup preview", () => {
     expect(interpretCleanupPreview(fixture("", 255, "Connection timed out")).status).toBe("unavailable");
   });
 
+  it("reports the directory modification time and retains measurements when dates are unknown", () => {
+    expect(interpretCleanupPreview(fixture(complete(
+      "@@CACHE npm bytes 1 modified 1764000000",
+      "@@CACHE pip bytes 2 modified unknown",
+      "@@CACHE nodeGyp bytes 3 modified 9999999999999999999",
+    )))).toEqual({
+      status: "ready",
+      caches: [
+        { id: "npm", state: "measured", bytes: 1, modifiedAtMs: 1764000000000 },
+        { id: "pip", state: "measured", bytes: 2 },
+        { id: "nodeGyp", state: "measured", bytes: 3 },
+      ],
+    });
+  });
+
   it.skipIf(process.platform !== "linux")("measures a synthetic cache and skips a symlink root without touching its destination", () => {
     const home = mkdtempSync(join(tmpdir(), "elsewhere-cleanup-fixture-"));
     try {
@@ -47,7 +62,7 @@ describe("cleanup preview", () => {
       // Run only the scan body against fixture paths; this Linux runner is not WSL.
       const body = CLEANUP_PREVIEW_SCRIPT.slice(CLEANUP_PREVIEW_SCRIPT.indexOf("measure() {"));
       const stdout = execFileSync("sh", ["-s"], { input: body, encoding: "utf8", env: { ...process.env, HOME: home } });
-      expect(stdout).toMatch(/@@CACHE npm bytes [1-9]\d*/);
+      expect(stdout).toMatch(/@@CACHE npm bytes [1-9]\d* modified \d+/);
       expect(stdout).toContain("@@CACHE pip skipped");
       expect(stdout).toContain("@@CACHE nodeGyp missing");
     } finally {

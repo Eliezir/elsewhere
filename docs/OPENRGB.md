@@ -32,7 +32,12 @@ idle input for ten minutes on Windows, and an authenticated close of the Mac
 client session. A missing heartbeat, abrupt network loss, app crash, Windows
 suspend/resume or unknown mode is not a disconnect confirmation. A graceful
 client disconnect must reach the relay; if the laptop sleeps before the
-message gets through, automation stays blocked. This signal represents the
+message gets through, automation stays blocked. A normal Elsewhere quit waits
+up to two seconds for Windows to acknowledge disconnect; force quit or a
+timeout still do not count as proof. Closing the app window while Elsewhere
+is configured to stay in the background keeps the Mac session connected. If
+heartbeat confirmation is lost, the Mac can explicitly reconnect with the
+current in-memory pairing code or forget it. This signal represents the
 paired Elsewhere Mac session, not all SSH or Tailscale connections or physical
 location. Windows makes the decision and does not depend on live Mac polling
 once it has a confirmed disconnect. Auto-off sends one OpenRGB request per

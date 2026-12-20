@@ -1,16 +1,16 @@
 import { Button } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
-import { useGamingMode } from "@/lib/useGamingMode";
+import type { useGamingMode } from "@/lib/useGamingMode";
 
-export function GamingModeCard() {
-  const { profile, reachable, gaming, stopping, step, setStep, start } = useGamingMode();
+export function GamingModeCard({ control }: { control: ReturnType<typeof useGamingMode> }) {
+  const { profile, reachable, gaming, stopping, step, setStep, start } = control;
 
   return (
-    <Tile index={5} title="PC mode" action={<Pill tone={gaming || stopping ? "warn" : "ok"}>{gaming ? "Gaming mode" : stopping ? "Stopping…" : "Dev mode"}</Pill>}>
+    <Tile index={5} title="PC mode" action={<Pill tone={gaming || stopping ? "warn" : "ok"}>{gaming ? "Game requested" : stopping ? "Stopping…" : reachable ? "WSL online" : "Unknown"}</Pill>}>
       {stopping ? (
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{`Stopping WSL and Lan Mouse on ${profile.name}. It goes offline in a few seconds and comes back in dev mode the next time the PC is turned on.`}</p>
       ) : gaming ? (
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{`Dev tools on ${profile.name} are stopped and its memory is free for games. It goes back to dev mode the next time the PC is turned on, by Alexa or Wake.`}</p>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{`Gaming mode was requested on ${profile.name}. SSH is offline. The Windows mode cannot be confirmed from this Mac.`}</p>
       ) : step.kind === "confirm" || step.kind === "working" || step.kind === "busy" ? (
         <div className="space-y-2.5">
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -29,7 +29,7 @@ export function GamingModeCard() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{`Dev tools are running on ${profile.name}. Gaming mode removes them to free memory for games.`}</p>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{`Gaming mode stops WSL and Lan Mouse on ${profile.name} to free memory for games.`}</p>
           <Button disabled={!reachable} onClick={() => setStep({ kind: "confirm" })}>
             Gaming mode
           </Button>

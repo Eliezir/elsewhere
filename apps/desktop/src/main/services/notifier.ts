@@ -19,6 +19,12 @@ export function createNotifier(deps: NotifierDeps) {
   const disks = new Map<string, { above: boolean; at: number }>();
 
   return {
+    resetLink(): void {
+      offlineTicks = 0;
+      linkAlerted = false;
+      failedPorts.clear();
+    },
+
     handleLink(status: LinkStatus, host: string): void {
       const prefs = deps.prefs();
       if (status.state === "ok") {

@@ -2,6 +2,7 @@ import { request } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import type { RgbAction, RgbResult } from "@vmc/shared/rgb";
 import { createRgbRelay, createRgbSession, rgbOrigin } from "./rgbRelay";
+import { createRgbRemoteClient, finishRgbBeforeQuit } from "./rgbRemoteClient";
 
 const state = { supported: true, configured: { executable: true, off: true, restore: true }, lastRequest: null };
 const makeApply = () => vi.fn<(action: RgbAction, allow: () => boolean) => Promise<RgbResult>>(async (...[, allow]) => ({ status: allow() ? "requested" : "cancelled", state }));
@@ -71,4 +72,29 @@ describe("paired RGB over the loopback listener", () => {
     for (const value of ["http://pc.example.ts.net", "pc.example.ts.net.evil.invalid", "https://attacker@pc.example.ts.net",
       "https://pc.example.ts.net/forward", "https://pc.example.ts.net:5555", "127.0.0.1"]) expect(rgbOrigin(value)).toBeNull();
   });
+});
+
+it("the normal quitting client waits for an authenticated receipt through the loopback relay", async () => {
+  const apply = makeApply();
+  const relay = createRgbRelay(apply, 0);
+  try {
+    expect(await relay.start()).toBe(true);
+    const address = relay.address();
+    const code = relay.getCode();
+    if (!address || typeof address === "string" || code === null) throw new Error("Relay startup failed");
+    const mac = createRgbRemoteClient(async (...[, key, operation, session]) => {
+      const reply = await post(address.port, operation, key, session);
+      return { code: reply.code === 200 || reply.code === 403 ? reply.code : 409, ...(reply.session ? { session: reply.session } : {}) };
+    });
+    await mac.connect({ origin: new URL("https://pc.example.ts.net"), code });
+    expect(mac.status().connection).toBe("connected");
+    expect(relay.session.presence()).toBe("connected");
+    await mac.action("restore");
+    expect(apply).toHaveBeenCalledOnce();
+    await finishRgbBeforeQuit(mac);
+    expect(mac.status().reason).toBe("Windows confirmed the disconnect.");
+    expect(relay.session.presence()).toBe("disconnected");
+  } finally {
+    relay.stop();
+  }
 });

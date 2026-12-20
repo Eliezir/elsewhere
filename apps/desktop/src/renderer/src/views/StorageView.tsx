@@ -1,5 +1,5 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { CLEANUP_CACHES, VmTargetSchema, type VmStorage } from "@vmc/shared";
+import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { CLEANUP_CACHES, VmTargetSchema, type CleanupCacheEstimate, type VmStorage } from "@vmc/shared";
 import { useEffect, useState } from "react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
@@ -94,6 +94,120 @@ function MacCard() {
   return <HostCard id="mac" name="This Mac" index={0} query={query} />;
 }
 
+function cacheBytes(bytes: number): string {
+  return bytes < 1024 ? `${bytes} B` : formatBytes(bytes);
+}
+
+function CacheReviewRows({ caches }: { caches: CleanupCacheEstimate[] }) {
+  return (
+    <ul className="mt-2 divide-y divide-[var(--hairline)]">
+      {caches.map((cache) => {
+        const modifiedAt = cache.state === "measured" && typeof cache.modifiedAtMs === "number" && Number.isFinite(new Date(cache.modifiedAtMs).getTime())
+          ? new Date(cache.modifiedAtMs) : null;
+        return (
+          <li key={cache.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p>{CLEANUP_CACHES[cache.id].label}</p>
+              <code className="break-all text-[var(--text-secondary)]">{CLEANUP_CACHES[cache.id].path}</code>
+              <p className="mt-1 text-[var(--text-secondary)]">
+                Last modified: {modifiedAt ? <time dateTime={modifiedAt.toISOString()}>{modifiedAt.toLocaleString()}</time> : "Unknown"}
+              </p>
+            </div>
+            <span className="shrink-0 tabular-nums">
+              {cache.state === "measured" ? cacheBytes(cache.bytes) : cache.state === "missing" ? "Not found" : "Not measured"}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const REHEARSAL_CACHES: CleanupCacheEstimate[] = [
+  { id: "npm", state: "measured", bytes: 1536 * 1024 ** 2, modifiedAtMs: Date.UTC(2026, 10, 12, 9) },
+  { id: "pip", state: "measured", bytes: 256 * 1024 ** 2, modifiedAtMs: Date.UTC(2026, 11, 2, 14) },
+  { id: "nodeGyp", state: "missing" },
+];
+
+function CleanupRehearsal() {
+  const [step, setStep] = useState<"closed" | "review" | "confirm" | "cancelled" | "confirmed">("closed");
+
+  return (
+    <Tile title="Cleanup confirmation rehearsal" index={1} action={<Pill>Simulation</Pill>}>
+      <div className="space-y-3 text-xs">
+        <p className="text-[var(--text-secondary)]">Practice reviewing and confirming a cleanup using sample data. The rehearsal never contacts your host or changes files.</p>
+        {step === "closed" ? (
+          <Button onClick={() => setStep("review")}>Start rehearsal</Button>
+        ) : (
+          <>
+            <CacheReviewRows caches={REHEARSAL_CACHES} />
+            <p className="text-[var(--text-secondary)]">Sample folder timestamps and sizes. Real WSL cleanup remains a read-only review.</p>
+            {step === "review" && <Button onClick={() => setStep("confirm")}>Review simulated cleanup</Button>}
+            {step === "confirm" && (
+              <section aria-label="Confirm simulated cleanup" className="space-y-2 rounded-xl border border-[var(--hairline)] p-3">
+                <p className="font-medium">Confirm simulated cleanup of two sample cache folders?</p>
+                <p className="text-[var(--text-secondary)]">The sample total is {formatBytes(REHEARSAL_CACHES.reduce((total, cache) => total + (cache.state === "measured" ? cache.bytes : 0), 0))}. Confirmation will display a mock result.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => setStep("cancelled")}>Cancel</Button>
+                  <Button variant="primary" onClick={() => setStep("confirmed")}>Confirm simulation</Button>
+                </div>
+              </section>
+            )}
+            {(step === "cancelled" || step === "confirmed") && (
+              <div className="space-y-2">
+                <p role="status" className="font-medium">{step === "cancelled" ? "Simulation cancelled. No files changed." : "Simulated cleanup complete. No real files changed."}</p>
+                <Button onClick={() => setStep("review")}>Rehearse again</Button>
+              </div>
+            )}
+            <Button variant="ghost" onClick={() => setStep("closed")}>Close rehearsal</Button>
+          </>
+        )}
+      </div>
+    </Tile>
+  );
+}
+
+function LocalAppCacheCard() {
+  const cache = useQuery({
+    queryKey: ["local-app-cache-size"],
+    queryFn: () => window.api.getLocalAppCacheSize(),
+    retry: false,
+  });
+  const clear = useMutation({
+    mutationFn: () => window.api.clearLocalAppCache(),
+    retry: false,
+    onSettled: () => cache.refetch(),
+  });
+  const bytes = cache.data?.status === "ready" ? cache.data.bytes : null;
+  const result = clear.data;
+  return (
+    <Tile
+      index={0}
+      title="This Windows PC"
+      action={(
+        <Button className="!py-1" disabled={bytes === null || bytes === 0 || clear.isPending || cache.isFetching} onClick={() => clear.mutate()}>
+          {clear.isPending ? "Checking…" : "Clear app cache…"}
+        </Button>
+      )}
+    >
+      <p className="text-xs font-medium">Elsewhere’s web cache only</p>
+      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+        {bytes === null ? cache.isPending ? "Measuring…" : "Cache size unavailable." : `${cacheBytes(bytes)} used.`}{" "}
+        This rebuildable cache is on Windows. This action does not clear npm, pip, other browsers, or anything in WSL.
+      </p>
+      <div className="mt-2 text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {result?.status === "cleared" && `Cache cleared. ${cacheBytes(Math.max(0, result.beforeBytes - result.remainingBytes))} less in the app cache after checking. This is not a Windows free-space measurement.`}
+        {result?.status === "cleared-unmeasured" && "Cache cleared, but its new size could not be measured."}
+        {result?.status === "empty" && "The cache is already empty."}
+        {result?.status === "cancelled" && "No cache was cleared."}
+        {result?.status === "busy" && "A cache check is already running."}
+        {result?.status === "unavailable" && "The cache could not be checked. No cleanup started."}
+        {(result?.status === "unverified" || clear.isError) && "The cache cleanup result could not be verified."}
+      </div>
+    </Tile>
+  );
+}
+
 function CleanupPreview({ host, user }: { host: string; user: string }) {
   const target = { host: host.trim(), user: user.trim() };
   const preview = useQuery({
@@ -144,21 +258,9 @@ function CleanupPreview({ host, user }: { host: string; user: string }) {
             {result.freeBytes !== null && result.freeBytes !== undefined && (
               <p className="mt-1 text-[var(--text-secondary)]">{formatBytes(result.freeBytes)} free in WSL at the time of this check.</p>
             )}
-            <p className="mt-1 text-[var(--text-secondary)]">Review only: Elsewhere cannot verify that these folders are not in use.</p>
-            {result.caches.every((cache) => cache.state === "missing") ? (
-              <p className="mt-2">None of the listed cache folders were found.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-white/5">
-                {result.caches.map((cache) => (
-                  <li key={cache.id} className="flex items-center justify-between gap-3 py-2">
-                    <span>{CLEANUP_CACHES[cache.id].label}<br /><code className="text-[var(--text-secondary)]">{CLEANUP_CACHES[cache.id].path}</code></span>
-                    <span className="shrink-0 tabular-nums">
-                      {cache.state === "measured" ? cache.bytes === 0 ? "0 B" : formatBytes(cache.bytes) : cache.state === "missing" ? "Not found" : "Not measured"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <p className="mt-1 text-[var(--text-secondary)]">Review only. Folder dates describe the directory itself, and do not verify whether files within it are active.</p>
+            {result.caches.every((cache) => cache.state === "missing") && <p className="mt-2">None of the listed cache folders were found.</p>}
+            <CacheReviewRows caches={result.caches} />
           </>
         )}
       </div>
@@ -175,11 +277,12 @@ export function StorageView() {
   const [settings] = useSettings();
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
   return (
-    <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 xl:grid-cols-2">
-      <MacCard />
+    <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 lg:grid-cols-2">
+      {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacCard />}
       {hosts.map((profile, index) => (
         <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} />
       ))}
+      <CleanupRehearsal />
     </div>
   );
 }

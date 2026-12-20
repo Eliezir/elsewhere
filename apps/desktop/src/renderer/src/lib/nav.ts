@@ -1,7 +1,7 @@
 export const NAV_ITEMS = [
-  { id: "overview", label: "Overview" },
-  { id: "worktrees", label: "Worktrees" },
-  { id: "storage", label: "Storage" },
+  { id: "overview", label: "Home" },
+  { id: "devPreview", label: "Dev Preview" },
+  { id: "storage", label: "Cleanup" },
   { id: "settings", label: "Settings" },
 ] as const;
 

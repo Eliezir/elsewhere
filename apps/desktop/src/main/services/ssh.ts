@@ -63,8 +63,9 @@ export function runLocal(command: string, args: readonly string[], options: { in
   });
 }
 
-export function runSsh(target: VmTarget, script: string, options: { timeout?: number } = {}): Promise<SshResult> {
-  return runLocal("ssh", [...sshBaseArgs(target), "sh", "-s"], { input: script, timeout: options.timeout ?? 30000, stopOnApproval: true });
+export function runSsh(target: VmTarget, script: string, options: { timeout?: number; maxOutputBytes?: number; strictHostKey?: boolean } = {}): Promise<SshResult> {
+  const identity = options.strictHostKey ? ["-o", "StrictHostKeyChecking=yes", "-o", "ControlPath=none", "-o", "UpdateHostKeys=no"] : [];
+  return runLocal("ssh", [...identity, ...sshBaseArgs(target), "sh", "-s"], { input: script, timeout: options.timeout ?? 30000, maxOutputBytes: options.maxOutputBytes, stopOnApproval: true });
 }
 
 export function describeSshFailure(result: SshResult): string {

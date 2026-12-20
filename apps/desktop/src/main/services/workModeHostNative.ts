@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { powerMonitor } from "electron";
 import { createWorkModeHostWatch } from "./workModeHostWatch";
+import { createWorkModeReadinessCheck } from "./workModeReadiness";
 import { createPcModeSelectionStore, readBoundedModeRecord } from "./pcModeSelection";
 import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiagnostic";
 
@@ -24,6 +25,17 @@ function readWindowsPowerRequests(): Promise<string> {
       if (error || stderr.length) reject(error ?? new Error("Power request diagnostic unavailable"));
       else resolve(output.includes(0) ? output.toString("utf16le") : output.toString("utf8"));
     });
+  });
+}
+
+export function nativeWorkModeReadiness(userData: string) {
+  const mode = createPcModeSelectionStore(process.platform, userData);
+  return createWorkModeReadinessCheck({
+    platform: process.platform,
+    readModeSelection: mode.get,
+    readWindowsIdleState: (seconds) => powerMonitor.getSystemIdleState(seconds),
+    listRunningWsl,
+    readWindowsPowerRequests,
   });
 }
 

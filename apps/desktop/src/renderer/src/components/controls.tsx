@@ -1,4 +1,4 @@
-import { Input } from "@base-ui/react/input";
+import { Input } from "./motion/input";
 import { Slider } from "@base-ui/react/slider";
 import { Switch } from "@base-ui/react/switch";
 import { motion } from "motion/react";
@@ -112,16 +112,8 @@ export function SliderRow({ label, hint, value, min = 0, max = 100, unit = "%", 
 export const FIELD =
   "w-full rounded-2xl border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-2.5 caret-[var(--accent)] outline-none transition-[border-color,box-shadow] duration-200 hover:border-[oklch(0.82_0.12_295/0.28)] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.28)]";
 
-export function TextField({ label, className = "", ...props }: { label: string } & ComponentProps<typeof Input>) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs text-[var(--text-secondary)]">{label}</span>
-      <Input
-        {...props}
-        className={`${FIELD} placeholder:text-[var(--text-muted)] ${className}`}
-      />
-    </label>
-  );
+export function TextField(props: ComponentProps<typeof Input>) {
+  return <Input {...props} classNames={{ label: "text-xs text-muted-foreground", field: "rounded-[10px] bg-card border-border" }} />;
 }
 
 export function SelectField({ label, children, ...props }: { label: string } & ComponentProps<"select">) {

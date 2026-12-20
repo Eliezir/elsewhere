@@ -1,11 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from "electron";
 import { IPC } from "@vmc/shared";
-import { RGB_ACTIONS, type RgbRemoteClientRequest, type RgbRemoteClientStatus, type RgbRelayStatus } from "@vmc/shared/rgb";
+import { type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
 import { isTrustedAppMainFrame } from "../trustedAppFrame";
 import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
 import { createRgbAutomation, type RgbObservation } from "./rgbAutomation";
-import { createRgbRelay, requestRgb, rgbOrigin } from "./rgbRelay";
+import { createRgbRelay, rgbOrigin } from "./rgbRelay";
+import { createRgbRemoteClient, finishRgbBeforeQuit } from "./rgbRemoteClient";
 
 const REASONS = {
   disabled: "Automatic lighting is off.",
@@ -142,75 +143,25 @@ function validRequest(value: unknown): RgbRemoteClientRequest | null {
       "code" in value && typeof value.code === "string" && CODE.test(value.code) && rgbOrigin(value.host)) {
     return { type: "connect", host: value.host, code: value.code };
   }
-  if (value.type === "disconnect" || value.type === "off" || value.type === "restore") return { type: value.type };
+  if (value.type === "reconnect" || value.type === "disconnect" || value.type === "off" || value.type === "restore") return { type: value.type };
   return null;
 }
 
 export function registerNativeRgbClient() {
-  let config: { origin: URL; code: string; session: string } | null = null;
-  let state: RgbRemoteClientStatus = { connection: "disconnected", reason: "Pair with the Windows PC to send lighting requests." };
-  let pulse: ReturnType<typeof setInterval> | undefined;
-  let busy = false;
-
-  async function disconnect(): Promise<void> {
-    const connection = config;
-    config = null;
-    clearInterval(pulse);
-    pulse = undefined;
-    let acknowledged = false;
-    if (connection) acknowledged = (await requestRgb(connection.origin, connection.code, "disconnect", connection.session)).code === 200;
-    if (!config) state = { connection: "disconnected", reason: acknowledged ? "Windows confirmed the disconnect." : "Disconnected here; Windows may not have received it." };
-  }
-
-  async function heartbeat(): Promise<void> {
-    const connection = config;
-    if (!connection || busy) return;
-    busy = true;
-    try {
-      const reply = await requestRgb(connection.origin, connection.code, "heartbeat", connection.session);
-      if (config !== connection) return;
-      if (reply.code !== 200) state = { connection: "unverified", reason: "Windows has not confirmed the connection. Reconnect if this continues." };
-      else if (state.connection !== "connected") state = { connection: "connected", reason: "Secure Windows connection confirmed." };
-    } finally {
-      busy = false;
-    }
-  }
-  ipcMain.handle(IPC.rgbRemoteStatus, (event) => isTrustedAppMainFrame(event) ? state : { connection: "unverified" });
+  const client = createRgbRemoteClient();
+  ipcMain.handle(IPC.rgbRemoteStatus, (event) => isTrustedAppMainFrame(event) ? client.status() : { connection: "unverified" });
   ipcMain.handle(IPC.rgbRemoteControl, async (event, raw: unknown) => {
     if (!isTrustedAppMainFrame(event) || process.platform !== "darwin") return { connection: "unverified" };
     const input = validRequest(raw);
-    if (!input || busy) return state;
-    busy = true;
-    try {
-      if (input.type === "connect") {
-        if (config) await disconnect();
-        const origin = rgbOrigin(input.host);
-        if (!origin || !isTrustedAppMainFrame(event)) return state;
-        const reply = await requestRgb(origin, input.code, "connect");
-        if (reply.code !== 200 || !reply.session) {
-          state = { connection: "unverified", reason: "Pairing did not succeed. Verify private Tailscale Serve and the Windows code." };
-          return state;
-        }
-        config = { origin, code: input.code, session: reply.session };
-        state = { connection: "connected", reason: "Secure Windows connection confirmed." };
-        pulse = setInterval(() => void heartbeat(), 15_000);
-      } else if (input.type === "disconnect") await disconnect();
-      else if (RGB_ACTIONS.includes(input.type) && config && state.connection === "connected") {
-        const connection = config;
-        const reply = await requestRgb(connection.origin, connection.code, input.type, connection.session);
-        if (config === connection) {
-          state = { ...state, reason: reply.code === 200
-            ? "OpenRGB finished the request. Check the lights to confirm."
-            : "Windows held the request. Verify Work Mode, pairing and the saved profiles." };
-        }
-      }
-      return state;
-    } finally {
-      busy = false;
+    if (!input) return client.status();
+    if (input.type === "connect") {
+      const origin = rgbOrigin(input.host);
+      return origin ? client.connect({ origin, code: input.code }) : client.status();
     }
+    if (input.type === "reconnect") return client.reconnect();
+    if (input.type === "disconnect") { await client.disconnect(); return client.status(); }
+    return client.action(input.type);
   });
-  if (process.platform === "darwin") {
-    powerMonitor.on("suspend", () => void disconnect());
-    app.on("will-quit", () => void disconnect());
-  }
+  if (process.platform === "darwin") powerMonitor.on("suspend", () => void client.disconnect());
+  return () => process.platform === "darwin" ? finishRgbBeforeQuit(client) : null;
 }

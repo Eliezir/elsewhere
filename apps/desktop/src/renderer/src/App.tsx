@@ -1,21 +1,23 @@
-import { Tabs } from "@base-ui/react/tabs";
+import { AnimatedSidebarProvider } from "@/components/motion/animated-sidebar";
+import { Sidebar } from "@/components/Sidebar";
+import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
 import { MotionConfig } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
-import { NAV_ITEMS, isNavId, type NavId } from "@/lib/nav";
+import { isNavId, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
+import { DevPreviewView } from "@/views/DevPreviewView";
 import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
 import { SettingsView } from "@/views/SettingsView";
 import { StorageView } from "@/views/StorageView";
-import { WorktreesView } from "@/views/WorktreesView";
 
 const VIEWS: Record<NavId, ReactNode> = {
+  devPreview: <DevPreviewView />,
   overview: <OverviewView />,
-  worktrees: <WorktreesView />,
   storage: <StorageView />,
   settings: <SettingsView />,
 };
@@ -23,10 +25,11 @@ const VIEWS: Record<NavId, ReactNode> = {
 function MainWindow() {
   const [active, setActive] = useState<NavId>("overview");
   const [settings] = useSettings();
+  const [wide, setWide] = useState(() => window.innerWidth >= 1000);
 
   useEffect(() => {
     const target = VmTargetSchema.safeParse({ host: settings.host.trim(), user: settings.user.trim() });
-    void window.api.setForwardConfig({ target: target.success ? target.data : null, autoForward: settings.autoForward, kind: hostKind(activeOf(settings)), name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
+    void window.api.setForwardConfig({ profileId: activeOf(settings).id, target: target.success ? target.data : null, autoForward: settings.autoForward, kind: hostKind(activeOf(settings)), name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
   }, [settings]);
 
   useEffect(() => {
@@ -43,22 +46,16 @@ function MainWindow() {
 
   return (
     <NavProvider value={setActive}>
-    <Tabs.Root
-      value={active}
-      onValueChange={(value) => {
-        if (typeof value === "string" && isNavId(value)) setActive(value);
-      }}
-      className="flex h-full flex-col eclipse-bg"
-    >
-      <TopBar active={active} />
-      <main className="min-h-0 flex-1 px-4 pb-4">
-        {NAV_ITEMS.map((item) => (
-          <Tabs.Panel key={item.id} value={item.id} className="h-full outline-none">
-            {VIEWS[item.id]}
-          </Tabs.Panel>
-        ))}
-      </main>
-    </Tabs.Root>
+      <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}
+        style={{ "--sidebar-width": "218px", "--sidebar-width-icon": "68px" }}>
+        <TopBar active={active} />
+        <div className="flex min-h-0 flex-1">
+          <Sidebar active={active} />
+          <main className="inset-content" key={active === "settings" ? active : profileKey(activeOf(settings))}>
+            {VIEWS[active]}
+          </main>
+        </div>
+      </AnimatedSidebarProvider>
     </NavProvider>
   );
 }

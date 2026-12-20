@@ -1,47 +1,43 @@
-import { Tabs } from "@base-ui/react/tabs";
-import { motion } from "motion/react";
-import mark from "@/assets/mark.png";
+import { useState } from "react";
+import { Check, ChevronDown, PanelLeft, Settings2 } from "lucide-react";
+import { AnimatedSidebarTrigger } from "./motion/animated-sidebar";
+import { MorphPopover, MorphPopoverContent, MorphPopoverTrigger } from "./motion/popover-morph";
+import { useSettings } from "@/lib/settings";
+import { activeOf, profilesOf, selectHost } from "@/lib/hosts";
+import { connectionState, connectionLabels } from "@/lib/connection";
+import { useLinkStatus } from "@/data/hooks";
+import { useNavigate } from "@/lib/nav-context";
 import { NAV_ITEMS, type NavId } from "@/lib/nav";
-import { StatusPill } from "./StatusPill";
+import mark from "@/assets/retro.png";
 
-interface TopBarProps {
-  active: NavId;
-}
-
-export function TopBar({ active }: TopBarProps) {
-  return (
-    <header className={`drag grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center ${window.api.platform === "darwin" ? "pl-[84px] pr-4" : "pl-5 pr-[150px]"}`}>
-      <span className="flex items-center gap-3 whitespace-nowrap text-[13px] font-medium">
-        <img src={mark} alt="" className="size-5 rounded-[6px]" />
-        Elsewhere
-      </span>
-      <Tabs.List
-        aria-label="Sections"
-        className="no-drag flex gap-1 rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] p-1"
-      >
-        {NAV_ITEMS.map((item) => {
-          const selected = item.id === active;
-          return (
-            <Tabs.Tab
-              key={item.id}
-              value={item.id}
-              className="relative cursor-default rounded-full px-3.5 py-1 text-[var(--text-secondary)] outline-none transition-colors duration-200 aria-selected:text-[var(--text-primary)]"
-            >
-              {selected && (
-                <motion.span
-                  layoutId="nav-pill"
-                  className="absolute inset-0 rounded-full bg-[var(--accent)]/35 shadow-[0_0_18px_oklch(0.62_0.24_285/0.45)]"
-                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                />
-              )}
-              <span className="relative">{item.label}</span>
-            </Tabs.Tab>
-          );
-        })}
-      </Tabs.List>
-      <div className="no-drag flex items-center justify-end gap-2">
-        <StatusPill />
-      </div>
-    </header>
-  );
+export function TopBar({ active }: { active: NavId }) {
+  const [settings, update] = useSettings();
+  const [open, setOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const host = activeOf(settings);
+  const state = connectionState(host, useLinkStatus());
+  const go = useNavigate();
+  function configure() { setOpen(false); go("settings"); }
+  return <header className={"skybar drag " + window.api.platform}>
+    <AnimatedSidebarTrigger className="no-drag" title="Toggle sidebar"><PanelLeft size={19} /></AnimatedSidebarTrigger>
+    <img src={mark} alt="" className="size-10" />
+    <strong>Elsewhere</strong><span aria-hidden> / </span>
+    <span>{NAV_ITEMS.find(n => n.id === active)?.label}</span>
+    <button className="sky-pause no-drag" aria-label={paused ? "Resume sky animation" : "Pause sky animation"} aria-pressed={paused} onClick={() => setPaused(!paused)} />
+    <MorphPopover open={open} onOpenChange={setOpen} className="no-drag">
+      <MorphPopoverTrigger>
+        <button className="host-trigger" aria-label={"Switch host, " + connectionLabels[state]}>
+          <span className={"dot " + state} /><span className="truncate">{state === "empty" ? "Set up host" : host.name}</span><ChevronDown size={16} />
+        </button>
+      </MorphPopoverTrigger>
+      <MorphPopoverContent className="host-picker">
+        <strong>Computers</strong>
+        {profilesOf(settings).map(p => <button key={p.id} onClick={() => { update(selectHost(settings, p.id)); setOpen(false); }}>
+          <span className="truncate">{p.name || p.host || "New host"}</span>{host.id === p.id && <Check size={16} aria-label="Selected" />}
+        </button>)}
+        <button onClick={configure}>Manage connections</button>
+      </MorphPopoverContent>
+    </MorphPopover>
+    <button aria-label="Settings" className="no-drag settings-button" onClick={configure}><Settings2 size={19} /></button>
+  </header>;
 }

@@ -63,11 +63,13 @@ export function parseListeners(output: string): Listener[] {
   return [...found.values()].sort((a, b) => a.port - b.port);
 }
 
-export async function getVmPorts(target: VmTarget, autoForward: boolean): Promise<VmPorts> {
-  const result = await runSsh(target, PORTS_SCRIPT, { timeout: 20000 });
+export async function getVmPorts(target: VmTarget, autoForward: boolean, isCurrent: () => boolean = () => true): Promise<VmPorts> {
+  const result = await runSsh(target, PORTS_SCRIPT, { timeout: 20000, strictHostKey: true });
   if (result.code !== 0) return { reachable: false, error: describeSshFailure(result), approvalUrl: result.approvalUrl ?? null, ports: [] };
   const listeners = parseListeners(result.stdout);
-  await reconcileForwards(target, listeners.map((listener) => ({ port: listener.port, key: pinKeyFor(listener.cwd, listener.port) })).filter((entry) => listeners.find((listener) => listener.port === entry.port)?.kind === "project"), autoForward);
+  if (!isCurrent()) return { reachable: false, error: null, approvalUrl: null, ports: [] };
+  await reconcileForwards(target, listeners.filter((listener) => listener.kind === "project").map((listener) => ({ port: listener.port, key: pinKeyFor(listener.cwd, listener.port) })), autoForward, isCurrent);
+  if (!isCurrent()) return { reachable: false, error: null, approvalUrl: null, ports: [] };
   return { reachable: true, error: null, approvalUrl: null, ports: listeners.map((listener) => ({ ...listener, ...forwardState(listener.port), pinKey: pinKeyFor(listener.cwd, listener.port), pinnedLocal: pinnedFor(listener.port) })) };
 }
 

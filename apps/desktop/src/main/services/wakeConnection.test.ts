@@ -50,6 +50,23 @@ describe("read-only wake connection check", () => {
     await expect(checkWakeConnection(target, selected, run)).resolves.toMatchObject({ status: "unconfirmed", message: expect.stringContaining("host key") });
   });
 
+  it("marks only reconnectable failures for the user's bounded wait", async () => {
+    for (const [code, stderr, retryable] of [
+      [255, "Connection refused", true],
+      [null, "", true],
+      [255, "Permission denied (publickey).", undefined],
+      [255, "Host key verification failed.", undefined],
+      [0, "", undefined],
+      [null, "Process output exceeded the limit.", undefined],
+      [null, "spawn ssh ENOENT", undefined],
+    ] as const) {
+      const run = vi.fn<typeof runLocal>().mockResolvedValue({ code, stderr, stdout: "" });
+      const result = await checkWakeConnection(target, selected, run);
+      expect(result.status).toBe("unconfirmed");
+      if (result.status === "unconfirmed") expect(result.retryable).toBe(retryable);
+    }
+  });
+
   it("reports an unavailable subprocess without leaking arbitrary error output", async () => {
     const run = vi.fn<typeof runLocal>().mockRejectedValue(new Error("fixture private path"));
     await expect(checkWakeConnection(target, selected, run)).resolves.toMatchObject({

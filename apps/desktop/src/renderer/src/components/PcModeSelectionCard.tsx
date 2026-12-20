@@ -6,6 +6,14 @@ import { Pill, Tile } from "@/components/Tile";
 const KEY = ["local-pc-operating-mode"];
 const LABELS: Record<PcOperatingMode, string> = { unknown: "Unknown", work: "Work", game: "Game" };
 const CHOICES = ["work", "game", "unknown"] as const;
+const SLEEP_OUTCOMES = {
+  "game-mode": "Game Mode keeps this PC awake.",
+  "activity-observed": "Windows reported activity. Keep this PC awake.",
+  "coverage-incomplete": "Not enough information to say this PC is idle. Keep it awake.",
+} as const;
+const INPUT = { recent: "Recent input", "idle-or-locked": "Idle or locked", unknown: "Unavailable" } as const;
+const REQUESTS = { "activity-requested": "An app requested to stay awake", "no-requests-reported": "None reported", unavailable: "Unavailable" } as const;
+const WSL = { "empty-response": "No running distributions reported", "reported-entries": "Running distributions reported", unavailable: "Unavailable" } as const;
 
 export function PcModeSelectionCard({ index }: { index: number }) {
   const queryClient = useQueryClient();
@@ -17,6 +25,8 @@ export function PcModeSelectionCard({ index }: { index: number }) {
     },
   });
 
+  const readiness = useMutation({ mutationFn: () => window.api.checkWorkModeReadiness() });
+  const report = readiness.data?.status === "checked" ? readiness.data : null;
   const state = query.data;
   const selected = !query.isFetching && !query.isError && !update.isPending && !update.isError && update.data?.status !== "unavailable" && state?.status === "ready" ? state.record?.mode ?? "unknown" : null;
   const failedSave = update.isError || update.data?.status === "unavailable";
@@ -35,8 +45,8 @@ export function PcModeSelectionCard({ index }: { index: number }) {
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Choose operating mode">
         {CHOICES.map((mode) => (
-          <Button key={mode} disabled={update.isPending || query.isFetching}
-            aria-pressed={mode === selected} onClick={() => update.mutate(mode)}>{LABELS[mode]}</Button>
+          <Button key={mode} disabled={update.isPending || query.isFetching || readiness.isPending}
+            aria-pressed={mode === selected} onClick={() => { readiness.reset(); update.mutate(mode); }}>{LABELS[mode]}</Button>
         ))}
       </div>
       <div className="mt-3 space-y-1 text-xs" role="status">
@@ -48,6 +58,28 @@ export function PcModeSelectionCard({ index }: { index: number }) {
       </div>
       {(failedRead || failedSave) && <Button className="mt-2 self-start" disabled={query.isFetching || update.isPending}
         onClick={resetAndReload}>Reload saved mode</Button>}
+      <section className="mt-4 space-y-2 border-t border-[var(--line)] pt-3" aria-label="Automatic sleep">
+        <p className="text-xs font-semibold">Automatic sleep is off</p>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          This check only reads activity signals on this PC. It does not change power, start WSL, or check whether Alexa can wake the PC.
+        </p>
+        <Button disabled={readiness.isPending || update.isPending} onClick={() => readiness.mutate()}>
+          {readiness.isPending ? "Checking activity…" : "Check sleep blockers"}
+        </Button>
+        <div aria-live="polite" className="space-y-2 text-xs leading-relaxed">
+          {(readiness.isError || (readiness.data && !report)) && <p>Couldn't check this PC. Automatic sleep is still off.</p>}
+          {report && !readiness.isPending && <>
+            <p className="font-semibold">{SLEEP_OUTCOMES[report.outcome]}</p>
+            <dl className="space-y-1 text-[var(--text-secondary)]">
+              <div><dt className="inline font-semibold">Mode at check: </dt><dd className="inline">{LABELS[report.mode]}</dd></div>
+              <div><dt className="inline font-semibold">Windows input: </dt><dd className="inline">{INPUT[report.input]}</dd></div>
+              <div><dt className="inline font-semibold">Windows power requests: </dt><dd className="inline">{REQUESTS[report.powerRequests]}</dd></div>
+              <div><dt className="inline font-semibold">WSL inventory: </dt><dd className="inline">{WSL[report.wsl]}</dd></div>
+            </dl>
+            <p className="text-[var(--text-secondary)]">This snapshot does not verify Windows background jobs or WSL workloads.</p>
+          </>}
+        </div>
+      </section>
     </Tile>
   );
 }

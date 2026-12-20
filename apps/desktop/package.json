@@ -17,9 +17,12 @@
     "@base-ui/react": "^1.9.0",
     "@tanstack/react-query": "^5.104.2",
     "@vmc/shared": "workspace:*",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
     "motion": "^14.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

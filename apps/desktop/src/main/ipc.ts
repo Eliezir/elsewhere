@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
 import { TAILSCALE_APP } from "./config";
 import { DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type DeleteResult, type MoveResult } from "@vmc/shared";
 import { runMove, writeMoveRecord, defaultRecordDir } from "./services/move/flow";
@@ -10,10 +10,11 @@ import { connectTailscale, disconnectTailscale } from "./services/tailscaleContr
 import { openMacTerminal, openVmTerminal } from "./services/terminal";
 import { getVmSnapshot } from "./services/vm";
 import { compareTwins } from "./services/move/twin";
-import { getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
+import { canWakeCurrentHost, getForwardRevision, getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
 import { weeklyCleanup } from "./services/weeklyCleanup";
+import { createLocalAppCache } from "./services/localAppCache";
 import { getVmStorage } from "./services/vmStorage";
 import { getMacStorage } from "./services/macStorage";
 import { controlHostApp } from "./services/hostApp";
@@ -25,6 +26,7 @@ import { registerNativeRgbClient, registerNativeRgbRelay } from "./services/rgbR
 import { createNativeOpenRgbControl } from "./services/openRgb";
 import { isTrustedAppMainFrame } from "./trustedAppFrame";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
+import { nativeWorkModeReadiness } from "./services/workModeHostNative";
 import { getIdleSleepPreview } from "./services/idleSleepPreview";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
 import { deleteWorktree, prune } from "./services/cleanup";
@@ -34,6 +36,8 @@ import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
+import { DevPreviewRequestSchema } from "@vmc/shared";
+import { listDevPreviews, openDevPreview } from "./services/devPreview";
 import { openInRemoteT3 } from "./services/t3Remote";
 
 export interface IpcActions {
@@ -46,20 +50,37 @@ function broadcast(channel: string, payload: unknown): void {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, payload);
 }
 
-export function registerIpc(actions: IpcActions): void {
+export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.tailscaleStatus, (_event, name: unknown) => getTailscaleStatus(typeof name === "string" && /^[A-Za-z0-9-]{1,63}$/.test(name) ? name : undefined));
   ipcMain.handle(IPC.tailscaleConnect, () => connectTailscale());
   ipcMain.handle(IPC.tailscaleDisconnect, () => disconnectTailscale());
   ipcMain.handle(IPC.openApproval, async (_event, url: unknown) => {
-    if (typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
+    const status = getLinkStatus();
+    if (!isTrustedAppMainFrame(_event) || status.state !== "approval" || status.approvalUrl !== url ||
+      typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
     await shell.openExternal(url);
     return true;
   });
+  ipcMain.handle(IPC.scanDevPreviews, (event) => isTrustedAppMainFrame(event)
+    ? listDevPreviews() : { status: "unavailable", message: "Open Dev Preview from the main window." });
+  ipcMain.handle(IPC.openDevPreview, (event, input: unknown) => {
+    const parsed = DevPreviewRequestSchema.safeParse(input);
+    return isTrustedAppMainFrame(event) && parsed.success
+      ? openDevPreview(parsed.data) : { status: "unavailable", message: "This preview is not available." };
+  });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
-  ipcMain.handle(IPC.wakeHost, (_event, input: unknown) => wakeHost(WakeInputSchema.parse(input).mac));
-  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) =>
-    checkWakeConnection(VmTargetSchema.parse(input), () => getForwardConfig().target),
-  );
+  ipcMain.handle(IPC.wakeHost, (event, input: unknown) => {
+    const { mac } = WakeInputSchema.parse(input);
+    if (!isTrustedAppMainFrame(event) || !canWakeCurrentHost(mac)) {
+      return { ok: false, sent: 0, error: "Verify this PC over SSH before requesting a local wake." };
+    }
+    return wakeHost(mac);
+  });
+  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) => {
+    const revision = getForwardRevision();
+    return checkWakeConnection(VmTargetSchema.parse(input), () =>
+      getForwardRevision() === revision ? getForwardConfig().target : null);
+  });
   ipcMain.handle(IPC.openTailscale, async () => {
     const error = await shell.openPath(TAILSCALE_APP);
     return error === "" ? null : error;
@@ -78,6 +99,29 @@ export function registerIpc(actions: IpcActions): void {
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
   ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => weeklyCleanup.manual(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));
+  const appCache = createLocalAppCache(process.platform, () => session.defaultSession);
+  ipcMain.handle(IPC.localAppCacheSize, (event, input: unknown) =>
+    input === undefined && isTrustedAppMainFrame(event) ? appCache.inspect() : { status: "unsupported" },
+  );
+  ipcMain.handle(IPC.clearLocalAppCache, (event, input: unknown) => {
+    if (input !== undefined || !isTrustedAppMainFrame(event)) return { status: "unsupported" };
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (!owner) return { status: "unsupported" };
+    const authorized = () => !owner.isDestroyed() && !event.sender.isDestroyed() && owner.isVisible() && isTrustedAppMainFrame(event);
+    return appCache.clear(async (bytes) => {
+      const { response } = await dialog.showMessageBox(owner, {
+        type: "warning",
+        title: "Clear Elsewhere app cache?",
+        message: "Clear Elsewhere’s web cache on this Windows PC?",
+        detail: `Elsewhere’s HTTP cache currently uses about ${bytes.toLocaleString()} bytes. Cached resources are re-created as needed. This does not affect sign-ins, settings, downloads, other browsers, or WSL files.`,
+        buttons: ["Cancel", "Clear app cache"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      return response === 1;
+    }, authorized);
+  });
   ipcMain.handle(IPC.vmStorage, (_event, input: unknown) => getVmStorage(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.power, (_event, input: unknown) => {
     const parsed = PowerInputSchema.parse(input);
@@ -97,7 +141,7 @@ export function registerIpc(actions: IpcActions): void {
   const pcMode = createPcModeSelectionStore(process.platform, app.getPath("userData"));
   const rgb = createNativeOpenRgbControl(process.platform);
   const rgbRelay = registerNativeRgbRelay(rgb, pcMode);
-  registerNativeRgbClient();
+  const beforeRgbQuit = registerNativeRgbClient();
   ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.get() : { supported: false });
   ipcMain.handle(IPC.rgbChoose, (event, kind: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
@@ -127,6 +171,9 @@ export function registerIpc(actions: IpcActions): void {
     return rgb.clear();
   });
   ipcMain.handle(IPC.getPcModeSelection, () => pcMode.get());
+  const checkWorkModeReadiness = nativeWorkModeReadiness(app.getPath("userData"));
+  ipcMain.handle(IPC.checkWorkModeReadiness, (event) => isTrustedAppMainFrame(event)
+    ? checkWorkModeReadiness() : { status: "unavailable" });
   ipcMain.handle(IPC.setPcModeSelection, (event, mode: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
     rgbRelay.modeChanged();
@@ -192,4 +239,5 @@ export function registerIpc(actions: IpcActions): void {
       moving = false;
     }
   });
+  return beforeRgbQuit;
 }

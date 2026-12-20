@@ -60,3 +60,14 @@ app names or run the command elevated. Unrecognized locale, permission errors,
 and timeouts are unavailable; absence of requests is not permission to suspend.
 Non-participating Windows jobs and WSL tasks still need authoritative coverage.
 The watch runs the shared suspend gate unarmed, with no native action adapter.
+
+### Check the current blockers in Windows Settings
+
+In **Settings → Operating mode on this Windows PC**, choose **Check sleep blockers**.
+This reads the local mode, Windows input, the machine's current power requests and
+the running WSL distribution inventory. It shows coarse results only. A positive
+Windows signal can explain why the PC should stay awake. A quiet response, a
+stopped distribution, or missing information cannot prove the workload is idle.
+The result is one snapshot, not a continuous timer, and closing Settings clears
+it. Rechecking does not alter Windows settings or check the Alexa wake path.
+Automatic sleep remains off.

@@ -25,7 +25,7 @@ Settings → Connection → host "WSL PC" → paste the MAC address of that adap
 
 1. For this PC in Elsewhere **Settings → Connection**, choose **Existing Alexa routine** as its wake method. No MAC address, cloud credentials, or extra relay is required for this setting.
 2. Run the wake routine yourself in Alexa, just as you do today. Elsewhere does not invoke, install, or log into Alexa.
-3. In Elsewhere **Overview → Power** (or the same host in Settings), click **Check SSH**. It starts one new SSH session to the selected host. If Tailscale asks for approval, open it and then check again. “SSH connection confirmed” means the intended SSH endpoint answered, not that Elsewhere caused it to wake.
+3. In Elsewhere **Overview → Power** (or the same host in Settings), click **Check SSH** for one new session to the selected host, or **Wait for SSH** to retry during boot for up to one minute. The wait stops on approval, a host change, an SSH identity or access error, or when you cancel. It does not send a wake request. If Tailscale asks for approval, open it and then check again. “SSH connection confirmed” means the intended SSH endpoint answered, not that Elsewhere caused it to wake.
 
 ## 5. Validate both parts when it is safe to pause work
 

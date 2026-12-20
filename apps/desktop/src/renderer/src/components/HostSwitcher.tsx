@@ -28,7 +28,7 @@ export function HostSwitcher() {
           </Button>
         )}
       </div>
-      <p className="text-xs text-[var(--text-secondary)]">The primary host is the one the menu bar, Overview, ports and worktrees follow. Switch it any time.</p>
+      <p className="text-xs text-[var(--text-secondary)]">The primary host is the one the menu bar, Home and Dev Preview follow. Switch it any time.</p>
       <Segmented id="host-kind" label="Type" options={KINDS} value={hostKind(active)} onChange={(kind) => update(editActive(settings, { kind }))} />
       {hostKind(active) === "pc" && <Segmented
         id="wake-method"
@@ -38,8 +38,8 @@ export function HostSwitcher() {
         onChange={(method) => update(editActive(settings, { wakeMethod: method }))}
       />}
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Name" value={active.name} onChange={(event) => update(editActive(settings, { name: event.target.value }))} />
-        {wakeMethod === "lan" && <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(event) => update(editActive(settings, { mac: event.target.value }))} />}
+        <TextField label="Name" value={active.name} onChange={(value) => update(editActive(settings, { name: value }))} />
+        {wakeMethod === "lan" && <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
       </div>
       {hostKind(active) === "pc" && <WakeButton profile={active} />}
     </div>

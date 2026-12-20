@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ForwardConfigSchema, type ForwardConfig, type LinkStatus } from "@vmc/shared";
-import { stopStaleForwards } from "./forwards";
+import { ForwardConfigSchema, WakeInputSchema, type ForwardConfig, type LinkStatus } from "@vmc/shared";
+import { setForwardTarget, stopStaleForwards } from "./forwards";
 import { getLinkStatus, setLinkStatus } from "./link";
 import { notifier } from "./notifications";
 import { getVmPorts } from "./vmPorts";
@@ -10,8 +10,13 @@ import { getVmPorts } from "./vmPorts";
 const POLL_MS = 6000;
 
 let config: ForwardConfig = { target: null, autoForward: true };
-let running = false;
+let revision = 0;
+let running: { revision: number; promise: Promise<void> } | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
+let initializing: Promise<void> | null = null;
+let saves = Promise.resolve();
+let configChanges = 0;
+let verifiedSsh = false;
 
 function configFile(): string {
   return join(process.env.VMC_HOME ?? join(homedir(), ".vm-companion"), "forward-config.json");
@@ -21,17 +26,64 @@ export function getForwardConfig(): ForwardConfig {
   return config;
 }
 
-export async function setForwardConfig(next: ForwardConfig): Promise<void> {
+export function getForwardRevision(): number {
+  return revision;
+}
+
+export function canWakeCurrentHost(mac: string): boolean {
+  const normalized = (value: string) => value.replace(/[:-]/g, "").toLowerCase();
+  return canWake(getLinkStatus()) && config.mac !== undefined && WakeInputSchema.safeParse({ mac }).success &&
+    normalized(config.mac) === normalized(mac);
+}
+
+function canWake(link: LinkStatus): boolean {
+  return !forcedLink() && config.kind === "pc" && config.target !== null && verifiedSsh &&
+    link.state === "offline" && WakeInputSchema.safeParse({ mac: config.mac }).success;
+}
+
+function selectedLink(link: LinkStatus): LinkStatus {
+  return { ...link, target: config.target, profileId: config.profileId, canWake: canWake(link) };
+}
+
+function applyConfig(next: ForwardConfig): void {
+  const hostChanged = config.profileId !== next.profileId || config.kind !== next.kind ||
+    config.target?.host !== next.target?.host || config.target?.user !== next.target?.user;
+  const macChanged = config.mac !== next.mac;
+  const changed = hostChanged || macChanged || config.autoForward !== next.autoForward;
   config = next;
-  await mkdir(join(configFile(), ".."), { recursive: true });
-  await writeFile(configFile(), `${JSON.stringify(next)}\n`).catch(() => undefined);
+  if (!changed) return;
+  revision += 1;
+  if (hostChanged || macChanged) verifiedSsh = false;
+  if (hostChanged) {
+    setForwardTarget(next.target);
+    notifier.resetLink();
+  }
+  if (hostChanged || macChanged) {
+    setLinkStatus(selectedLink({ state: "unknown", approvalUrl: null, message: null }));
+  }
+  if (timer !== null) void tick();
+}
+
+export async function setForwardConfig(next: ForwardConfig): Promise<void> {
+  const change = ++configChanges;
+  applyConfig(next);
+  const file = configFile();
+  saves = saves.then(async () => {
+    if (change !== configChanges) return;
+    await mkdir(join(file, ".."), { recursive: true });
+    if (change === configChanges) await writeFile(file, `${JSON.stringify(next)}\n`);
+  }).catch(() => undefined);
+  await saves;
 }
 
 async function loadConfig(): Promise<void> {
+  const change = configChanges;
+  const captured = revision;
+  if (change !== 0) return;
   const text = await readFile(configFile(), "utf8").catch(() => null);
-  if (text === null) return;
+  if (text === null || change !== configChanges || captured !== revision) return;
   const parsed = ForwardConfigSchema.safeParse(JSON.parse(text));
-  if (parsed.success) config = parsed.data;
+  if (parsed.success) applyConfig(parsed.data);
 }
 
 export function linkFromPorts(result: { reachable: boolean; error: string | null; approvalUrl: string | null }): LinkStatus {
@@ -48,28 +100,40 @@ function forcedLink(): LinkStatus | null {
 }
 
 async function tick(): Promise<void> {
+  if (initializing !== null) return;
   const forced = forcedLink();
   if (forced) {
-    setLinkStatus(forced);
+    setLinkStatus(selectedLink(forced));
     return;
   }
   if (config.target === null) {
-    setLinkStatus({ state: "unknown", approvalUrl: null, message: null });
+    setLinkStatus(selectedLink({ state: "unknown", approvalUrl: null, message: null }));
     return;
   }
-  if (running) return;
-  running = true;
+  const captured = revision;
+  if (running?.revision === captured) return running.promise;
+  const promise = checkPorts(config.target, config.autoForward, captured);
+  running = { revision: captured, promise };
+  await promise;
+  if (running?.promise === promise) running = null;
+}
+
+async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForward: boolean, captured: number): Promise<void> {
+  const isCurrent = () => captured === revision;
   try {
-    const result = await getVmPorts(config.target, config.autoForward);
-    const link = linkFromPorts(result);
+    const result = await getVmPorts(target, autoForward, isCurrent);
+    if (!isCurrent()) return;
+    if (result.reachable) verifiedSsh = true;
+    else if (/host key|identification has changed|permission denied|refused the SSH login/i.test(result.error ?? "")) verifiedSsh = false;
+    const link = selectedLink(linkFromPorts(result));
     setLinkStatus(link);
     const name = config.name ?? "The host";
     notifier.handleLink(link, name);
     notifier.handlePorts(result.ports, name);
   } catch {
-    return;
-  } finally {
-    running = false;
+    if (!isCurrent()) return;
+    verifiedSsh = false;
+    setLinkStatus(selectedLink({ state: "offline", approvalUrl: null, message: "Could not check this host." }));
   }
 }
 
@@ -80,11 +144,22 @@ export async function refreshLink(): Promise<LinkStatus> {
 
 export function startForwardLoop(): void {
   if (timer !== null) return;
-  void stopStaleForwards().catch(() => undefined).then(() => loadConfig()).catch(() => undefined).then(() => tick());
+  const startup = stopStaleForwards().catch(() => undefined).then(() => {
+    if (initializing === startup) return loadConfig();
+  }).catch(() => undefined);
+  initializing = startup;
+  void startup.then(() => {
+    if (initializing !== startup) return;
+    initializing = null;
+    return tick();
+  });
   timer = setInterval(() => void tick(), POLL_MS);
 }
 
 export function stopForwardLoop(): void {
   if (timer !== null) clearInterval(timer);
   timer = null;
+  initializing = null;
+  revision += 1;
+  verifiedSsh = false;
 }

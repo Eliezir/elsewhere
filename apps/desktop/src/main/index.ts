@@ -1,11 +1,11 @@
 import { getNativeWorkModeDiagnostic, runNativeWorkModeWatch } from "./services/workModeHostNative";
 import { stopAllForwards } from "./services/forwards";
 import { startDiskWatch, stopDiskWatch } from "./services/diskWatch";
-import { getForwardConfig, startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
+import { trayMenu } from "./trayMenu";
+import { startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
 import { installNotifications } from "./services/notifications";
-import { getLinkStatus, linkTooltip, onLinkChange, trayIconName } from "./services/link";
+import { getLinkStatus, linkTooltip, onLinkChange } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
-import type { LinkState } from "@vmc/shared";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, powerMonitor, Tray } from "electron";
 import { IPC } from "@vmc/shared";
@@ -26,6 +26,8 @@ const debugView = process.env.VMC_DEBUG_VIEW ?? "main";
 
 let mainWindow: BrowserWindow | null = null;
 let quitRequested = false;
+let beforeRgbQuit: (() => Promise<void> | null) | null = null;
+let rgbQuitPending = false;
 
 function quitForReal(): void {
   quitRequested = true;
@@ -67,9 +69,11 @@ function showMainWindow(section?: string): void {
   sendSection(mainWindow, section);
 }
 
-function trayImage(state: LinkState): Electron.NativeImage {
+function trayImage(): Electron.NativeImage {
   if (process.platform !== "darwin") return nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")).resize({ width: 16, height: 16, quality: "best" });
-  return nativeImage.createFromPath(join(app.getAppPath(), `resources/${trayIconName(state)}.png`));
+  const image = nativeImage.createFromPath(join(app.getAppPath(), "resources/trayTemplate.png"));
+  image.setTemplateImage(true);
+  return image;
 }
 
 let tray: Tray | null = null;
@@ -82,18 +86,12 @@ function syncTray(popover: BrowserWindow): void {
     return;
   }
   if (tray !== null) return;
-  const created = new Tray(trayImage(getLinkStatus().state));
+  const created = new Tray(trayImage());
   created.setToolTip(linkTooltip(getLinkStatus()));
   created.on("click", () => togglePopover(popover, created.getBounds()));
   created.on("right-click", () =>
     created.popUpContextMenu(
-      Menu.buildFromTemplate([
-        { label: "Open Elsewhere", click: () => showMainWindow() },
-        ...(getForwardConfig().target ? [{ label: "Power and wake…", click: () => showMainWindow("overview") }] : []),
-        { label: "Storage", click: () => showMainWindow("storage") },
-        { type: "separator" },
-        { label: "Quit Elsewhere", click: quitForReal },
-      ]),
+      Menu.buildFromTemplate(trayMenu(showMainWindow, quitForReal)),
     ),
   );
   tray = created;
@@ -115,7 +113,7 @@ void app.whenReady().then(async () => {
   });
   await loadPrefs();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
-  registerIpc({ openMainWindow: showMainWindow });
+  beforeRgbQuit = registerIpc({ openMainWindow: showMainWindow });
   registerPcPresence();
   installNotifications((section) => showMainWindow(section));
   startForwardLoop();
@@ -123,7 +121,6 @@ void app.whenReady().then(async () => {
   const popover = createPopover();
   syncTray(popover);
   onLinkChange((status) => {
-    tray?.setImage(trayImage(status.state));
     tray?.setToolTip(linkTooltip(status));
   });
   onPrefsChange(() => {
@@ -154,6 +151,18 @@ app.on("before-quit", (event) => {
     event.preventDefault();
     if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
     applyDock();
+    return;
+  }
+  if (rgbQuitPending) {
+    event.preventDefault();
+    return;
+  }
+  const finishingRgb = beforeRgbQuit?.();
+  beforeRgbQuit = null;
+  if (finishingRgb) {
+    event.preventDefault();
+    rgbQuitPending = true;
+    void finishingRgb.finally(() => { rgbQuitPending = false; app.quit(); });
     return;
   }
   stopForwardLoop();

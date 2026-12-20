@@ -24,37 +24,40 @@
 
 ## Features
 
+**Home and Dev Preview**
+- Home shows running projects with Git branches or detached commits, disk headroom and shortcuts to power, OpenRGB and Lan Mouse.
+- [Dev Preview](docs/DEV-PREVIEW.md) detects supported Electron renderers on the selected WSL host. Open each in a separate Mac window with independent hot reload. The preview runs without the project’s main or preload scripts.
+- Existing Git worktrees stay on disk when updating. The Worktrees tab is no longer in the sidebar.
+
 **Connection**
-- Live status of the machine: online or offline, CPU, disk and load, refreshed every few seconds.
-- A menu bar popover with health, power and quick actions, so you rarely need to open the window.
-- Tailscale state, SSH approval prompts and reconnecting without leaving the app. The menu bar icon shows a dot when Tailscale SSH needs your approval and a ring when the machine is unreachable.
+- Switch hosts in the top bar. Changing the selected host closes existing preview windows and clears the previous connection status.
+- The macOS menu bar shows connection status and timestamps for earlier readings. Right-click for navigation and Quit. Power controls are in Home.
+- Review Tailscale and SSH approval requests in Settings → Connection.
 
 **Power**
 - **Wake** sends a local Wake-on-LAN request, or lets you use an existing Alexa routine separately when away. **Check SSH** confirms a fresh connection to the selected PC; a wake request alone does not confirm it is awake.
 - **Sleep**, **Shut down** and **Restart** run over SSH. Each one is a **press and hold**, so a stray click never ends a session.
+- **Home/Away preview on Windows** uses an optional [Android sender](docs/PHONE-PRESENCE.md) or a temporary manual setting. Missing signals are Unknown. No location history or power actions.
 - **Idle sleep preview** checks the current WSL activity snapshot without starting the idle watcher or taking a power action. It reports detected activity or leaves the decision unknown; it does not verify Windows input, games, remote sessions, or elapsed idle time.
 - Optional **shut down or sleep when idle**: a watcher on the machine that does nothing while a build, agent or dev server is busy.
 
 **Gaming mode**
 - In Elsewhere on Windows, Settings can save this PC’s local Work/Game/Unknown selection. It does not change WSL or power and is separate from the Mac Gaming Mode action.
 - Stops the development environment on the PC so it is free for games, and returns to dev mode on its own the next time the PC starts.
-- Hold to start. It declines to switch while something is still running.
+- Review the confirmation before switching. Elsewhere warns if something is still running.
 
 **Lan Mouse** (macOS)
-- Open and close [Lan Mouse](https://github.com/feschber/lan-mouse) on the PC and on your Mac from the app or the menu bar, borrow the keyboard and mouse for 15 minutes, and release them with a shortcut. Setup is guided, including the fingerprint authorization.
+- Open and close [Lan Mouse](https://github.com/feschber/lan-mouse) on the PC and on your Mac from the main window, borrow the keyboard and mouse for 15 minutes, and release them with a shortcut. Setup is guided, including the fingerprint authorization.
 
 **Notifications**
 - Native notifications when the machine goes offline, comes back, a disk is nearly full, or a port can't be forwarded. Each can be switched off in Settings.
 
-**Ports, in the background**
-- Every dev server on the machine is found, grouped by project and branch and forwarded to your Mac without any setup.
-- If a port is already used on your Mac, Elsewhere picks a free one and shows the link to use. Pin a port to keep a number for a project.
-
-**Worktrees and storage**
-- Send a worktree to the machine with its branch, unsaved changes (committed as a WIP commit) and Claude sessions, with paths rewritten, and bring it back. Sync only fast-forwards and never guesses when both sides changed.
-- Worktrees on both machines, labelled by origin (Conductor, T3 Code, Claude agent or manual), with stale and merged ones flagged.
-- **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage and never deletes anything. While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly and opens Storage when you click the reminder. Reported free space is inside WSL, not on the Windows drive.
-- A Storage tab for what each machine spends on projects and caches, and a delete that asks which copy and needs a press and hold when changes would be lost.
+**Ports and storage**
+- Elsewhere forwards project ports over SSH and can choose a free local port if the requested one is busy.
+- **Cleanup** shows the space available to your account inside WSL. This figure excludes reserved blocks and can differ from free space on the Windows drive.
+- **Check caches** reviews the default npm, pip and node-gyp cache folders in a supported WSL Linux home. Folder sizes are estimates. Dates describe the folders themselves. The confirmation rehearsal uses sample data and WSL cleanup stays read-only.
+- While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly. Click the reminder to open Cleanup.
+- **Clear app cache** on Windows requires native confirmation and removes only Elsewhere’s rebuildable HTTP cache.
 
 **More than one machine**
 - Add a second host, such as a VM, and choose the primary one. Each host can be switched on or off in Settings.
@@ -63,7 +66,7 @@
 
 **macOS:** download the latest `.dmg` from the [releases page](https://github.com/Eliezir/elsewhere/releases). The build is not signed yet, so on first launch right-click the app and choose Open (or run `xattr -dr com.apple.quarantine /Applications/Elsewhere.app`).
 
-**Windows (preview):** download the `.exe` installer from the same page. It is unsigned, so SmartScreen shows a warning: choose More info, then Run anyway. Connection health, ports and forwarding, storage and Tailscale are the parts built for Windows. Lan Mouse control, send and bring back, and the Conductor and T3 Code shortcuts are macOS only for now. It needs the OpenSSH client, included with Windows 10 and 11.
+**Windows (preview):** download the `.exe` installer from the same page. It is unsigned, so SmartScreen shows a warning: choose More info, then Run anyway. Connection health, ports and forwarding, storage and Tailscale are the parts built for Windows. Lan Mouse control is available on macOS only for now. It needs the OpenSSH client, included with Windows 10 and 11.
 
 ## Quick start
 
@@ -73,7 +76,7 @@
 
 ## How it works
 
-- **Connection.** A background loop checks the machine over SSH every few seconds, so the power and mode buttons always match its real state.
+- **Connection.** A background loop checks the selected machine over SSH every few seconds. The Windows Work/Game selection is local to the PC.
 - **Power.** Local Wake is a Wake-on-LAN magic packet to the local broadcast address; Alexa wake happens outside the app. Sleep, shut down and restart run detached on the machine, so they still finish after the SSH session they started from ends.
 - **Ports.** Elsewhere lists listeners with `ss` over SSH, finds the folder and git branch each one runs from, and opens one `ssh -L` tunnel per project port from the same loop.
 - **Moves.** Each project gets a bare hub repository on the machine. The branch is pushed to a private ref, a worktree is created from it, and Claude session folders are copied with the path inside them rewritten. Bringing work back is fast-forward only.
