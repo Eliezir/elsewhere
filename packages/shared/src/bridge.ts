@@ -1,4 +1,6 @@
-import type { CleanupPreview } from "./cleanup";
+import type { RgbAction, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
+import type { CleanupPreview, WeeklyCleanupReview } from "./cleanup";
+import type { PcPresence, PcPresenceStatus } from "./pcPresence";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
@@ -7,8 +9,8 @@ import type { HostAppInput, HostAppResult } from "./hostApp";
 import type { LanMouseInput, LanMouseStatus } from "./lanMouse";
 import type { GamingInput, GamingResult, PowerInput } from "./pcMode";
 import type { IdleSleepPreview, ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
-import type { AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeInput, WakeResult } from "./ports";
-import type { T3Threads, ToolOpenInput, ToolOpenResult, RemoteT3Input, RemoteT3Result, ToolsInfo, DeleteRequest, DeleteResult, IconChoiceResult, IconInput, ProjectIcons, PruneInput, PruneResult, SizeInput, SizeResult, VmInput, VmSnapshot, Worktree, TerminalInput } from "./worktree";
+import type { AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeCheckResult, WakeInput, WakeResult } from "./ports";
+import type { T3Threads, ToolOpenInput, ToolOpenResult, RemoteT3Input, RemoteT3Result, ToolsInfo, DeleteRequest, DeleteResult, IconChoiceResult, IconInput, ProjectIcons, PruneInput, PruneResult, SizeInput, SizeResult, VmInput, VmSnapshot, Worktree, TerminalInput, VmTarget } from "./worktree";
 
 export const IPC = {
   tailscaleStatus: "tailscale:status",
@@ -23,6 +25,7 @@ export const IPC = {
   openMacTerminal: "terminal:open-mac",
   openTailscale: "app:open-tailscale",
   wakeHost: "host:wake",
+  checkWakeConnection: "host:wake:check",
   remoteT3Open: "tools:remote-t3-open",
   openApproval: "app:open-approval",
   projectIcons: "icons:get",
@@ -44,10 +47,24 @@ export const IPC = {
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
   cleanupPreview: "vm:cleanup-preview",
+  weeklyCleanupReview: "vm:weekly-cleanup-review",
   vmStorage: "vm:storage",
   macStorage: "storage:mac",
+  rgbRelayStatus: "local:rgb:relay-status",
+  rgbRelayControl: "local:rgb:relay-control",
+  rgbRemoteStatus: "remote:rgb:status",
+  rgbRemoteControl: "remote:rgb:control",
+  rgbStatus: "local:rgb:status",
+  rgbChoose: "local:rgb:choose",
+  rgbApply: "local:rgb:apply",
+  rgbClear: "local:rgb:clear",
   getPcModeSelection: "local:pc-mode:read",
   setPcModeSelection: "local:pc-mode:set",
+  pcPresenceStatus: "local:presence:read",
+  pcPresenceEnable: "local:presence:enable",
+  pcPresenceDisable: "local:presence:disable",
+  pcPresenceManual: "local:presence:manual",
+  pcPresenceCopyKey: "local:presence:copy-key",
   idleSleepPreview: "shutdown:preview",
   shutdownStatus: "shutdown:status",
   hostApp: "host:app",
@@ -71,6 +88,7 @@ export interface Api {
   openMacTerminal(path: string): Promise<string | null>;
   openTailscale(): Promise<string | null>;
   wakeHost(input: WakeInput): Promise<WakeResult>;
+  checkWakeConnection(target: VmTarget): Promise<WakeCheckResult>;
   openInRemoteT3(input: RemoteT3Input): Promise<RemoteT3Result>;
   openApproval(url: string): Promise<boolean>;
   getProjectIcons(input: IconInput): Promise<ProjectIcons>;
@@ -92,6 +110,7 @@ export interface Api {
   refreshLinkStatus(): Promise<LinkStatus>;
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
   getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
+  getWeeklyCleanupReview(input: VmStorageInput): Promise<WeeklyCleanupReview | null>;
   getVmStorage(input: VmStorageInput): Promise<VmStorage>;
   getMacStorage(): Promise<VmStorage>;
   powerAction(input: PowerInput): Promise<GamingResult>;
@@ -99,8 +118,21 @@ export interface Api {
   controlLanMouse(input: LanMouseInput): Promise<LanMouseStatus>;
   sendTestNotification(): Promise<boolean>;
   controlHostApp(input: HostAppInput): Promise<HostAppResult>;
+  getRgbRelayStatus(): Promise<RgbRelayStatus>;
+  controlRgbRelay(input: RgbRelayRequest): Promise<RgbRelayStatus>;
+  getRgbRemoteStatus(): Promise<RgbRemoteClientStatus>;
+  controlRgbRemote(input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus>;
+  getRgbStatus(): Promise<RgbStatus>;
+  chooseRgbFile(input: RgbPickTarget): Promise<RgbResult>;
+  applyRgb(input: RgbAction): Promise<RgbResult>;
+  clearRgb(): Promise<RgbResult>;
   getPcModeSelection(): Promise<PcModeSelection>;
   setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
+  getPcPresence(): Promise<PcPresenceStatus>;
+  enablePcPresence(): Promise<PcPresenceStatus>;
+  disablePcPresence(): Promise<PcPresenceStatus>;
+  setManualPcPresence(state: PcPresence | null): Promise<PcPresenceStatus>;
+  copyPcPresenceKey(): Promise<boolean>;
   getIdleSleepPreview(input: ShutdownTarget): Promise<IdleSleepPreview>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./bridge": "./src/bridge.ts",
+    "./rgb": "./src/rgb.ts",
     "./move-plan": "./src/move-plan.ts"
   },
   "scripts": {

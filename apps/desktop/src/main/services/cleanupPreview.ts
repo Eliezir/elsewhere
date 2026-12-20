@@ -54,7 +54,10 @@ fi
 ` + CACHE_SCAN_FUNCTION + CACHE_IDS.map((id) => {
   const [parent, leaf] = CLEANUP_CACHES[id].path.slice(2).split("/");
   return `measure '${id}' '${parent}' '${leaf}'\n`;
-}).join("") + "echo '@@CLEANUP complete'\n";
+}).join("") + String.raw`
+df -Pk -- "$HOME" 2>/dev/null | awk 'NR == 2 && $4 ~ /^[0-9]+$/ { print "@@FREE " $4 }'
+echo '@@CLEANUP complete'
+`;
 
 export function interpretCleanupPreview(result: SshResult): CleanupPreview {
   if (result.code !== 0) return { status: "unavailable", reason: describeSshFailure(result) };
@@ -81,7 +84,11 @@ export function interpretCleanupPreview(result: SshResult): CleanupPreview {
       if (!Number.isSafeInteger(bytes) || bytes < 0) break;
       caches.push({ id, state: "measured", bytes });
     }
-    if (caches.length === CACHE_IDS.length) return { status: "ready", caches };
+    if (caches.length === CACHE_IDS.length) {
+      const rows = lines.filter((line) => line.startsWith("@@FREE "));
+      const freeBytes = Number(/^@@FREE (\d+)$/.exec(rows[0] ?? "")?.[1]) * 1024;
+      return { status: "ready", caches, ...(rows.length === 1 && Number.isSafeInteger(freeBytes) ? { freeBytes } : {}) };
+    }
   }
   return { status: "unavailable", reason: "The host did not return a complete cache scan." };
 }

@@ -32,28 +32,23 @@ function Icon({ action }: { action: PowerAction }) {
 
 export function PowerControls({ compact = false }: { compact?: boolean }) {
   const { profile, reachable, step, setStep, run, going, away } = usePower();
-  const hasMac = profile.mac.trim() !== "";
+  const wake = <WakeButton profile={profile} primary showWhileIdle={!reachable} />;
   const note = "text-[11px] leading-snug text-[var(--text-secondary)]";
 
+  const render = (content: ReactNode) => <div className="space-y-2.5">{content}{wake}</div>;
   if (!reachable) {
-    return (
-      <div className="space-y-2.5">
-        <p className={note}>
-          {away ? `${profile.name} is ${away === "sleep" ? "asleep" : away === "restart" ? "restarting" : "off"}.` : `${profile.name} isn't reachable.`}
-          {hasMac ? "" : " Add its MAC address in Settings to wake it from here."}
-        </p>
-        {hasMac && <WakeButton mac={profile.mac} primary />}
-      </div>
-    );
+    return render(<p className={note}>
+      {away ? `${profile.name} is ${away === "sleep" ? "asleep" : away === "restart" ? "restarting" : "off"}.` : `${profile.name} isn't reachable.`}
+    </p>);
   }
 
-  if (going !== null) return <p className={note}>{`${POWER_LABEL[going].ing}… ${profile.name} goes offline in a moment.`}</p>;
-  if (step.kind === "working") return <p className={note}>Sending the command…</p>;
+  if (going !== null) return render(<p className={note}>{`${POWER_LABEL[going].ing}… ${profile.name} goes offline in a moment.`}</p>);
+  if (step.kind === "working") return render(<p className={note}>Sending the command…</p>);
 
   const busy = step.kind === "busy" ? step : null;
 
   if (busy) {
-    return (
+    return render(
       <div className="space-y-2.5">
         <p className={note}>{`Still running: ${busy.reason}. Doing this now cuts it off.`}</p>
         <div className="flex items-center gap-3">
@@ -68,7 +63,7 @@ export function PowerControls({ compact = false }: { compact?: boolean }) {
     );
   }
 
-  return (
+  return render(
     <div className="space-y-2.5">
       <div className="grid grid-cols-3 gap-2">
         {ACTIONS.map((action) => (

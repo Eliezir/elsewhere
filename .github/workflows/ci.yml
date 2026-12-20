@@ -31,5 +31,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm exec vitest run workMode pcMode idleSleepPreview cleanupPreview
+      - run: pnpm exec vitest run workMode pcMode idleSleepPreview cleanupPreview openRgb wakeConnection pcPresence weeklyCleanup trustedAppFrame rgbAutomation rgbRelay
       - run: pnpm --filter @vmc/desktop build

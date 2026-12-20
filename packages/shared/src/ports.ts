@@ -58,6 +58,7 @@ export type KillPortResult = z.infer<typeof KillPortResultSchema>;
 export const ForwardConfigSchema = z.object({
   target: VmTargetSchema.nullable(),
   autoForward: z.boolean(),
+  kind: z.enum(["pc", "vm"]).optional(),
   name: z.string().max(80).optional(),
   mac: z.string().max(32).optional(),
 });
@@ -84,6 +85,13 @@ export const AppPrefsSchema = z.object({
   diskWarn: z.number().int().min(50).max(95).default(80),
 });
 export type AppPrefs = z.infer<typeof AppPrefsSchema>;
+
+export type WakeMethod = "lan" | "alexa";
+
+export type WakeCheckResult =
+  | { status: "confirmed" }
+  | { status: "approval"; url: string }
+  | { status: "unconfirmed"; message: string };
 
 export const WakeInputSchema = z.object({
   mac: z.string().regex(/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/, "Use the format aa:bb:cc:dd:ee:ff"),

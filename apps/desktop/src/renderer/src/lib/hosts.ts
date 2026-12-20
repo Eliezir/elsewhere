@@ -49,7 +49,7 @@ export function hostKind(profile: Pick<HostProfile, "kind" | "mac">): HostKind {
   return profile.kind ?? (profile.mac.trim() !== "" ? "pc" : "vm");
 }
 
-export function editActive(settings: HostFields, patch: Partial<Pick<HostProfile, "name" | "mac" | "kind">>): Partial<Settings> {
+export function editActive(settings: HostFields, patch: Partial<Pick<HostProfile, "name" | "mac" | "kind" | "wakeMethod">>): Partial<Settings> {
   const profiles = profilesOf(settings);
   const activeId = activeOf(settings).id;
   return { hosts: profiles.map((profile) => (profile.id === activeId ? { ...profile, ...patch } : profile)) };

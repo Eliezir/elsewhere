@@ -1,0 +1,69 @@
+import type { ForwardConfig } from "@vmc/shared";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { installNotifications } from "./notifications";
+import { weeklyCleanup } from "./weeklyCleanup";
+
+const mocked = vi.hoisted(() => ({
+  config: { kind: "pc", target: { host: "fixture", user: "dev" }, autoForward: false, name: "Fixture PC" } as ForwardConfig,
+  notifyDisk: true,
+  runSsh: vi.fn(),
+  shown: vi.fn(),
+  click: null as (() => void) | null,
+}));
+vi.mock("electron", () => ({
+  Notification: class {
+    constructor(private readonly options: { title: string; body: string }) {}
+    static isSupported() { return true; }
+    on(name: string, handler: () => void) { if (name === "click") mocked.click = handler; }
+    show() { mocked.shown(this.options); }
+  },
+}));
+vi.mock("./forwardLoop", () => ({ getForwardConfig: () => mocked.config }));
+vi.mock("./prefs", () => ({ getPrefs: () => ({ notifyDisk: mocked.notifyDisk }) }));
+vi.mock("./ssh", () => ({
+  runSsh: mocked.runSsh,
+  describeSshFailure: () => "unavailable",
+}));
+
+it("scans and persists a synthetic review, and its native notification opens Storage", async () => {
+  const home = await mkdtemp(join(tmpdir(), "elsewhere-weekly-cleanup-test-"));
+  const state = join(home, "weekly-cleanup-v1.json");
+  vi.stubEnv("VMC_HOME", home);
+  const navigate = vi.fn();
+  installNotifications(navigate);
+  mocked.runSsh.mockResolvedValue({
+    code: 0,
+    stderr: "",
+    stdout: "@@CACHE npm bytes 805306368\n@@CACHE pip missing\n@@CACHE nodeGyp missing\n@@FREE 5242880\n@@CLEANUP complete\n",
+  });
+  try {
+    mocked.notifyDisk = false;
+    await weeklyCleanup.tick();
+    expect(mocked.runSsh).not.toHaveBeenCalled();
+    mocked.notifyDisk = true;
+    mocked.config.kind = "vm";
+    await weeklyCleanup.tick();
+    expect(mocked.runSsh).not.toHaveBeenCalled();
+    mocked.config.kind = "pc";
+    await weeklyCleanup.tick();
+    expect(mocked.runSsh).toHaveBeenCalledOnce();
+    expect(mocked.runSsh).toHaveBeenCalledWith(mocked.config.target, expect.stringContaining("df -Pk"), { timeout: 30000 });
+    expect(mocked.shown).toHaveBeenCalledExactlyOnceWith({
+      body: "5 GiB free in WSL. 1 cache folder to review. Nothing was deleted.",
+      title: "Review WSL storage on Fixture PC",
+    });
+    mocked.click?.();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("storage");
+    const review = await weeklyCleanup.read({ host: "fixture", user: "dev" });
+    expect(review?.caches[0]).toEqual({ id: "npm", state: "measured", bytes: 805306368 });
+    expect(review?.freeBytes).toBe(5 * 1024 ** 3);
+    expect(JSON.parse(await readFile(state, "utf8"))).toHaveLength(1);
+    await weeklyCleanup.tick();
+    expect(mocked.runSsh).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

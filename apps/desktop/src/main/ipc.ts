@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from "electron";
 import { TAILSCALE_APP } from "./config";
-import { DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, WakeInputSchema, RemoteT3InputSchema, type DeleteResult, type MoveResult } from "@vmc/shared";
+import { DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type DeleteResult, type MoveResult } from "@vmc/shared";
 import { runMove, writeMoveRecord, defaultRecordDir } from "./services/move/flow";
 import { sshRemote } from "./services/move/remote";
 import { isAllowedLoginUrl } from "./services/urls";
@@ -10,10 +10,10 @@ import { connectTailscale, disconnectTailscale } from "./services/tailscaleContr
 import { openMacTerminal, openVmTerminal } from "./services/terminal";
 import { getVmSnapshot } from "./services/vm";
 import { compareTwins } from "./services/move/twin";
-import { refreshLink, setForwardConfig } from "./services/forwardLoop";
+import { getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
-import { getCleanupPreview } from "./services/cleanupPreview";
+import { weeklyCleanup } from "./services/weeklyCleanup";
 import { getVmStorage } from "./services/vmStorage";
 import { getMacStorage } from "./services/macStorage";
 import { controlHostApp } from "./services/hostApp";
@@ -21,6 +21,9 @@ import { lanMouse } from "./services/lanMouse";
 import { sendTestNotification } from "./services/notifications";
 import { startGamingMode } from "./services/pcMode";
 import { powerAction } from "./services/power";
+import { registerNativeRgbClient, registerNativeRgbRelay } from "./services/rgbRemoteNative";
+import { createNativeOpenRgbControl } from "./services/openRgb";
+import { isTrustedAppMainFrame } from "./trustedAppFrame";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
 import { getIdleSleepPreview } from "./services/idleSleepPreview";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
@@ -30,6 +33,7 @@ import { getT3Threads, getToolsInfo, openInTool } from "./services/tools";
 import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
+import { checkWakeConnection } from "./services/wakeConnection";
 import { openInRemoteT3 } from "./services/t3Remote";
 
 export interface IpcActions {
@@ -53,6 +57,9 @@ export function registerIpc(actions: IpcActions): void {
   });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
   ipcMain.handle(IPC.wakeHost, (_event, input: unknown) => wakeHost(WakeInputSchema.parse(input).mac));
+  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) =>
+    checkWakeConnection(VmTargetSchema.parse(input), () => getForwardConfig().target),
+  );
   ipcMain.handle(IPC.openTailscale, async () => {
     const error = await shell.openPath(TAILSCALE_APP);
     return error === "" ? null : error;
@@ -69,7 +76,8 @@ export function registerIpc(actions: IpcActions): void {
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
-  ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => getCleanupPreview(VmStorageInputSchema.parse(input).target));
+  ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => weeklyCleanup.manual(VmStorageInputSchema.parse(input).target));
+  ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.vmStorage, (_event, input: unknown) => getVmStorage(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.power, (_event, input: unknown) => {
     const parsed = PowerInputSchema.parse(input);
@@ -87,8 +95,43 @@ export function registerIpc(actions: IpcActions): void {
   });
   ipcMain.handle(IPC.macStorage, () => getMacStorage());
   const pcMode = createPcModeSelectionStore(process.platform, app.getPath("userData"));
+  const rgb = createNativeOpenRgbControl(process.platform);
+  const rgbRelay = registerNativeRgbRelay(rgb, pcMode);
+  registerNativeRgbClient();
+  ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.get() : { supported: false });
+  ipcMain.handle(IPC.rgbChoose, (event, kind: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    if (!parent) return { status: "unsupported" };
+    return rgb.choose(kind, async (target) => {
+      const executable = target === "executable";
+      const result = await dialog.showOpenDialog(parent, {
+        title: executable ? "Choose your installed OpenRGB.exe" : `Choose your OpenRGB ${target} profile`,
+        properties: ["openFile", "dontAddToRecent"],
+        filters: [{ name: executable ? "OpenRGB application" : "OpenRGB profile", extensions: [executable ? "exe" : "orp"] }],
+      });
+      return result.canceled || !isTrustedAppMainFrame(event) ? null : result.filePaths[0] ?? null;
+    }).then((result) => {
+      if (result.status === "updated") rgbRelay.stop();
+      return result;
+    });
+  });
+  ipcMain.handle(IPC.rgbApply, (event, action: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
+    if (action === "off" || action === "restore") rgbRelay.holdManual();
+    return rgb.apply(action, () => isTrustedAppMainFrame(event));
+  });
+  ipcMain.handle(IPC.rgbClear, (event) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
+    rgbRelay.stop();
+    return rgb.clear();
+  });
   ipcMain.handle(IPC.getPcModeSelection, () => pcMode.get());
-  ipcMain.handle(IPC.setPcModeSelection, (_event, mode: unknown) => pcMode.set(mode));
+  ipcMain.handle(IPC.setPcModeSelection, (event, mode: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
+    rgbRelay.modeChanged();
+    return pcMode.set(mode).finally(rgbRelay.modeChanged);
+  });
   ipcMain.handle(IPC.idleSleepPreview, (_event, input: unknown) => getIdleSleepPreview(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownStatus, (_event, input: unknown) => getShutdownStatus(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownArm, (_event, input: unknown) => {

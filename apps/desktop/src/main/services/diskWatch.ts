@@ -1,10 +1,12 @@
 import { getForwardConfig } from "./forwardLoop";
 import { notifier } from "./notifications";
 import { usedPercentFromDf } from "./notifier";
+import { weeklyCleanup } from "./weeklyCleanup";
 import { runLocal, runSsh } from "./ssh";
 
 const FIRST_CHECK_MS = 45 * 1000;
 const CHECK_MS = 5 * 60 * 1000;
+let firstTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function checkOnce(): Promise<void> {
   if (process.platform === "darwin") {
@@ -23,11 +25,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 export function startDiskWatch(): void {
   if (timer !== null) return;
-  setTimeout(() => void checkOnce().catch(() => undefined), FIRST_CHECK_MS);
-  timer = setInterval(() => void checkOnce().catch(() => undefined), CHECK_MS);
+  const tick = () => {
+    void checkOnce().catch(() => undefined);
+    void weeklyCleanup.tick().catch(() => undefined);
+  };
+  firstTimer = setTimeout(tick, FIRST_CHECK_MS);
+  timer = setInterval(tick, CHECK_MS);
 }
 
 export function stopDiskWatch(): void {
+  if (firstTimer !== null) clearTimeout(firstTimer);
+  firstTimer = null;
   if (timer !== null) clearInterval(timer);
   timer = null;
 }

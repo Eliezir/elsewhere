@@ -3,7 +3,6 @@ import { stopAllForwards } from "./services/forwards";
 import { startDiskWatch, stopDiskWatch } from "./services/diskWatch";
 import { getForwardConfig, startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
 import { installNotifications } from "./services/notifications";
-import { wakeHost } from "./services/wake";
 import { getLinkStatus, linkTooltip, onLinkChange, trayIconName } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
 import type { LinkState } from "@vmc/shared";
@@ -12,6 +11,7 @@ import { app, BrowserWindow, Menu, nativeImage, nativeTheme, powerMonitor, Tray 
 import { IPC } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
+import { registerPcPresence } from "./services/pcPresenceNative";
 import { createMainWindow, createPopover, togglePopover } from "./windows";
 
 
@@ -89,7 +89,7 @@ function syncTray(popover: BrowserWindow): void {
     created.popUpContextMenu(
       Menu.buildFromTemplate([
         { label: "Open Elsewhere", click: () => showMainWindow() },
-        ...(getForwardConfig().mac ? [{ label: `Wake ${getForwardConfig().name ?? "the PC"}`, click: () => void wakeHost(getForwardConfig().mac ?? "") }] : []),
+        ...(getForwardConfig().target ? [{ label: "Power and wake…", click: () => showMainWindow("overview") }] : []),
         { label: "Storage", click: () => showMainWindow("storage") },
         { type: "separator" },
         { label: "Quit Elsewhere", click: quitForReal },
@@ -116,6 +116,7 @@ void app.whenReady().then(async () => {
   await loadPrefs();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
   registerIpc({ openMainWindow: showMainWindow });
+  registerPcPresence();
   installNotifications((section) => showMainWindow(section));
   startForwardLoop();
   startDiskWatch();

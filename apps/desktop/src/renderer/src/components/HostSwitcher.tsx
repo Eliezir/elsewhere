@@ -12,6 +12,7 @@ export function HostSwitcher() {
   const [settings, update] = useSettings();
   const profiles = profilesOf(settings);
   const active = activeOf(settings);
+  const wakeMethod = active.wakeMethod === "alexa" ? "alexa" : "lan";
   const options = profiles.map((profile) => ({ value: profile.id, label: profile.name || "Host" }));
 
   return (
@@ -29,11 +30,18 @@ export function HostSwitcher() {
       </div>
       <p className="text-xs text-[var(--text-secondary)]">The primary host is the one the menu bar, Overview, ports and worktrees follow. Switch it any time.</p>
       <Segmented id="host-kind" label="Type" options={KINDS} value={hostKind(active)} onChange={(kind) => update(editActive(settings, { kind }))} />
+      {hostKind(active) === "pc" && <Segmented
+        id="wake-method"
+        label="Wake method"
+        options={[{ value: "lan", label: "Local network" }, { value: "alexa", label: "Existing Alexa routine" }]}
+        value={wakeMethod}
+        onChange={(method) => update(editActive(settings, { wakeMethod: method }))}
+      />}
       <div className="grid grid-cols-2 gap-3">
         <TextField label="Name" value={active.name} onChange={(event) => update(editActive(settings, { name: event.target.value }))} />
-        <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(event) => update(editActive(settings, { mac: event.target.value }))} />
+        {wakeMethod === "lan" && <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(event) => update(editActive(settings, { mac: event.target.value }))} />}
       </div>
-      {active.mac.trim() !== "" && <WakeButton mac={active.mac} />}
+      {hostKind(active) === "pc" && <WakeButton profile={active} />}
     </div>
   );
 }

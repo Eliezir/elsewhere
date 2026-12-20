@@ -17,16 +17,33 @@ export function sshBaseArgs(target: VmTarget): string[] {
   return ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", `${target.user}@${target.host}`];
 }
 
-export function runLocal(command: string, args: readonly string[], options: { input?: Buffer | string; timeout?: number; cwd?: string; stopOnApproval?: boolean } = {}): Promise<SshResult> {
+export function runLocal(command: string, args: readonly string[], options: { input?: Buffer | string; timeout?: number; cwd?: string; stopOnApproval?: boolean; maxOutputBytes?: number } = {}): Promise<SshResult> {
   return new Promise((resolve) => {
     const child = spawn(command, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     const timer = options.timeout ? setTimeout(() => child.kill("SIGKILL"), options.timeout) : null;
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    const limit = options.maxOutputBytes;
+    let totalBytes = 0;
+    let exceededOutput = false;
+    const save = (buffers: Buffer[], chunk: Buffer): boolean => {
+      if (exceededOutput) return false;
+      if (limit !== undefined) {
+        totalBytes += chunk.length;
+        if (totalBytes > limit) {
+          exceededOutput = true;
+          out.length = 0;
+          err.length = 0;
+          child.kill("SIGKILL");
+          return false;
+        }
+      }
+      buffers.push(chunk);
+      return true;
+    };
+    child.stdout.on("data", (chunk: Buffer) => save(out, chunk));
     child.stderr.on("data", (chunk: Buffer) => {
-      err.push(chunk);
-      if (options.stopOnApproval && extractApprovalUrl(Buffer.concat(err).toString("utf8"))) child.kill("SIGTERM");
+      if (save(err, chunk) && options.stopOnApproval && extractApprovalUrl(Buffer.concat(err).toString("utf8"))) child.kill("SIGTERM");
     });
     child.on("error", (error) => {
       if (timer) clearTimeout(timer);
@@ -34,6 +51,10 @@ export function runLocal(command: string, args: readonly string[], options: { in
     });
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
+      if (exceededOutput) {
+        resolve({ code: null, stdout: "", stderr: "Process output exceeded the limit.", approvalUrl: null });
+        return;
+      }
       const stderr = Buffer.concat(err).toString("utf8");
       resolve({ code, stdout: Buffer.concat(out).toString("utf8"), stderr, approvalUrl: extractApprovalUrl(stderr) });
     });

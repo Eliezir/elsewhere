@@ -1,3 +1,4 @@
+import type { WakeMethod } from "@vmc/shared";
 import { useCallback, useSyncExternalStore } from "react";
 import { syncActive } from "./hosts";
 
@@ -8,6 +9,7 @@ export interface HostProfile {
   user: string;
   vmRepos: string;
   mac: string;
+  wakeMethod?: WakeMethod;
   kind?: "vm" | "pc";
   enabled?: boolean;
 }
