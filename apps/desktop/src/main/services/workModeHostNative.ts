@@ -16,6 +16,17 @@ function listRunningWsl(): Promise<string> {
   });
 }
 
+function readWindowsPowerRequests(): Promise<string> {
+  const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "powercfg.exe");
+  return new Promise((resolve, reject) => {
+    // /requests reads the native power manager without changing a plan or raising privileges.
+    execFile(executable, ["/requests"], { windowsHide: true, timeout: 4_000, maxBuffer: 16_384, encoding: "buffer" }, (error, output, stderr) => {
+      if (error || stderr.length) reject(error ?? new Error("Power request diagnostic unavailable"));
+      else resolve(output.includes(0) ? output.toString("utf16le") : output.toString("utf8"));
+    });
+  });
+}
+
 export function getNativeWorkModeDiagnostic(userData: string): Promise<WorkModeHostReport> {
   return inspectWorkModeHost({
     platform: process.platform,
@@ -40,6 +51,7 @@ export function runNativeWorkModeWatch(userData: string, write: (line: string) =
     readModeSelection: store.get,
     readWindowsIdleState: (threshold) => powerMonitor.getSystemIdleState(threshold),
     listRunningWsl,
+    readWindowsPowerRequests,
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
