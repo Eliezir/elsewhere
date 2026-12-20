@@ -85,6 +85,15 @@ function load(): Settings {
 
 let current = load();
 
+// The menu bar and the main panel live in separate Electron renderers.
+if (typeof window !== "undefined" && window.location.hash === "#/popover") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== KEY && event.key !== null) return;
+    current = load();
+    listeners.forEach((listener) => listener());
+  });
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

@@ -155,7 +155,7 @@ function CleanupRehearsal() {
             )}
             {(step === "cancelled" || step === "confirmed") && (
               <div className="space-y-2">
-                <p role="status" className="font-medium">{step === "cancelled" ? "Simulation cancelled. No files changed." : "Simulated cleanup complete: two sample folders cleared. No real files changed."}</p>
+                <p role="status" className="font-medium">{step === "cancelled" ? "Simulation cancelled. No files changed." : "Simulated cleanup complete. No real files changed."}</p>
                 <Button onClick={() => setStep("review")}>Rehearse again</Button>
               </div>
             )}
@@ -277,7 +277,7 @@ export function StorageView() {
   const [settings] = useSettings();
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
   return (
-    <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 xl:grid-cols-2">
+    <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 lg:grid-cols-2">
       {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacCard />}
       {hosts.map((profile, index) => (
         <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} />

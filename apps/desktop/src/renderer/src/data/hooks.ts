@@ -1,3 +1,5 @@
+import { pendingLink, selectedLink } from "@/lib/connection";
+import { activeOf } from "@/lib/hosts";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { VmTargetSchema, type LinkStatus } from "@vmc/shared";
@@ -17,14 +19,14 @@ export function useMacWorktrees() {
   });
 }
 
-export function useVmSnapshot() {
+export function useVmSnapshot(enabled = true) {
   const [settings] = useSettings();
   const target = { host: settings.host.trim(), user: settings.user.trim() };
   const repos = splitLines(settings.vmRepos);
   return useQuery({
-    queryKey: ["vm-snapshot", target.host, target.user, repos],
+    queryKey: ["vm-snapshot", settings.activeHostId, target.host, target.user, repos],
     queryFn: () => window.api.getVmSnapshot({ target, repos }),
-    enabled: VmTargetSchema.safeParse(target).success,
+    enabled: enabled && VmTargetSchema.safeParse(target).success,
     refetchInterval: 60000,
     staleTime: 30000,
     retry: false,
@@ -150,10 +152,21 @@ export function useTwinSync(mac: Worktree | null, vm: Worktree | null, enabled: 
 }
 
 export function useLinkStatus(): LinkStatus {
-  const [status, setStatus] = useState<LinkStatus>({ state: "unknown", approvalUrl: null, message: null });
+  const [settings] = useSettings();
+  const [status, setStatus] = useState<LinkStatus>(pendingLink);
   useEffect(() => {
-    void window.api.getLinkStatus().then(setStatus);
-    return window.api.onLinkStatus(setStatus);
+    let awaitingSnapshot = true;
+    const unsubscribe = window.api.onLinkStatus((next) => {
+      awaitingSnapshot = false;
+      setStatus(next);
+    });
+    void window.api.getLinkStatus().then((next) => {
+      if (awaitingSnapshot) setStatus(next);
+    }, () => {});
+    return () => {
+      awaitingSnapshot = false;
+      unsubscribe();
+    };
   }, []);
-  return status;
+  return selectedLink(activeOf(settings), status);
 }

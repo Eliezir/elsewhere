@@ -1,3 +1,4 @@
+import { useLinkStatus } from "@/data/hooks";
 import { VmTargetSchema, WakeInputSchema, type WakeCheckResult } from "@vmc/shared";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/controls";
@@ -15,6 +16,7 @@ export function WakeButton(props: Props) {
 }
 
 function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
+  const link = useLinkStatus();
   const alexa = profile.wakeMethod === "alexa";
   const [attempt, setAttempt] = useState<WakeAttempt>("idle");
   const [check, setCheck] = useState<Check>({ status: "idle" });
@@ -31,7 +33,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
   const note = "text-[11px] leading-snug text-[var(--text-secondary)]";
 
   const requestWake = async () => {
-    if (busy.current || alexa || !packet.success) return;
+    if (busy.current || alexa || !packet.success || !link.canWake) return;
     busy.current = true;
     setAttempt("sending");
     setCheck({ status: "idle" });
@@ -77,7 +79,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap gap-2">
-        {!alexa && <Button variant={primary ? "primary" : "ghost"} disabled={isBusy || !packet.success} onClick={() => void requestWake()}>
+        {!alexa && link.canWake && <Button variant={primary ? "primary" : "ghost"} disabled={isBusy || !packet.success} onClick={() => void requestWake()}>
           {attempt === "sending" ? "Sending…" : "Wake on local network"}
         </Button>}
         {alexa && (check.status === "watching"
@@ -93,7 +95,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
         {alexa
           ? "Run your existing Alexa wake routine, then check once or wait up to 1 minute for SSH. Elsewhere doesn't trigger Alexa."
           : packet.success
-            ? "Local wake uses the PC's home network. For away access, choose an existing Alexa routine in Settings."
+            ? link.canWake ? "Local wake uses the PC’s home network." : "Local wake is available after this PC connects over SSH and goes offline."
             : "Set the PC's MAC address in Settings for local wake, or select an existing Alexa routine."}
       </p>
       {!selectedTarget.success && <p className={note}>Set a valid SSH host and user in Settings to check the connection.</p>}
@@ -105,7 +107,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
         {check.status === "unconfirmed" && check.message}
         {check.status === "approval" && "Tailscale SSH needs approval. This isn't a confirmed SSH connection."}
       </div>
-      {check.status === "approval" && <Button onClick={() => void window.api.openApproval(check.url)}>Open SSH approval</Button>}
+      {check.status === "approval" && link.state === "approval" && link.approvalUrl && <Button onClick={() => void window.api.openApproval(link.approvalUrl!)}>Open SSH approval</Button>}
     </div>
   );
 }
