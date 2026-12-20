@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/src/renderer/src/assets/retro.png" width="96" alt="Done. dinosaur working at a computer">
+  <img src="apps/site/assets/icon.png" width="96" alt="Done. dinosaur working at a computer">
 </p>
 
 <h1 align="center">Elsewhere</h1>
