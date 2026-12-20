@@ -40,3 +40,14 @@ Settings → Operating mode on this Windows PC saves a versioned local selection
 From `apps/desktop` after building on Windows, run `pnpm exec electron . --work-mode-watch`. It reads the validated local Work/Game/Unknown selection, Windows session input, and the running-distro inventory about every five seconds. It reports only changed coarse status lines to stdout; Ctrl+C stops it. This is an opt-in foreground diagnostic, not a background install, scheduled task, or normal startup behavior. It needs neither the Mac nor Tailscale, and doesn't start WSL distributions.
 
 Suspend/resume invalidates the current collection and clears the policy window. Mode changes are re-read each time. Recent input can veto sleep; idle/locked input cannot establish that Windows workloads are quiet. Likewise, empty, non-empty or missing distro-list output does not prove WSL work is continuously idle. This watch therefore only reports holds today, including in Work Mode, and has no power action. It is a native integration checkpoint, not authorization to activate automation.
+
+### Guard for a future native suspend adapter
+
+The shared suspend gate is intentionally not connected to the foreground diagnostic,
+normal app startup, or any Windows power API. It requires an independent fresh final
+sample and fails closed if no adapter is supplied. At the native action boundary,
+the adapter must verify that the same Windows mode and Windows/WSL workload
+revisions still hold and then consume the gate's synchronous, single-use approval.
+It must never queue a detached suspend afterward. A mode transition or resume
+invalidates in-flight decisions; an ambiguous attempt is not retried by the runner.
+The Windows input and WSL inventory sources above do not qualify as this adapter.
