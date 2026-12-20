@@ -1,3 +1,4 @@
+import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
 import type { RgbAction, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { CleanupPreview, WeeklyCleanupReview } from "./cleanup";
 import type { PcPresence, PcPresenceStatus } from "./pcPresence";
@@ -24,6 +25,8 @@ export const IPC = {
   openTerminal: "vm:open-terminal",
   openMacTerminal: "terminal:open-mac",
   openTailscale: "app:open-tailscale",
+  scanDevPreviews: "dev-preview:scan",
+  openDevPreview: "dev-preview:open",
   wakeHost: "host:wake",
   checkWakeConnection: "host:wake:check",
   remoteT3Open: "tools:remote-t3-open",
@@ -87,6 +90,8 @@ export interface Api {
   openVmTerminal(input: TerminalInput): Promise<string | null>;
   openMacTerminal(path: string): Promise<string | null>;
   openTailscale(): Promise<string | null>;
+  scanDevPreviews(): Promise<DevPreviewList>;
+  openDevPreview(input: DevPreviewRequest): Promise<DevPreviewOpen>;
   wakeHost(input: WakeInput): Promise<WakeResult>;
   checkWakeConnection(target: VmTarget): Promise<WakeCheckResult>;
   openInRemoteT3(input: RemoteT3Input): Promise<RemoteT3Result>;

@@ -7,6 +7,7 @@ import { NAV_ITEMS, isNavId, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
+import { DevPreviewView } from "@/views/DevPreviewView";
 import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
 import { SettingsView } from "@/views/SettingsView";
@@ -14,6 +15,7 @@ import { StorageView } from "@/views/StorageView";
 import { WorktreesView } from "@/views/WorktreesView";
 
 const VIEWS: Record<NavId, ReactNode> = {
+  devPreview: <DevPreviewView />,
   overview: <OverviewView />,
   worktrees: <WorktreesView />,
   storage: <StorageView />,

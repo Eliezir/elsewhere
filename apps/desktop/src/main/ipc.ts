@@ -34,6 +34,8 @@ import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
+import { DevPreviewRequestSchema } from "@vmc/shared";
+import { listDevPreviews, openDevPreview } from "./services/devPreview";
 import { openInRemoteT3 } from "./services/t3Remote";
 
 export interface IpcActions {
@@ -54,6 +56,13 @@ export function registerIpc(actions: IpcActions): void {
     if (typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
     await shell.openExternal(url);
     return true;
+  });
+  ipcMain.handle(IPC.scanDevPreviews, (event) => isTrustedAppMainFrame(event)
+    ? listDevPreviews() : { status: "unavailable", message: "Open Dev Preview from the main window." });
+  ipcMain.handle(IPC.openDevPreview, (event, input: unknown) => {
+    const parsed = DevPreviewRequestSchema.safeParse(input);
+    return isTrustedAppMainFrame(event) && parsed.success
+      ? openDevPreview(parsed.data) : { status: "unavailable", message: "This preview is not available." };
   });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
   ipcMain.handle(IPC.wakeHost, (_event, input: unknown) => wakeHost(WakeInputSchema.parse(input).mac));

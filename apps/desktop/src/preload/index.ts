@@ -55,6 +55,8 @@ const api: Api = {
     };
   },
   openTailscale: () => ipcRenderer.invoke(IPC.openTailscale),
+  scanDevPreviews: () => ipcRenderer.invoke(IPC.scanDevPreviews),
+  openDevPreview: (input) => ipcRenderer.invoke(IPC.openDevPreview, input),
   wakeHost: (input) => ipcRenderer.invoke(IPC.wakeHost, input),
   checkWakeConnection: (target) => ipcRenderer.invoke(IPC.checkWakeConnection, target),
   openInRemoteT3: (input) => ipcRenderer.invoke(IPC.remoteT3Open, input),

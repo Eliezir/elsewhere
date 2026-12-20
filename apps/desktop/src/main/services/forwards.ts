@@ -172,7 +172,9 @@ export async function reconcileForwards(target: VmTarget, listeners: readonly { 
   const listening = listeners.map((listener) => listener.port);
   for (const listener of listeners) keys.set(listener.port, listener.key);
   const live = new Set(listening);
-  for (const port of [...forwards.keys()]) if (!live.has(port)) stop(port);
+  for (const [port, forward] of [...forwards]) {
+    if (!live.has(port) || forward.target.host !== target.host || forward.target.user !== target.user) stop(port);
+  }
   for (const port of [...failedAt.keys(), ...disabled]) if (!live.has(port)) {
     failedAt.delete(port);
     disabled.delete(port);
@@ -192,6 +194,7 @@ export async function setForward(target: VmTarget, port: number, enabled: boolea
   if (enabled) {
     disabled.delete(port);
     failedAt.delete(port);
+    if (forwards.has(port) && targetForwardPort(target, port) === null) stop(port);
     if (!forwards.has(port)) await start(target, port);
   } else {
     disabled.add(port);
@@ -211,4 +214,9 @@ export function stopAllForwards(): void {
 
 export async function stopStaleForwards(): Promise<void> {
   await runLocal("pkill", ["-f", "ExitOnForwardFailure=yes -L 127.0.0.1:"], { timeout: 5000 });
+}
+
+export function targetForwardPort(target: VmTarget, remote: number): number | null {
+  const forward = forwards.get(remote);
+  return forward?.target.host === target.host && forward.target.user === target.user ? forward.localPort : null;
 }
