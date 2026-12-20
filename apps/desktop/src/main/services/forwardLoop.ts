@@ -124,13 +124,16 @@ async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForw
     const result = await getVmPorts(target, autoForward, isCurrent);
     if (!isCurrent()) return;
     if (result.reachable) verifiedSsh = true;
+    else if (/host key|identification has changed|permission denied|refused the SSH login/i.test(result.error ?? "")) verifiedSsh = false;
     const link = selectedLink(linkFromPorts(result));
     setLinkStatus(link);
     const name = config.name ?? "The host";
     notifier.handleLink(link, name);
     notifier.handlePorts(result.ports, name);
   } catch {
-    return;
+    if (!isCurrent()) return;
+    verifiedSsh = false;
+    setLinkStatus(selectedLink({ state: "offline", approvalUrl: null, message: "Could not check this host." }));
   }
 }
 

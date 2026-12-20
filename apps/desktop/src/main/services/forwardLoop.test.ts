@@ -87,6 +87,17 @@ describe("selected host link", () => {
     expect(mocks.reset).toHaveBeenCalledTimes(2);
   });
 
+  it("clears a prior connection on a failed probe or a host identity error", async () => {
+    const { setForwardConfig, refreshLink } = await import("./forwardLoop");
+    await setForwardConfig({ ...A, kind: "pc", mac: "aa:bb:cc:dd:ee:ff" });
+    mocks.ports.mockResolvedValueOnce(READY).mockRejectedValueOnce(new Error("probe failed"));
+    expect(await refreshLink()).toMatchObject({ state: "ok" });
+    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
+    mocks.ports.mockResolvedValueOnce(READY).mockResolvedValueOnce({ ...OFFLINE, error: "Host key verification failed." });
+    expect(await refreshLink()).toMatchObject({ state: "ok" });
+    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
+  });
+
   it("serializes concurrent config saves so the newest configuration wins", async () => {
     const { setForwardConfig, getForwardConfig } = await import("./forwardLoop");
     const writes = [setForwardConfig(A), setForwardConfig(B), setForwardConfig({ ...A, name: "Final" })];

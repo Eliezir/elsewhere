@@ -12,11 +12,12 @@ const f = vi.hoisted(() => ({
   downloads: vi.fn(),
   filters: vi.fn(),
   config: vi.fn(),
+  revision: vi.fn(() => 0),
   windows: [] as unknown[],
   partitions: [] as string[],
 }));
 
-vi.mock("./forwardLoop", () => ({ getForwardConfig: f.config }));
+vi.mock("./forwardLoop", () => ({ getForwardConfig: f.config, getForwardRevision: f.revision }));
 vi.mock("./ssh", () => ({ runSsh: f.runSsh }));
 vi.mock("./forwards", () => ({ setForward: f.setForward, targetForwardPort: f.targetForwardPort }));
 vi.mock("electron", () => ({
@@ -74,4 +75,10 @@ it("rejects a stale process or an offer from another host without starting any t
   expect(await openDevPreview({ target: f.host, candidate: { ...entries[0]!, pid: 999 } })).toMatchObject({ status: "unavailable" });
   expect(f.setForward).not.toHaveBeenCalled();
   expect(f.windows).toHaveLength(0);
+});
+
+it("discards results after switching away and back to the same target", async () => {
+  const pending = listDevPreviews();
+  f.revision.mockReturnValue(2);
+  expect(await pending).toMatchObject({ status: "unavailable" });
 });

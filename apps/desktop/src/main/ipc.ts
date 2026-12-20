@@ -10,7 +10,7 @@ import { connectTailscale, disconnectTailscale } from "./services/tailscaleContr
 import { openMacTerminal, openVmTerminal } from "./services/terminal";
 import { getVmSnapshot } from "./services/vm";
 import { compareTwins } from "./services/move/twin";
-import { getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
+import { canWakeCurrentHost, getForwardRevision, getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
 import { weeklyCleanup } from "./services/weeklyCleanup";
@@ -55,7 +55,9 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.tailscaleConnect, () => connectTailscale());
   ipcMain.handle(IPC.tailscaleDisconnect, () => disconnectTailscale());
   ipcMain.handle(IPC.openApproval, async (_event, url: unknown) => {
-    if (typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
+    const status = getLinkStatus();
+    if (!isTrustedAppMainFrame(_event) || status.state !== "approval" || status.approvalUrl !== url ||
+      typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
     await shell.openExternal(url);
     return true;
   });
@@ -67,10 +69,18 @@ export function registerIpc(actions: IpcActions) {
       ? openDevPreview(parsed.data) : { status: "unavailable", message: "This preview is not available." };
   });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
-  ipcMain.handle(IPC.wakeHost, (_event, input: unknown) => wakeHost(WakeInputSchema.parse(input).mac));
-  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) =>
-    checkWakeConnection(VmTargetSchema.parse(input), () => getForwardConfig().target),
-  );
+  ipcMain.handle(IPC.wakeHost, (event, input: unknown) => {
+    const { mac } = WakeInputSchema.parse(input);
+    if (!isTrustedAppMainFrame(event) || !canWakeCurrentHost(mac)) {
+      return { ok: false, sent: 0, error: "Verify this PC over SSH before requesting a local wake." };
+    }
+    return wakeHost(mac);
+  });
+  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) => {
+    const revision = getForwardRevision();
+    return checkWakeConnection(VmTargetSchema.parse(input), () =>
+      getForwardRevision() === revision ? getForwardConfig().target : null);
+  });
   ipcMain.handle(IPC.openTailscale, async () => {
     const error = await shell.openPath(TAILSCALE_APP);
     return error === "" ? null : error;
