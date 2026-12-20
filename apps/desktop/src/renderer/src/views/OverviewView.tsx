@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, Cpu, HardDrive, Monitor, Mouse, Power, Rainbow, ShieldCheck, X } from "lucide-react";
 import { Projects } from "@/components/Projects";
 import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
+import { formatDiskGb } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { connectionLabels, connectionState, lastReading } from "@/lib/connection";
@@ -83,10 +84,10 @@ export function OverviewView() {
       <Projects compact />
       <section className="cleanup-card">
         <div className="panel-head"><h2>Cleanup</h2><HardDrive size={23} /></div>
-        <strong>{disk ? Math.max(0, disk.diskTotalGb - disk.diskUsedGb) + " GB free" : state === "empty" ? "Local storage" : "Space unknown"}</strong>
+        <strong>{disk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free" : state === "empty" ? "Local storage" : "Space unknown"}</strong>
         {disk ? <>
-          <p>{disk.diskUsedGb} of {disk.diskTotalGb} GB used {pc ? "in WSL" : ""}</p>
-          <meter aria-label="Disk used" value={disk.diskUsedGb} max={disk.diskTotalGb} />
+          <p>{formatDiskGb(disk.diskTotalGb)} total {pc ? "in WSL" : ""}</p>
+          <meter aria-label="Disk used or reserved" value={disk.diskUsedGb} max={disk.diskTotalGb} />
         </> : <p>{online ? "Waiting for a disk reading." : "Open storage to review available disks."}</p>}
         <div className="cleanup-review">
           <span>{review && pc ? candidates + " caches to review" : pc ? "Review WSL caches" : "Review disk usage"}</span>

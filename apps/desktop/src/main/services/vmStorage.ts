@@ -1,9 +1,23 @@
 import type { StorageEntry, VmStorage, VmTarget } from "@vmc/shared";
 import { describeSshFailure, runSsh } from "./ssh";
 
+export const ROOT_DISK_SCRIPT = `df -kP / 2>/dev/null | awk 'NR==2{print "@@DISK",$2,$3,$4}'`;
+
+// df's Used column excludes reserved blocks. Count those against the space
+// available to the user, falling back to Used only for older two-column rows.
+export function parseDiskLine(line: string) {
+  const disk = /^@@DISK (\d+) (\d+)(?: (\d+))?$/.exec(line.trimEnd());
+  if (!disk) return null;
+  const diskTotalBytes = Number(disk[1]) * 1024;
+  const diskUsedBytes = disk[3] === undefined ? Number(disk[2]) * 1024 : diskTotalBytes - Number(disk[3]) * 1024;
+  if (!Number.isSafeInteger(diskTotalBytes) || !Number.isSafeInteger(diskUsedBytes) ||
+      diskTotalBytes <= 0 || diskUsedBytes < 0 || diskUsedBytes > diskTotalBytes) return null;
+  return { diskTotalBytes, diskUsedBytes };
+}
+
 export const STORAGE_SCRIPT = `
 H="$HOME"
-df -kP / 2>/dev/null | awk 'NR==2{print "@@DISK",$2,$3,$4}'
+${ROOT_DISK_SCRIPT}
 du -sk -x "$H"/* "$H"/.[!.]* 2>/dev/null | sed 's/^/@@H /'
 du -sk -x "$H"/Developer/worktrees/*/* 2>/dev/null | sed 's/^/@@W /'
 du -sk -x "$H"/Developer/.vmc/* 2>/dev/null | sed 's/^/@@V /'
@@ -16,10 +30,10 @@ export function parseStorage(output: string): Omit<VmStorage, "reachable" | "err
   let diskTotalBytes = 0;
   const entries: StorageEntry[] = [];
   for (const line of output.split("\n")) {
-    const disk = /^@@DISK (\d+) (\d+)(?: (\d+))?/.exec(line);
-    if (disk?.[1] && disk[2]) {
-      diskTotalBytes = Number(disk[1]) * 1024;
-      diskUsedBytes = disk[3] ? diskTotalBytes - Number(disk[3]) * 1024 : Number(disk[2]) * 1024;
+    const disk = parseDiskLine(line);
+    if (disk) {
+      diskTotalBytes = disk.diskTotalBytes;
+      diskUsedBytes = disk.diskUsedBytes;
       continue;
     }
     const row = /^(@@[HWV]) (\d+)\s+(\/.+)$/.exec(line);

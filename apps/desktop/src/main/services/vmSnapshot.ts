@@ -2,6 +2,7 @@ import type { Worktree } from "@vmc/shared";
 import { parseStatus, parseWorktreeList } from "./git";
 import { titleFromTranscript } from "./sessions";
 import { shq } from "./ssh";
+import { parseDiskLine, ROOT_DISK_SCRIPT } from "./vmStorage";
 
 export interface VmHealthReading {
   cpu: number;
@@ -27,7 +28,7 @@ H="$HOME"
 echo "@@LOAD $(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
 echo "@@CORES $(nproc 2>/dev/null)"
 free -m 2>/dev/null | awk '/^Mem:/{print "@@MEM",$2,$3}'
-df -k / 2>/dev/null | awk 'NR==2{print "@@DISK",$2,$3}'
+${ROOT_DISK_SCRIPT}
 echo "@@UPTIME $(cut -d. -f1 /proc/uptime 2>/dev/null)"
 echo "@@CLAUDE $( (command -v claude >/dev/null 2>&1 || [ -x "$H/.local/bin/claude" ] || ls "$H"/.nvm/versions/node/*/bin/claude >/dev/null 2>&1) && echo yes || echo no)"
 echo "@@GIT $(git --version 2>/dev/null | cut -d' ' -f3)"
@@ -67,17 +68,16 @@ function parseHealth(lines: readonly string[]): VmHealthReading | null {
   const cores = Number(field("CORES"));
   const load = Number(field("LOAD"));
   const mem = field("MEM").split(" ").map(Number);
-  const disk = field("DISK").split(" ").map(Number);
-  if (!Number.isFinite(cores) || cores < 1 || !Number.isFinite(load) || mem.length < 2 || disk.length < 2) return null;
+  const disk = parseDiskLine(lines.find((line) => line.startsWith("@@DISK ")) ?? "");
+  if (!Number.isFinite(cores) || cores < 1 || !Number.isFinite(load) || mem.length < 2 || !disk) return null;
   const [memTotal = 0, memUsed = 0] = mem;
-  const [diskTotal = 0, diskUsed = 0] = disk;
   return {
     cpu: Math.min(100, Math.round((load / cores) * 100)),
     cores,
     memUsedGb: Math.round((memUsed / 1024) * 10) / 10,
     memTotalGb: Math.round(memTotal / 1024),
-    diskUsedGb: Math.round(diskUsed / 1024 / 1024),
-    diskTotalGb: Math.round(diskTotal / 1024 / 1024),
+    diskUsedGb: disk.diskUsedBytes / 1024 ** 3,
+    diskTotalGb: disk.diskTotalBytes / 1024 ** 3,
     uptimeSeconds: Number(field("UPTIME")) || 0,
     claudeInstalled: field("CLAUDE") === "yes",
     gitVersion: field("GIT") || null,

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Clock3, MonitorCheck } from "lucide-react";
 import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
+import { formatDiskGb } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { connectionLabels, connectionState, lastReading, profileKey } from "@/lib/connection";
@@ -41,7 +42,7 @@ export function PopoverView() {
   const hasDisk = disk && disk.diskTotalGb > 0;
   const online = state === "ok";
   const pc = hostKind(profile) === "pc";
-  const free = hasDisk ? Math.max(0, disk.diskTotalGb - disk.diskUsedGb) + " GB free of " + disk.diskTotalGb + " GB" : "";
+  const free = hasDisk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free of " + formatDiskGb(disk.diskTotalGb) : "";
   return <main className="tray">
     <header><img src={mark} alt="" /><div className="min-w-0">
       <h1 className="truncate">Elsewhere{state !== "empty" && " / " + profile.name}</h1>
@@ -51,7 +52,7 @@ export function PopoverView() {
       {online && <>
         <strong>{pc ? previewStatus(count, profileKey(profile)) : "Virtual machine connected"}</strong>
         {hasDisk ? <><p>{free}{pc && " in WSL"}</p>
-          <meter aria-label="Disk used" value={disk.diskUsedGb} max={disk.diskTotalGb} />
+          <meter aria-label="Disk used or reserved" value={disk.diskUsedGb} max={disk.diskTotalGb} />
           <small>Last reading {lastReading(snapshot.dataUpdatedAt)}</small></> : <p>Disk reading unavailable</p>}
       </>}
       {state === "offline" && <><strong>Current status unknown</strong>

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeProjectPath, titleFromTranscript } from "./sessions";
+import { parseStorage } from "./vmStorage";
 import { parseSnapshot, snapshotScript } from "./vmSnapshot";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
@@ -53,6 +54,19 @@ describe("parseSnapshot health", () => {
       claudeInstalled: true,
       gitVersion: "2.43.0",
     });
+  });
+
+  it.each([
+    ["reserved blocks on WSL", 153707984, 125334128, 20493156],
+    ["less than one GiB available", 10485760, 9900000, 262144],
+    ["no available blocks", 10485760, 9961472, 0],
+  ] as const)("matches Cleanup without rounding away %s", (_, total, used, available) => {
+    const row = `@@DISK ${total} ${used} ${available}`;
+    const health = parseSnapshot(["@@LOAD 0.5", "@@CORES 2", "@@MEM 11700 1200", row].join("\n")).health!;
+    const storage = parseStorage(row);
+    expect(health.diskTotalGb * 1024 ** 3).toBe(storage.diskTotalBytes);
+    expect(health.diskUsedGb * 1024 ** 3).toBe(storage.diskUsedBytes);
+    expect((health.diskTotalGb - health.diskUsedGb) * 1024 ** 2).toBe(available);
   });
 
   it("returns null health when the VM output is incomplete", () => {
