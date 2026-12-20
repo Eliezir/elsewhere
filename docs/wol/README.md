@@ -19,16 +19,17 @@ The script turns on magic-packet wake (no pattern wake, so random traffic can't 
 
 ## 3. Elsewhere
 
-Settings → Connection → host "WSL PC" → paste the MAC address of that adapter, written with colons. The Wake button and the shut-down-when-idle toggle then both work.
+Settings → Connection → host "WSL PC" → paste the MAC address of that adapter, written with colons. Choose **Local network** to send a wake packet from Overview → Power. A sent packet is only a request, not evidence that the PC woke.
 
-## 4. Test, in this order
+## 4. Away from home with an existing Alexa routine
 
-1. Shut the PC down from Windows.
-2. From the Mac, on the same home network, press Wake. It should come up in about a minute.
-3. Then test sleep if you prefer it: wake from sleep needs the same settings.
+1. For this PC in Elsewhere **Settings → Connection**, choose **Existing Alexa routine** as its wake method. No MAC address, cloud credentials, or extra relay is required for this setting.
+2. Run the wake routine yourself in Alexa, just as you do today. Elsewhere does not invoke, install, or log into Alexa.
+3. In Elsewhere **Overview → Power** (or the same host in Settings), click **Check SSH**. It starts one new SSH session to the selected host. If Tailscale asks for approval, open it and then check again. “SSH connection confirmed” means the intended SSH endpoint answered, not that Elsewhere caused it to wake.
 
-## Limits you should know
+## 5. Validate both parts when it is safe to pause work
 
-- A magic packet only travels inside your home network. Waking the PC from outside needs another always-on device at home (a Raspberry Pi, the router, or your Alexa skill).
-- WSL does not start by itself after Windows boots until someone logs in or a task starts it. Two options: a scheduled task at startup running `wsl.exe -d Ubuntu --exec sleep infinity` (needs your Windows password stored for the task), or Windows auto-login. Pick one when you set this up.
-- The PC's only Tailscale node lives in WSL, so until WSL is up there is no way in over the tailnet.
+- On the same home network, use **Wake on local network**, then **Check SSH**. Only test sleep or shutdown when there is no active work and physical recovery is available.
+- Off the home network, run the existing Alexa routine and separately check SSH. No packet is sent by Elsewhere in Alexa mode.
+- Successful Windows wake and SSH access are different. If the Tailscale endpoint lives inside WSL, Windows may be awake while WSL or Tailscale is not running. Confirm the intended SSH endpoint resumes before relying on it unattended.
+- Without an existing off-network wake path or a trusted, always-on device on the home LAN, Elsewhere cannot wake a sleeping PC from another network. It does not create a relay or open a public port.

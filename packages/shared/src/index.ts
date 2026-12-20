@@ -1,4 +1,5 @@
 export * from "./status";
+export * from "./pcPresence";
 export * from "./daemon";
 export * from "./worktree";
 export * from "./move";

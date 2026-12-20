@@ -30,7 +30,7 @@
 - Tailscale state, SSH approval prompts and reconnecting without leaving the app. The menu bar icon shows a dot when Tailscale SSH needs your approval and a ring when the machine is unreachable.
 
 **Power**
-- **Wake** sends a Wake-on-LAN packet when the machine is asleep or off. It needs the machine's MAC address in Settings and Wake-on-LAN enabled on the PC.
+- **Wake** sends a local Wake-on-LAN request, or lets you use an existing Alexa routine separately when away. **Check SSH** confirms a fresh connection to the selected PC; a wake request alone does not confirm it is awake.
 - **Sleep**, **Shut down** and **Restart** run over SSH. Each one is a **press and hold**, so a stray click never ends a session.
 - **Idle sleep preview** checks the current WSL activity snapshot without starting the idle watcher or taking a power action. It reports detected activity or leaves the decision unknown; it does not verify Windows input, games, remote sessions, or elapsed idle time.
 - Optional **shut down or sleep when idle**: a watcher on the machine that does nothing while a build, agent or dev server is busy.
@@ -53,7 +53,7 @@
 **Worktrees and storage**
 - Send a worktree to the machine with its branch, unsaved changes (committed as a WIP commit) and Claude sessions, with paths rewritten, and bring it back. Sync only fast-forwards and never guesses when both sides changed.
 - Worktrees on both machines, labelled by origin (Conductor, T3 Code, Claude agent or manual), with stale and merged ones flagged.
-- **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage, never deletes anything or schedules cleanup, and does not scan Windows storage.
+- **Cleanup preview** in Storage checks only the default npm, pip and node-gyp caches in a supported WSL Linux home. It reports approximate disk usage and never deletes anything. While Elsewhere is running with disk notifications enabled, it checks the active Windows profile weekly and opens Storage when you click the reminder. Reported free space is inside WSL, not on the Windows drive.
 - A Storage tab for what each machine spends on projects and caches, and a delete that asks which copy and needs a press and hold when changes would be lost.
 
 **More than one machine**
@@ -69,12 +69,12 @@
 
 1. Put your Mac and the PC on the same Tailscale network and make sure `ssh <user>@<host>` works. Tailscale SSH may ask you to approve the first connection in a browser, and Elsewhere shows an **Approve** button when it does.
 2. Open Settings in Elsewhere and enter the machine's Tailscale host name and user.
-3. To use **Wake**, add the machine's MAC address in Settings and enable Wake-on-LAN on the PC. The steps for Windows with WSL are in [`docs/wol`](docs/wol).
+3. For local **Wake**, add the machine's MAC address in Settings and enable Wake-on-LAN on the PC. If you already wake it remotely via Alexa, select **Existing Alexa routine** and check SSH after running the routine yourself. The steps for Windows with WSL are in [`docs/wol`](docs/wol).
 
 ## How it works
 
 - **Connection.** A background loop checks the machine over SSH every few seconds, so the power and mode buttons always match its real state.
-- **Power.** Wake is a Wake-on-LAN magic packet to the local broadcast address. Sleep, shut down and restart run detached on the machine, so they still finish after the SSH session they started from ends.
+- **Power.** Local Wake is a Wake-on-LAN magic packet to the local broadcast address; Alexa wake happens outside the app. Sleep, shut down and restart run detached on the machine, so they still finish after the SSH session they started from ends.
 - **Ports.** Elsewhere lists listeners with `ss` over SSH, finds the folder and git branch each one runs from, and opens one `ssh -L` tunnel per project port from the same loop.
 - **Moves.** Each project gets a bare hub repository on the machine. The branch is pushed to a private ref, a worktree is created from it, and Claude session folders are copied with the path inside them rewritten. Bringing work back is fast-forward only.
 
@@ -91,7 +91,7 @@ In Claude Desktop, where `/plugin` does not run: click + next to the prompt box,
 ## Troubleshooting
 
 - **Elsewhere says the machine is unreachable.** Check Tailscale is connected and that `ssh <user>@<host> echo ok` prints `ok` without a prompt.
-- **Wake does nothing.** The MAC address must be set in Settings, the Mac and PC must be on the same network, and Wake-on-LAN must be enabled in the PC's BIOS and network adapter. See [`docs/wol`](docs/wol).
+- **Local Wake does nothing.** The MAC address must be set in Settings, the Mac and PC must be on the same network, and Wake-on-LAN must be enabled in the PC's BIOS and network adapter. For an existing Alexa routine use **Check SSH** after triggering the routine. See [`docs/wol`](docs/wol).
 - **Tailscale keeps asking for SSH approval.** Elsewhere shows a dot on its menu bar icon and an **Approve SSH access** button. To stop the prompts, open your tailnet's access rules and set **Check mode** to **Off** for the SSH rule (`"action": "accept"`), or raise `checkPeriod` up to `168h`.
 - **`localhost:5173` opens a different project.** Something else on your Mac holds that port. Use the link on the port's row, or pin a port.
 - **Remote Control, phone apps and similar features** depend on your Claude plan. Elsewhere does not need them.

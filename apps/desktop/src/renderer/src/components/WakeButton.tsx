@@ -1,52 +1,84 @@
-import { useEffect, useState } from "react";
+import { VmTargetSchema, WakeInputSchema, type WakeCheckResult } from "@vmc/shared";
+import { useRef, useState } from "react";
 import { Button } from "@/components/controls";
-import { useLinkStatus } from "@/data/hooks";
+import type { HostProfile } from "@/lib/settings";
 
-const WAIT_MS = 120000;
-const POLL_MS = 4000;
+type WakeAttempt = "idle" | "sending" | "requested" | "failed";
+type Check = WakeCheckResult | { status: "idle" | "checking" };
+type Props = { profile: HostProfile; primary?: boolean; showWhileIdle?: boolean };
 
-type Phase = { kind: "idle" } | { kind: "waiting"; since: number } | { kind: "error"; message: string };
+// Remount per host, credentials, and method so results cannot follow a profile switch.
+export function WakeButton(props: Props) {
+  const { id, host, user, mac, wakeMethod } = props.profile;
+  return <TargetWake key={JSON.stringify([id, host, user, mac, wakeMethod])} {...props} />;
+}
 
-export function WakeButton({ mac, primary = false }: { mac: string; primary?: boolean }) {
-  const link = useLinkStatus();
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const [now, setNow] = useState(() => Date.now());
-  const reachable = link.state === "ok";
+function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
+  const alexa = profile.wakeMethod === "alexa";
+  const [attempt, setAttempt] = useState<WakeAttempt>("idle");
+  const [check, setCheck] = useState<Check>({ status: "idle" });
+  const busy = useRef(false);
+  const selectedTarget = VmTargetSchema.safeParse({ host: profile.host.trim(), user: profile.user.trim() });
+  const packet = WakeInputSchema.safeParse({ mac: profile.mac.trim() });
+  const isBusy = attempt === "sending" || check.status === "checking";
+  const note = "text-[11px] leading-snug text-[var(--text-secondary)]";
 
-  useEffect(() => {
-    if (phase.kind !== "waiting") return;
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase.kind !== "waiting") return;
-    if (reachable) setPhase({ kind: "idle" });
-    else if (now - phase.since > WAIT_MS) setPhase({ kind: "error", message: "It didn't come up. Check that Wake-on-LAN is on and the PC is on this network." });
-  }, [phase, reachable, now]);
-
-  const wake = async () => {
-    const result = await window.api.wakeHost({ mac: mac.trim() });
-    if (!result.ok) {
-      setPhase({ kind: "error", message: result.error ?? "Couldn't send the wake packet." });
-      return;
+  const requestWake = async () => {
+    if (busy.current || alexa || !packet.success) return;
+    busy.current = true;
+    setAttempt("sending");
+    setCheck({ status: "idle" });
+    try {
+      const result = await window.api.wakeHost(packet.data);
+      setAttempt(result.ok ? "requested" : "failed");
+    } catch {
+      setAttempt("failed");
+    } finally {
+      busy.current = false;
     }
-    setNow(Date.now());
-    setPhase({ kind: "waiting", since: Date.now() });
   };
 
-  const waiting = phase.kind === "waiting";
-  const seconds = waiting ? Math.max(0, Math.round((now - phase.since) / 1000)) : 0;
-  const validMac = /^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/.test(mac.trim());
+  const checkSsh = async () => {
+    if (busy.current || !selectedTarget.success) return;
+    busy.current = true;
+    setCheck({ status: "checking" });
+    try {
+      setCheck(await window.api.checkWakeConnection(selectedTarget.data));
+    } catch {
+      setCheck({ status: "unconfirmed", message: "Couldn't check SSH. The PC's wake state is unknown." });
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  if (!showWhileIdle && attempt === "idle" && check.status === "idle") return null;
 
   return (
-    <div className="flex flex-col gap-1">
-      <Button variant={primary ? "primary" : "ghost"} onClick={() => void wake()} disabled={!validMac || waiting || reachable}>
-        {reachable ? "Awake" : waiting ? `Waking… ${seconds}s` : "Wake"}
-      </Button>
-      {phase.kind === "error" && <p className="max-w-56 text-[11px] leading-snug text-[var(--warn)]">{phase.message}</p>}
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-2">
+        {!alexa && <Button variant={primary ? "primary" : "ghost"} disabled={isBusy || !packet.success} onClick={() => void requestWake()}>
+          {attempt === "sending" ? "Sending…" : "Wake on local network"}
+        </Button>}
+        <Button variant={primary && alexa ? "primary" : "ghost"} disabled={isBusy || !selectedTarget.success} onClick={() => void checkSsh()}>
+          {check.status === "checking" ? "Checking SSH…" : "Check SSH"}
+        </Button>
+      </div>
+      <p className={note}>
+        {alexa
+          ? "Run your existing Alexa wake routine, then check SSH here. Elsewhere doesn't trigger Alexa."
+          : packet.success
+            ? "Local wake uses the PC's home network. For away access, choose an existing Alexa routine in Settings."
+            : "Set the PC's MAC address in Settings for local wake, or select an existing Alexa routine."}
+      </p>
+      {!selectedTarget.success && <p className={note}>Set a valid SSH host and user in Settings to check the connection.</p>}
+      <div role="status" className={note}>
+        {attempt === "requested" && check.status === "idle" && "Wake packet sent. The PC's wake state is unverified."}
+        {attempt === "failed" && check.status === "idle" && "Couldn't send the local wake packet."}
+        {check.status === "confirmed" && "SSH connection confirmed for this host."}
+        {check.status === "unconfirmed" && check.message}
+        {check.status === "approval" && "Tailscale SSH needs approval. This isn't a confirmed SSH connection."}
+      </div>
+      {check.status === "approval" && <Button onClick={() => void window.api.openApproval(check.url)}>Open SSH approval</Button>}
     </div>
   );
 }

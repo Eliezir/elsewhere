@@ -10,7 +10,7 @@ import { enabledProfiles, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
 
-import { cleanupCheckKey, countsAsWeeklyCheck, readCleanupCheck, saveCleanupCheck, weeklyCleanupStatus } from "@/lib/weeklyCleanup";
+import { weeklyCleanupStatus } from "@/lib/weeklyCleanup";
 
 const DAY = 24 * 3600 * 1000;
 const TOP = 8;
@@ -102,26 +102,33 @@ function CleanupPreview({ host, user }: { host: string; user: string }) {
     enabled: false,
     retry: false,
   });
-  const result = !preview.isFetching && !preview.isError ? preview.data : undefined;
-  const checkKey = cleanupCheckKey(target.host, target.user);
-  const [recent, setRecent] = useState<{ key: string; at: number } | null>(null);
-  const check = weeklyCleanupStatus(recent?.key === checkKey ? String(recent.at) : readCleanupCheck(checkKey), Date.now());
+  const available = VmTargetSchema.safeParse(target).success;
+  const review = useQuery({
+    queryKey: ["weekly-cleanup-review", target.host, target.user],
+    queryFn: () => window.api.getWeeklyCleanupReview({ target }),
+    enabled: available,
+    retry: false,
+    refetchInterval: 60_000,
+  });
+  const lastReview = review.data ?? null;
+  const manualResult = !preview.isFetching && !preview.isError ? preview.data : undefined;
+  const latestManual = manualResult !== undefined && preview.dataUpdatedAt >= (lastReview?.at ?? 0);
+  const result = latestManual ? manualResult : lastReview ? { status: "ready" as const, caches: lastReview.caches, freeBytes: lastReview.freeBytes } : undefined;
+  const checkedAt = latestManual ? preview.dataUpdatedAt : lastReview?.at ?? 0;
+  const check = weeklyCleanupStatus(lastReview ? String(lastReview.at) : null, Date.now());
   const checkCaches = async () => {
-    const scan = await preview.refetch();
-    if (scan.isSuccess && countsAsWeeklyCheck(scan.data)) {
-      saveCleanupCheck(checkKey, scan.dataUpdatedAt);
-      setRecent({ key: checkKey, at: scan.dataUpdatedAt });
-    }
+    await preview.refetch();
+    await review.refetch();
   };
   return (
     <section className="mt-4 border-t border-[var(--hairline)] pt-3 text-xs" aria-label="Cleanup preview">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium">Cleanup preview</h3>
-        <Button className="!py-1" disabled={preview.isFetching || !VmTargetSchema.safeParse(target).success} onClick={() => void checkCaches()}>
+        <Button className="!py-1" disabled={preview.isFetching || !available} onClick={() => void checkCaches()}>
           {preview.isFetching ? "Checking…" : "Check caches"}
         </Button>
       </div>
-      <p className="mt-1 text-[var(--text-secondary)]">Checks known WSL cache folders only. Nothing is deleted or scheduled.</p>
+      <p className="mt-1 text-[var(--text-secondary)]">Reviews known WSL cache folders. Weekly checks run for the active Windows host while Elsewhere is running and disk notifications are on. Nothing is deleted.</p>
       <p className="mt-1 text-[var(--text-secondary)]">
         {check.due ? "Weekly check due." : "Weekly check up to date."}{" "}
         {check.lastCheck === null ? "No completed check recorded." : `Last complete check: ${new Date(check.lastCheck).toLocaleString()}.`}
@@ -132,8 +139,12 @@ function CleanupPreview({ host, user }: { host: string; user: string }) {
         {result?.status === "ready" && (
           <>
             <p className="text-[var(--text-secondary)]">
-              Approximate WSL cache usage, not guaranteed free space on the Windows disk. Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}.
+              Approximate WSL cache usage, not guaranteed free space on the Windows disk. Checked at {new Date(checkedAt).toLocaleString()}.
             </p>
+            {result.freeBytes !== null && result.freeBytes !== undefined && (
+              <p className="mt-1 text-[var(--text-secondary)]">{formatBytes(result.freeBytes)} free in WSL at the time of this check.</p>
+            )}
+            <p className="mt-1 text-[var(--text-secondary)]">Review only: Elsewhere cannot verify that these folders are not in use.</p>
             {result.caches.every((cache) => cache.state === "missing") ? (
               <p className="mt-2">None of the listed cache folders were found.</p>
             ) : (

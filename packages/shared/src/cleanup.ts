@@ -10,5 +10,11 @@ export type CleanupCacheEstimate =
   | { id: CleanupCacheId; state: "missing" | "skipped" };
 
 export type CleanupPreview =
-  | { status: "ready"; caches: CleanupCacheEstimate[] }
+  | { status: "ready"; caches: CleanupCacheEstimate[]; freeBytes?: number }
   | { status: "unavailable"; reason: string };
+
+export interface WeeklyCleanupReview {
+  at: number;
+  caches: CleanupCacheEstimate[];
+  freeBytes: number | null;
+}

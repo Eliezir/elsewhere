@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { NAV_ITEMS, isNavId, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
-import { activeOf } from "@/lib/hosts";
+import { activeOf, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
@@ -26,7 +26,7 @@ function MainWindow() {
 
   useEffect(() => {
     const target = VmTargetSchema.safeParse({ host: settings.host.trim(), user: settings.user.trim() });
-    void window.api.setForwardConfig({ target: target.success ? target.data : null, autoForward: settings.autoForward, name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
+    void window.api.setForwardConfig({ target: target.success ? target.data : null, autoForward: settings.autoForward, kind: hostKind(activeOf(settings)), name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
   }, [settings]);
 
   useEffect(() => {
