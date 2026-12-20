@@ -4,3 +4,15 @@ packages:
 onlyBuiltDependencies:
   - electron
   - esbuild
+
+# Keep build tools on patched releases until their upstream ranges catch up.
+overrides:
+  '@electron/asar@3': '4.3.4'
+  '@electron/universal@2': '3.0.6'
+  'rimraf@2>glob': '14.0.9'
+  'minimatch@>=7 <11.0.8': '11.0.19'
+  'tar@7': '8.1.10'
+  'app-builder-lib>semver': '7.8.6'
+patchedDependencies:
+  # The Windows packager still uses a callback with glob's former API.
+  'rimraf@2.6.3': patches/rimraf@2.6.3.patch
