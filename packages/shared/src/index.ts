@@ -13,3 +13,4 @@ export * from "./cleanup";
 export * from "./workModeIdle";
 export * from "./workModeIdleDryRun";
 export * from "./pcModeSelection";
+export * from "./workModeSuspend";
