@@ -21,7 +21,7 @@ export function RgbRelayCard({ index }: { index: number }) {
   return (
     <Tile className="col-span-6" index={index} title="Private RGB control" action={<Pill>{relay?.running ? "Listening locally" : "Off"}</Pill>}>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        For a paired Mac, point private Tailscale Serve at this PC's loopback port {RGB_RELAY_PORT}. Do not use Funnel or a public port.
+        Lets your Mac turn these lights off and on in Work Mode, through its SSH connection to WSL or a private Tailscale Serve address for loopback port {RGB_RELAY_PORT}. Never use Funnel or a public port.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={update.isPending} onClick={() => update.mutate(relay?.running ? "stop" : "start")}>
@@ -50,6 +50,7 @@ export function RgbRemoteCard({ index }: { index: number }) {
 function SelectedRgbCard({ index, profileKey }: { index: number; profileKey: string }) {
   const client = useQueryClient();
   const queryKey = [...CLIENT_KEY, profileKey];
+  const [route, setRoute] = useState<"ssh" | "tailscale">("ssh");
   const [host, setHost] = useState("");
   const [code, setCode] = useState("");
   const query = useQuery({ queryKey, queryFn: () => window.api.getRgbRemoteStatus(profileKey), refetchInterval: 5_000 });
@@ -65,16 +66,24 @@ function SelectedRgbCard({ index, profileKey }: { index: number; profileKey: str
   return (
     <Tile className="col-span-6" index={index} title="Windows PC lighting" action={<Pill>{connected ? "Paired" : "Not connected"}</Pill>}>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Lighting is separate from SSH. Enter the selected Windows PC's private Tailscale Serve address and its Windows pairing code. Switching PC profiles or restarting Elsewhere clears the pairing.
+        On Windows, choose Allow pairing under Private RGB control and copy the code. Switching PC profiles or restarting Elsewhere clears the pairing.
       </p>
       {!connected && <div className="mt-3 grid gap-2">
-        <TextField label="PC Tailscale address" placeholder="pc.example.ts.net" value={host} onChange={(value) => setHost(value)} />
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How to reach the PC">
+          <Button role="radio" aria-checked={route === "ssh"} aria-pressed={route === "ssh"} onClick={() => setRoute("ssh")}>Through SSH</Button>
+          <Button role="radio" aria-checked={route === "tailscale"} aria-pressed={route === "tailscale"} onClick={() => setRoute("tailscale")}>Tailscale Serve address</Button>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)]">{route === "ssh"
+          ? "Uses this PC's SSH connection into WSL. Nothing extra is needed on Windows."
+          : "For a private Tailscale Serve address on Windows that points at the relay."}</p>
+        {route === "tailscale" && <TextField label="PC Tailscale address" placeholder="pc.example.ts.net" value={host} onChange={(value) => setHost(value)} />}
         <TextField label="Windows pairing code" type="password" autoComplete="off" value={code} onChange={(value) => setCode(value)} />
         {pairing?.canReconnect && <div className="flex flex-wrap gap-2">
           <Button disabled={update.isPending} onClick={() => update.mutate({ type: "reconnect" })}>Reconnect to paired PC</Button>
           <Button disabled={update.isPending} onClick={() => update.mutate({ type: "disconnect" })}>Forget pairing</Button>
         </div>}
-        <Button disabled={update.isPending || host.trim() === "" || code.trim() === ""} onClick={() => update.mutate({ type: "connect", host: host.trim(), code: code.trim() })}>Connect</Button>
+        <Button disabled={update.isPending || code.trim() === "" || (route === "tailscale" && host.trim() === "")}
+          onClick={() => update.mutate(route === "ssh" ? { type: "connect-ssh", code: code.trim() } : { type: "connect", host: host.trim(), code: code.trim() })}>Connect</Button>
       </div>}
       {connected && <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={update.isPending} onClick={() => update.mutate({ type: "off" })}>Lights Off</Button>

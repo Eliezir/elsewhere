@@ -22,8 +22,8 @@ const BLOCKERS: Record<WorkModeBlocker, string> = {
   "wsl-workload-unverified": "The WSL list cannot tell whether a detached Linux job is still running.",
 };
 const INPUT = { recent: "Recent input", "idle-or-locked": "Idle or locked", unknown: "Unavailable" } as const;
-const REQUESTS = { "activity-requested": "An app requested to stay awake", "no-requests-reported": "None reported", unavailable: "Unavailable" } as const;
-const WSL = { "empty-response": "No running distributions reported", "reported-entries": "Running distributions reported", unavailable: "Unavailable" } as const;
+const REQUESTS = { "activity-requested": "An app requested to stay awake", "no-requests-reported": "None reported", unavailable: "Unavailable. Windows usually shares this only with administrators" } as const;
+const WSL = { "empty-response": "No running distributions reported", "reported-entries": "Running distributions reported", unavailable: "Unavailable. Windows usually shares this only with administrators" } as const;
 
 export function PcModeSelectionCard({ index }: { index: number }) {
   const queryClient = useQueryClient();

@@ -64,10 +64,12 @@ export function createRgbRemoteClient(post = requestRgb) {
     openingAt = at;
     const mine = (async () => {
       // Changing the address is not evidence that the Mac left the previous PC.
-      if (previous && previous.origin.origin !== next.origin.origin) active = null;
+      if (previous && previous.origin.href !== next.origin.href) active = null;
       const reply = await safePost(next.origin, next.code, "connect");
       if (reply.code !== 200 || !reply.session) {
-        if (epoch === at) state = { connection: "unverified", reason: "Pairing did not succeed. Verify private Tailscale Serve and the Windows code." };
+        if (epoch === at) state = { connection: "unverified", reason: next.origin.protocol === "ssh:"
+          ? "Pairing did not succeed. Check that Elsewhere on Windows allows pairing and that the code matches."
+          : "Pairing did not succeed. Verify private Tailscale Serve and the Windows code." };
         return false;
       }
       const session = { ...next, session: reply.session };
