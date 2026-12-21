@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,16 +34,22 @@ jobs:
           [[ "$(git rev-parse --verify "$ref^{commit}")" == "$(git rev-parse --verify HEAD)" ]]
           [[ -n "$(git for-each-ref --format='%(contents:subject)' "$ref")" ]]
           printf 'version=%s\n' "${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$(git rev-parse --verify HEAD)" >> "$GITHUB_OUTPUT"
 
   windows:
     needs: validate
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      VALIDATED_SHA: ${{ needs.validate.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
+      - name: Build only the commit that validate checked
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -66,10 +73,15 @@ jobs:
     runs-on: macos-latest
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      VALIDATED_SHA: ${{ needs.validate.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.validate.outputs.sha }}
           persist-credentials: false
+      - name: Build only the commit that validate checked
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$VALIDATED_SHA"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -98,6 +110,7 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      VALIDATED_SHA: ${{ needs.validate.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,6 +137,8 @@ jobs:
           ref="refs/tags/$tag"
           [[ "$(git cat-file -t "$ref")" == tag ]]
           [[ "$(git rev-parse --verify "$ref^{commit}")" == "$(git rev-parse --verify HEAD)" ]]
+          # The installers were built from VALIDATED_SHA; refuse to publish if the tag moved since.
+          [[ "$(git rev-parse --verify "$ref^{commit}")" == "$VALIDATED_SHA" ]]
           [[ -n "$(git for-each-ref --format='%(contents:subject)' "$ref")" ]]
           assets=(
             "test-installers/windows/Elsewhere-$VERSION-x64.exe"

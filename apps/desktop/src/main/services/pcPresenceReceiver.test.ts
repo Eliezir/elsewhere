@@ -1,6 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import type { Server } from "node:http";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PC_PRESENCE_PATH, PRESENCE_LEASE_MS } from "@vmc/shared";
 import { createPcPresenceReceiver } from "./pcPresenceReceiver";
+
+const servers = vi.hoisted(() => [] as Server[]);
+vi.mock("node:http", async (importOriginal) => {
+  const http = await importOriginal<typeof import("node:http")>();
+  return { ...http, createServer: ((...args: Parameters<typeof http.createServer>) => {
+    const server = http.createServer(...args);
+    servers.push(server);
+    return server;
+  }) as typeof http.createServer };
+});
 
 const KEY = "ab".repeat(32);
 const OTHER_KEY = "ac".repeat(32);
@@ -99,6 +110,16 @@ describe("phone presence reports over the loopback HTTP entry point", () => {
     expect(f.readStatus()).toEqual({ signal: "paused", presence: "unknown" });
     f.reset(false);
     expect(f.readStatus()).toEqual({ signal: "waiting", presence: "unknown" });
+  });
+
+  it("keeps accepting reports after a transient error on the listening server", async () => {
+    const f = await fixture();
+    expect(await f.report("home")).toBe(204);
+    servers.at(-1)!.emit("error", Object.assign(new Error("accept failed"), { code: "EMFILE" }));
+    expect(f.readStatus()).toEqual({ signal: "waiting", presence: "unknown" });
+    f.advance(1_000);
+    expect(await f.report("away")).toBe(204);
+    expect(f.readStatus()).toEqual({ signal: "fresh", presence: "away" });
   });
 
   it("bounces fast repeated reports without revealing the last state", async () => {

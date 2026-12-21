@@ -142,3 +142,30 @@ it("never keeps the Mac app open indefinitely to wait for a disconnect", async (
   expect(canQuit).toBe(true);
   expect(disconnect).toHaveBeenCalledOnce();
 });
+
+it("pairs the newly selected PC while the old PC's handshake is still pending", async () => {
+  const other = { origin: new URL("https://other.home.ts.net"), code: "y".repeat(43) };
+  const stale = deferred<Awaited<ReturnType<typeof requestRgb>>>();
+  const post = vi.fn<typeof requestRgb>().mockReturnValueOnce(stale.promise).mockResolvedValue(connected);
+  const client = createRgbRemoteClient(post);
+  const oldPairing = client.connect(target);
+  client.forgetForProfileChange();
+  expect(await client.connect(other)).toMatchObject({ connection: "connected", canReconnect: true });
+  expect(post.mock.calls.map((call) => [call[0], call[2]])).toEqual([[target.origin, "connect"], [other.origin, "connect"]]);
+  stale.resolve(connected);
+  await oldPairing;
+  expect(client.status()).toMatchObject({ connection: "connected" });
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+it("does not report an abandoned old-PC handshake as an unconfirmed disconnect", async () => {
+  const stale = deferred<Awaited<ReturnType<typeof requestRgb>>>();
+  const post = vi.fn<typeof requestRgb>().mockReturnValueOnce(stale.promise).mockResolvedValue(ok);
+  const client = createRgbRemoteClient(post);
+  const oldPairing = client.connect(target);
+  client.forgetForProfileChange();
+  await client.disconnect();
+  expect(client.status().reason).toBe("Disconnected on this Mac.");
+  stale.resolve({ code: 409 });
+  await oldPairing;
+});

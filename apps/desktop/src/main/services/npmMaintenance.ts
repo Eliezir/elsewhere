@@ -3,7 +3,7 @@ import { getForwardConfig, getForwardRevision } from "./forwardLoop";
 import { runSsh } from "./ssh";
 
 export const NPM_MAINTENANCE_PYTHON = String.raw`
-import errno, fcntl, hashlib, json, os, pwd, re, signal, stat, subprocess, sys, time
+import errno, fcntl, grp, hashlib, json, os, pwd, re, signal, stat, subprocess, sys, time
 
 class Blocked(Exception):
     pass
@@ -57,6 +57,27 @@ def identity(meta, stable=False):
     value = (meta.st_dev, meta.st_ino, meta.st_uid, meta.st_mode)
     return value + (meta.st_ctime_ns, meta.st_mtime_ns) if stable else value
 
+_PRIVATE_GID = []
+
+def private_group_id():
+    # In a user-private group (same name as the user, no other members), group-write
+    # grants nobody else access. Ubuntu's umask 002 creates files like that.
+    if not _PRIVATE_GID:
+        try:
+            user = pwd.getpwuid(os.getuid())
+            group = grp.getgrgid(user.pw_gid)
+            _PRIVATE_GID.append(user.pw_gid if group.gr_name == user.pw_name and not group.gr_mem else None)
+        except (KeyError, OSError):
+            _PRIVATE_GID.append(None)
+    return _PRIVATE_GID[0]
+
+def unsafe_mode(meta, private_gid=None):
+    if meta.st_mode & 0o002:
+        return True
+    if not meta.st_mode & 0o020:
+        return False
+    return meta.st_gid != (private_group_id() if private_gid is None else private_gid)
+
 def owned_dir(path, device=None, parent=None):
     try:
         fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
@@ -65,7 +86,7 @@ def owned_dir(path, device=None, parent=None):
             raise Blocked("unsafe")
         raise
     meta = os.fstat(fd)
-    if meta.st_uid != os.getuid() or (device is not None and meta.st_dev != device) or meta.st_mode & 0o022:
+    if meta.st_uid != os.getuid() or (device is not None and meta.st_dev != device) or unsafe_mode(meta):
         os.close(fd)
         raise Blocked("unsafe")
     return fd, meta
@@ -87,7 +108,7 @@ def measure(root_fd, device, *, max_entries=250_000, max_seconds=12):
                     raise Blocked("limit")
                 meta = row.stat(follow_symlinks=False)
                 if (meta.st_dev != device or meta.st_uid != os.getuid() or
-                    meta.st_mode & 0o022 or not (stat.S_ISREG(meta.st_mode) or stat.S_ISDIR(meta.st_mode))):
+                    unsafe_mode(meta) or not (stat.S_ISREG(meta.st_mode) or stat.S_ISDIR(meta.st_mode))):
                     raise Blocked("unsafe")
                 key = (meta.st_dev, meta.st_ino)
                 if key in seen:

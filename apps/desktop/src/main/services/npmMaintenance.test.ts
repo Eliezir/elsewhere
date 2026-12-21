@@ -99,6 +99,31 @@ describe("npm maintenance consent", () => {
   });
 });
 
+describe("cache permission check", () => {
+  it("accepts group-write only for the user's private group and always rejects other-write", () => {
+    const fixture = String.raw`
+import sys
+from types import SimpleNamespace as M
+namespace = {"__name__": "fixture"}
+exec(compile(sys.stdin.read(), "maintenance.py", "exec"), namespace)
+unsafe = namespace["unsafe_mode"]
+assert not unsafe(M(st_mode=0o40755, st_gid=1000), private_gid=1000)
+assert not unsafe(M(st_mode=0o40775, st_gid=1000), private_gid=1000)
+assert not unsafe(M(st_mode=0o100664, st_gid=1000), private_gid=1000)
+assert unsafe(M(st_mode=0o40775, st_gid=27), private_gid=1000)
+assert unsafe(M(st_mode=0o40775, st_gid=1000), private_gid=-1)
+assert unsafe(M(st_mode=0o40757, st_gid=1000), private_gid=1000)
+assert unsafe(M(st_mode=0o100666, st_gid=1000), private_gid=1000)
+print("PASS")
+`;
+    const result = spawnSync("python3", ["-I", "-c", fixture], {
+      input: NPM_MAINTENANCE_PYTHON, encoding: "utf8", timeout: 8_000, maxBuffer: 16_384,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe("PASS");
+  });
+});
+
 describe.skipIf(process.platform !== "linux")("remote probe on disposable fixtures", () => {
   it("dispatches only on matching plans; checks busy, unsafe and uncertain paths without real exec", () => {
     const fixture = String.raw`
