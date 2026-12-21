@@ -23,7 +23,8 @@ export function TopBar({ active }: { active: NavId }) {
     <img src={mark} alt="" className="size-10" />
     <strong>Elsewhere</strong><span aria-hidden> / </span>
     <span>{NAV_ITEMS.find(n => n.id === active)?.label}</span>
-    <button className="sky-pause no-drag" aria-label={paused ? "Resume sky animation" : "Pause sky animation"} aria-pressed={paused} onClick={() => setPaused(!paused)} />
+    <span className="sky-space" aria-hidden />
+    <button className="sky-pause no-drag" aria-pressed={paused} onClick={() => setPaused(!paused)}>Pause sky animation</button>
     <MorphPopover open={open} onOpenChange={setOpen} className="no-drag">
       <MorphPopoverTrigger>
         <button className="host-trigger" aria-label={"Switch host, " + connectionLabels[state]}>

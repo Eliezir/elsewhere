@@ -78,7 +78,7 @@ button:enabled, select { cursor: pointer; }
   background: linear-gradient(90deg,#10392f 4%,#10392fec 25%,transparent 55%,#10392fee 91%),
     linear-gradient(0deg,#10392f,transparent 26%),url("./assets/forest.png") 50% 53% / cover;
 }
-.skybar.darwin { padding-left: 84px; }
+.skybar.darwin { padding-left: 90px; }
 .skybar:not(.darwin) { padding-right: 155px; }
 .skybar::before {
   content: "";
@@ -90,7 +90,9 @@ button:enabled, select { cursor: pointer; }
 }
 @keyframes dusk { 0%, 28%, 100% {opacity: 0} 50%, 78% {opacity: 1} }
 .skybar:has([aria-pressed=true])::before { animation-play-state: paused; }
-.sky-pause { height: 60%; width: 14%; margin: 0 auto; border-radius: 10px; }
+.sky-space { flex: 1; align-self: stretch; }
+.sky-pause { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sky-pause:focus-visible { width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 12px; border-radius: 10px; background: #0b2b24de; font-size: 13px; font-weight: 650; }
 .skybar strong { font-size: 20px; font-weight: 800; }
 .skybar > span { font-weight: 650; white-space: nowrap; }
 .skybar > img { border-radius: 10px; }
