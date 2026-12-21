@@ -104,7 +104,15 @@ export function AnimatedSidebarProvider({
   const [internalOpenMobile, setInternalOpenMobile] =
     useState(defaultOpenMobile);
   const isMobile = useIsMobile();
-  const reduce = useReducedMotion() ?? false;
+  const reducedMotion = useReducedMotion() ?? false;
+  // Toggled from the keyboard: the change is instant, so skip motion until it has been applied.
+  const [instant, setInstant] = useState(false);
+  useEffect(() => {
+    if (!instant) return;
+    const timer = window.setTimeout(() => setInstant(false), 100);
+    return () => window.clearTimeout(timer);
+  }, [instant]);
+  const reduce = reducedMotion || instant;
   const generatedId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const desktopOpen = open ?? internalOpen;
@@ -138,6 +146,7 @@ export function AnimatedSidebarProvider({
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault();
+        setInstant(true);
         toggleSidebar();
       }
     };

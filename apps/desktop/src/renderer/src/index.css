@@ -42,6 +42,34 @@
   --down: var(--color-destructive);
   --accent: var(--color-primary);
   --glow: #d8f1e0;
+
+  /* Motion tokens (mirrored in src/lib/motion.ts). */
+  --dur-fast: 120ms;      /* hover colour and background */
+  --dur-press: 140ms;     /* press scale */
+  --dur-standard: 200ms;  /* result lines, state changes */
+  --dur-reduced: 120ms;   /* reduced motion: opacity only */
+  --ease-fast: ease;                             /* hover colours */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);    /* press, small movements */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --press-scale: 0.97;
+
+  /* Interaction states. */
+  --state-primary-hover: #0f5843;
+  --state-primary-press: #0c4a38;
+  --state-danger-hover: #86321f;
+  --state-subtle-hover: #eaf0e8;
+  --state-subtle-press: #dfe8dc;
+  --state-row-hover: #f6f9f3;
+  --state-row-border-hover: #c9d6c8;
+
+  /* Status fills and text (result lines, success button, toasts). */
+  --status-positive-fill: #d8f1e0;
+  --status-positive-text: #14664c;
+  --status-warning-fill: #ffedc3;
+  --status-warning-text: #79500a;
+  --status-error-fill: #ffe4dd;
+  --status-error-text: #9b3d2c;
+  --skeleton: #e6ede4;
 }
 
 html, body, #root { height: 100%; background: transparent; }
@@ -94,19 +122,12 @@ button:enabled, select { cursor: pointer; }
 .sky-pause { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sky-pause:focus-visible { width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 12px; border-radius: 10px; background: #0b2b24de; font-size: 13px; font-weight: 650; }
 .skybar strong { font-size: 20px; font-weight: 800; }
-.skybar > span { font-weight: 650; white-space: nowrap; }
+.skybar > span, .skybar > h1 { font-weight: 650; white-space: nowrap; }
 .skybar > img { border-radius: 10px; }
-.host-trigger, .settings-button { padding: 10px 14px; display:flex; gap:10px; align-items:center; background:#0b2b24de; border-radius:10px; font-weight:650; max-width:235px; }
-.settings-button { padding: 10px; }
-.host-trigger:hover, .settings-button:hover { background: #205043; }
 .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#b8d4c7; flex:none; }
 .dot.ok { background:#aae9ba; }
 .dot.approval { background:#ffbd3a; }
 .dot.offline { background:#ff8f77; }
-.host-picker { background:var(--glass); padding:12px; width:265px; max-height:350px; overflow:auto; }
-.host-picker strong { display:block; padding:6px 10px; color:var(--text-secondary); font-size:12px; }
-.host-picker button { display:flex; align-items:center; justify-content:space-between; padding:10px; border-radius:8px; width:100%; font-weight:600; }
-.host-picker button:hover { background:var(--inset); }
 .app-rail { border:none; background:transparent; padding:28px 16px 14px; height:100%; color:#fffefa; gap:24px; }
 .app-rail small, .rail-signature { color:#b8d4c7; font-size:12px; }
 .app-rail > small { text-transform:uppercase; font-size:11px; letter-spacing:.13em; font-weight:700; padding-left:14px; }
@@ -118,8 +139,11 @@ button:enabled, select { cursor: pointer; }
 .rail-signature { font:16px Caprasimo,serif; margin-left:12px; }
 [data-state=collapsed] > .app-rail { padding:26px 11px; }
 [data-state=collapsed] .rail-status { justify-content:center; }
-.inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; }
-.page-motion { height:100%; }
+.inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; position:relative; }
+/* Pages overlap while one leaves and the next arrives. */
+.page-motion { position:absolute; inset:0; }
+/* Positioned, so absolute children (screen-reader labels) scroll with the page instead of stretching the window. */
+.inset-content > .page-motion > * { position:relative; }
 .inset-content > .page-motion > .h-full { padding:22px; }
 .inset-content [role=switch]:not([data-checked]) { background:#697f76; }
 .inset-content [role=switch][data-checked] { box-shadow:none; }
@@ -154,7 +178,7 @@ button:enabled, select { cursor: pointer; }
 .cleanup-card { display:flex; flex-direction:column; background:var(--forest); padding:24px; border-radius:18px; color:white; gap:10px; }
 .cleanup-card > strong { font:28px/1.15 Caprasimo,Georgia,serif; margin-top:14px; }
 .cleanup-card p, .cleanup-card small { color:#d8f1e0; }
-.cleanup-review { display:grid; gap:5px; margin-block:auto; padding:10px 0; }
+.cleanup-review { display:grid; gap:5px; margin-top:auto; padding:10px 0 0; }
 .cleanup-card button { color:var(--forest); }
 meter { width:100%; height:13px; }
 .meter-ghost { position:relative; overflow:hidden; height:13px; border-radius:7px; background:#ffffff1f; border:1px dashed #ffffff40; }
@@ -196,28 +220,67 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
   .home-actions button { padding:14px 10px; }
   .home-actions small { display:none; }
   .skybar { gap:10px; }
-  .host-trigger { max-width:170px; }
   .home-metrics strong { font-size:17px; }
   .app-shell:has([data-state=expanded]) .home-first { grid-template-columns:1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration:.01ms !important; animation:none !important; }
+  /* Gentler, not frozen: colours and opacity still fade, spinners turn and skeletons pulse.
+     Nothing moves or scales. */
+  *, *::before, *::after { transition-property:color,background-color,border-color,outline-color,box-shadow,opacity,fill,stroke !important; }
+  *:not(.animate-spin, .ui-skeleton), *::before, *::after { animation:none !important; }
 }
-.settings-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:start; gap:14px; margin-top:20px; }
-.settings-grid > section { min-width:0; }
-@media (min-width:1051px) {
-  .connection-grid { grid-template-rows:auto 1fr; }
-  .connection-grid > section:first-child { grid-row:span 2; }
+/* Shared UI primitives (components/ui, Button in controls.tsx). Hover colour uses the fast
+   timing, press scales with the press timing; under reduced motion nothing scales. */
+.ui-pressable {
+  transition:
+    background-color var(--dur-fast) var(--ease-fast),
+    border-color var(--dur-fast) var(--ease-fast),
+    color var(--dur-fast) var(--ease-fast),
+    box-shadow var(--dur-fast) var(--ease-fast),
+    opacity var(--dur-fast) var(--ease-fast),
+    transform var(--dur-press) var(--ease-out);
 }
+.ui-pressable:active:not(:disabled):not([aria-disabled=true]) { transform: scale(var(--press-scale)); }
+.ui-row { transition: background-color var(--dur-fast) var(--ease-fast), border-color var(--dur-fast) var(--ease-fast); }
+.ui-skeleton { background: var(--skeleton); animation: ui-skeleton-pulse 1.4s ease-in-out infinite; }
+@keyframes ui-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-pressable:active { transform: none !important; }
+}
+/* Settings: one column per tab (Section + SettingsRow rows). */
+.settings-stack { display:flex; flex-direction:column; gap:24px; margin-top:20px; padding-bottom:8px; }
+.settings-stack[hidden] { display:none; }
 .settings-tabs [role=tab] { font-weight:650; }
-.settings-grid[hidden] { display:none; }
 .inset-content section h2 { font: 18px Caprasimo,Georgia,serif; color:var(--forest); }
 .inset-content .panel-head h2 { font-size:23px; }
 .inset-content .cleanup-card h2 { color:white; }
 .inset-content .h-full button { max-width:100%; }
 @media (max-width:1050px) {
-  .settings-grid > section { grid-column: 1 / -1; }
   .inset-content .panel-head h2 { font-size:20px; }
 }
 .app-rail button:focus-visible, .skybar button:focus-visible, .tray button:focus-visible { outline-color:#ffbd3a !important; }
+/* One focus ring in the rail: the amber outline, without the blue ring under it. */
+.app-rail nav button:focus-visible { --tw-ring-color:transparent; }
 .settings-tabs [role=tab]:focus-visible { outline-offset:-2px; }
+/* ==== Home, Dev Preview, Cleanup, Popover (agent V). One-column rows; headings in the display face.
+   Selectors are prefixed with .inset-content where they must beat `.inset-content section h2`. ==== */
+.page-title { font: 24px/1.15 Caprasimo,Georgia,serif; color: var(--forest); }
+.home-heading, .inset-content .home-heading { font: 20px/1.2 Caprasimo,Georgia,serif; color: var(--forest); }
+.home { gap: 22px; }
+/* The first row takes the spare height, so the status tiles and shortcuts sit at the bottom. */
+.home > * { flex-shrink: 0; }
+.home-first { flex: 1 0 auto; gap: 16px; }
+.cleanup-card { padding: 22px; gap: 12px; border-radius: 18px; }
+.cleanup-card > strong.cleanup-hero { font: 26px/1.15 Caprasimo,Georgia,serif; margin-top: 6px; }
+.cleanup-card .cleanup-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 10px;
+  background: #fffefa; color: var(--forest); font-weight: 700; font-size: 13px;
+}
+.cleanup-card .cleanup-cta:hover { background: var(--glow); }
+.storage-hero { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 18px; background: var(--forest); color: white; }
+.storage-hero strong { font: 26px/1.15 Caprasimo,Georgia,serif; }
+.storage-hero small, .storage-hero p { color: #d8f1e0; font-size: 12px; }
+.tray .tray-meter { margin-top: 4px; }
+/* Switches inside portalled dialogs (CleanupDialog, Home panels) get the same unchecked track as in the page. */
+[role=dialog] [role=switch]:not([data-checked]) { background:#697f76; }
+[role=dialog] [role=switch][data-checked] { box-shadow:none; }

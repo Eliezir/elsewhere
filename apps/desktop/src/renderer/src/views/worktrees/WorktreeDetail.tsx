@@ -37,14 +37,14 @@ export function WorktreeDetail({ selected, twin, worktrees, icons, tools, t3Thre
   const [settings] = useSettings();
   const host = useHostName();
   return (
-    <Tile className="min-h-0" tone="light" index={1} title="Selected" action={selected && <Pill>{placeLabel(selected.location, host)}</Pill>}>
+    <Tile className="min-h-0" index={1} title="Selected" action={selected && <Pill>{placeLabel(selected.location, host)}</Pill>}>
       {selected ? (
         <div key={selected.id} className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3">
           <div className="flex shrink-0 items-center gap-3">
             <ProjectIconEditor repo={selected.repo} info={icons[selected.repo]} />
             <div className="min-w-0">
-              <div className="truncate text-3xl font-medium leading-tight">{alias ?? selected.name}</div>
+              <div className="truncate text-2xl font-semibold leading-tight">{alias ?? selected.name}</div>
               {alias && <div className="truncate text-xs text-[var(--text-muted)]">{`Folder: ${selected.name}`}</div>}
             </div>
           </div>
@@ -77,7 +77,7 @@ export function WorktreeDetail({ selected, twin, worktrees, icons, tools, t3Thre
             <Stat label="Disk size" value={typeof sizes[selected.id] === "number" ? formatBytes(sizes[selected.id] ?? 0) : "…"} />
           </div>
           {twin && <TwinSyncCard key={`${selected.id}-${twin.id}`} mac={selected.location === "mac" ? selected : twin} vm={selected.location === "vm" ? selected : twin} vmReachable={vm?.reachable ?? false} onSynced={onChanged} />}
-          {staleInfo(selected, settings.staleDays).stale && <p className="mt-2 shrink-0 text-xs text-[var(--warn)]">{`Stale: ${staleInfo(selected, settings.staleDays).reasons.join(" · ")}`}</p>}
+          {staleInfo(selected, settings.staleDays).stale && <p className="mt-2 shrink-0 text-xs text-[var(--status-warning-text)]">{`Stale: ${staleInfo(selected, settings.staleDays).reasons.join(" · ")}`}</p>}
           <div className="mb-1.5 mt-4 shrink-0 text-xs text-[var(--text-secondary)]">Claude sessions</div>
           <div className="max-h-32 shrink-0 space-y-1.5 overflow-y-auto">
             {selected.sessions.length === 0 && <p className="text-xs text-[var(--text-muted)]">No sessions for this worktree.</p>}

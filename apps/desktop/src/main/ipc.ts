@@ -183,7 +183,7 @@ export function registerIpc(actions: IpcActions) {
   const pcMode = createPcModeSelectionStore(process.platform, app.getPath("userData"));
   const rgb = createNativeOpenRgbControl(process.platform, app.getPath("userData"));
   const rgbRelay = registerNativeRgbRelay(rgb, pcMode, app.getPath("userData"));
-  const beforeRgbQuit = registerNativeRgbClient();
+  const beforeRgbQuit = registerNativeRgbClient(app.getPath("userData"));
   ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.refresh() : { supported: false });
   ipcMain.handle(IPC.rgbChoose, async (event, role: unknown, name: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };

@@ -1,6 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { Wrench } from "lucide-react";
 import type { NpmMaintenanceInput, NpmMaintenanceResult } from "@vmc/shared";
 import { Button } from "@/components/controls";
+import { ResultLine, SettingsRow, useAction } from "@/components/ui";
 import { formatBytes } from "@/lib/format";
 
 function outcome(result: NpmMaintenanceResult): string {
@@ -31,6 +33,15 @@ function outcome(result: NpmMaintenanceResult): string {
   }
 }
 
+function tone(result: NpmMaintenanceResult): "success" | "warning" | "error" {
+  switch (result.status) {
+    case "verified":
+    case "completed-unmeasured": return "success";
+    case "unavailable": return "error";
+    default: return "warning";
+  }
+}
+
 export function NpmMaintenanceCard({ input, available, refresh }: {
   input: NpmMaintenanceInput; available: boolean; refresh: () => Promise<void>;
 }) {
@@ -41,31 +52,34 @@ export function NpmMaintenanceCard({ input, available, refresh }: {
     retry: false,
     enabled: available,
   });
-  const maintenance = useMutation({
-    mutationFn: () => window.api.confirmNpmMaintenance(input),
-    retry: false,
-    onSuccess: async (result) => {
+  const maintenance = useAction(
+    async () => {
+      const result = await window.api.confirmNpmMaintenance(input);
       if (result.status === "verified" || result.status === "completed-unmeasured" || result.status === "unverified") {
         await refresh().catch(() => undefined);
       }
+      return result;
     },
-  });
+    {
+      loadingMessage: "Checking the npm cache, then verifying it after you confirm…",
+      resultSuccessMs: null,
+      resolve: (result) => ({ state: tone(result), message: outcome(result) }),
+      reject: () => ({ state: "error", message: "The result is unknown. Check the cache before trying again." }),
+    },
+  );
   if (!available || enabled.data !== true) return null;
   return (
-    <section className="mt-4 border-t border-[var(--hairline)] pt-3 text-xs" aria-label="Opt-in npm maintenance">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">npm maintenance · Test</h3>
-        <Button className="!py-1" disabled={maintenance.isPending} onClick={() => maintenance.mutate()}>
-          {maintenance.isPending ? "Checking or verifying…" : "Verify npm cache…"}
+    <SettingsRow
+      icon={<Wrench />}
+      title="npm maintenance · Test"
+      description="Changes the npm download cache only after confirmation. Finish npm installs and builds first. It may recover no space."
+      control={
+        <Button size="sm" variant="outline" state={maintenance.buttonState} loadingLabel="Checking…" successLabel="Done" onClick={() => void maintenance.run()}>
+          Verify npm cache…
         </Button>
-      </div>
-      <p className="mt-1 text-[var(--text-secondary)]">
-        This changes the npm download cache only after confirmation. Finish npm installs and related builds first. It may recover no space.
-      </p>
-      <div className="mt-2" aria-live="polite">
-        {maintenance.data && !maintenance.isPending && outcome(maintenance.data)}
-        {maintenance.isError && "The result is unknown. Check the cache before trying again."}
-      </div>
-    </section>
+      }
+    >
+      {maintenance.state !== "idle" ? <ResultLine state={maintenance.state} message={maintenance.message} /> : null}
+    </SettingsRow>
   );
 }

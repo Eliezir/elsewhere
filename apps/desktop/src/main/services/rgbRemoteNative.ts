@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { rename, writeFile } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage } from "electron";
 import { IPC } from "@vmc/shared";
-import { normalizeMacName, rgbPcProfileKey, type RgbAwayRequest, type RgbAwayStatus, type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
+import { normalizeMacName, rgbPcProfileKey, type RgbAwayRequest, type RgbAwayStatus, type RgbRemoteClientRequest, type RgbRelayStatus, type RgbRemoteClientStatus } from "@vmc/shared/rgb";
 import { isTrustedAppMainFrame } from "../trustedAppFrame";
 import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
@@ -12,6 +12,7 @@ import { createRgbAutomation, type RgbEligibility, type RgbObservation } from ".
 import { MAC_PROBE_MS, createMacHomeDetector, probeMacName } from "./macHome";
 import { createRgbRelay, requestRgb, rgbOrigin } from "./rgbRelay";
 import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
+import { createRgbPairStore, createRgbRelayStore } from "./rgbPairingStore";
 import { requestRgbOverSsh, sshRoute } from "./rgbSshRoute";
 import { getForwardConfig, onForwardProfileChange } from "./forwardLoop";
 
@@ -30,6 +31,7 @@ const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | 
   "request-failed": "OpenRGB did not confirm Lights Off. It won't retry until you leave again.",
   ready: "Your Mac is away and this PC is idle. Sending Lights Off…",
 };
+const PORT_BUSY = "The local relay port is unavailable.";
 type Control = ReturnType<typeof createNativeOpenRgbControl>;
 type Store = ReturnType<typeof createPcModeSelectionStore>;
 
@@ -61,6 +63,7 @@ function loadAwaySettings(file: string): AwaySettings {
 export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: string) {
   const settingsFile = join(userData, "rgb-away.json");
   const settings = loadAwaySettings(settingsFile);
+  const pairing = createRgbRelayStore(join(userData, "rgb-relay.json"), safeStorage);
   const detector = createMacHomeDetector();
   let overrideGeneration: number | null = null;
   let cachedMode: RgbObservation["mode"] = "unknown";
@@ -160,9 +163,20 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     overrideGeneration = detector.read().awayGeneration;
     reason = REASONS["manual-override"];
   }
+  /** Revokes the pairing: stops listening and forgets the code. */
   function stopRelay(): void {
     configurationGeneration++;
     relay.stop();
+    pairing.clear();
+  }
+  /** After a restart, listens again for the Mac that was already allowed. Only Revoke or a changed setup ends it. */
+  async function resumeRelay(): Promise<void> {
+    const code = pairing.load();
+    if (!code) return;
+    const startedConfiguration = configurationGeneration;
+    await rgb.ready;
+    if (startedConfiguration !== configurationGeneration || relay.getCode() || !rgb.get().configured) return;
+    relayReason = (await relay.start(code)) ? "" : PORT_BUSY;
   }
   function awayState(): RgbAwayStatus {
     const { home, lastSeenMinutes } = detector.read();
@@ -210,11 +224,16 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
       const confirmedConfiguration = configurationGeneration;
       const consent = await dialog.showMessageBox(focus, {
         type: "question", title: "Allow private lighting control?",
-        message: "Allow your paired Mac to request Lights Off and Restore for this Elsewhere session?",
+        message: "Allow your paired Mac to request Lights Off and Restore?",
+        detail: "It stays allowed after a restart, until you revoke the pairing or change the profiles.",
         buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
       });
       if (consent.response !== 0 || !isTrustedAppMainFrame(event) || confirmedConfiguration !== configurationGeneration || !rgb.get().configured) return relayState();
-      relayReason = (await relay.start()) ? "" : "The local relay port is unavailable.";
+      if (!(await relay.start())) relayReason = PORT_BUSY;
+      else {
+        const code = relay.getCode();
+        relayReason = code && pairing.save(code) ? "" : "Windows could not save this pairing, so it ends when Elsewhere closes.";
+      }
     } else if (input === "stop") {
       stopRelay();
       relayReason = "";
@@ -224,8 +243,9 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   if (process.platform === "win32") {
     powerMonitor.on("suspend", () => { relay.session.invalidate(); modeChanged(); detector.reset(); });
     powerMonitor.on("resume", () => { relay.session.invalidate(); modeChanged(); detector.reset(); void probe(); });
-    app.on("will-quit", () => { stopRelay(); clearInterval(probeTimer); clearInterval(tickTimer); });
+    app.on("will-quit", () => { relay.stop(); clearInterval(probeTimer); clearInterval(tickTimer); });
     schedule();
+    void resumeRelay();
   }
   return { stop: stopRelay, modeChanged, holdManual };
 }
@@ -240,17 +260,21 @@ function validRequest(value: unknown): RgbRemoteClientRequest | null {
   if (value.type === "connect-ssh" && "code" in value && typeof value.code === "string" && CODE.test(value.code)) {
     return { type: "connect-ssh", code: value.code };
   }
-  if (value.type === "reconnect" || value.type === "disconnect" || value.type === "off" || value.type === "restore") return { type: value.type };
+  if (value.type === "reconnect" || value.type === "disconnect" || value.type === "forget" || value.type === "off" || value.type === "restore") return { type: value.type };
   return null;
 }
 
-export function registerNativeRgbClient() {
+export function registerNativeRgbClient(userData: string) {
+  const saved = createRgbPairStore(join(userData, "rgb-pairing.json"));
   // ssh:// routes go through the selected PC's SSH connection; everything else is the Tailscale HTTPS relay.
   const client = createRgbRemoteClient((origin, token, operation, session) =>
     origin.protocol === "ssh:" ? requestRgbOverSsh(origin, token, operation, session) : requestRgb(origin, token, operation, session));
   const scoped = scopeRgbRemoteClient(client, () => {
     const { kind, profileId, target } = getForwardConfig();
     return kind === "pc" && profileId && target ? rgbPcProfileKey(profileId, target.host, target.user) : null;
+  }, (profile) => {
+    const pair = saved.get(profile);
+    if (pair) client.resume(pair);
   });
   const trustedMac = (event: Parameters<typeof isTrustedAppMainFrame>[0]) => process.platform === "darwin" && isTrustedAppMainFrame(event);
   ipcMain.handle(IPC.rgbRemoteStatus, (event, profileKey: unknown) => scoped.status(trustedMac(event) ? profileKey : null));
@@ -259,24 +283,33 @@ export function registerNativeRgbClient() {
     const input = validRequest(raw);
     if (!input) return scoped.status(profileKey);
     return scoped.run(profileKey, async () => {
-      if (input.type === "connect") {
-        const origin = rgbOrigin(input.host);
-        return origin ? client.connect({ origin, code: input.code }) : client.status();
-      }
-      if (input.type === "connect-ssh") {
-        const { target } = getForwardConfig();
-        const origin = target ? sshRoute(target) : null;
-        return origin ? client.connect({ origin, code: input.code }) : client.status();
-      }
-      if (input.type === "reconnect") return client.reconnect();
-      if (input.type === "disconnect") { await client.disconnect(); return client.status(); }
-      return client.action(input.type);
+      const result = await perform(input);
+      // Save only while this PC is still the selected one: the client's pairing belongs to the selection.
+      if (typeof profileKey === "string" && scoped.syncSelection() === profileKey) saved.set(profileKey, client.pairing());
+      return result;
     });
   });
+  async function perform(input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus> {
+    if (input.type === "connect") {
+      const origin = rgbOrigin(input.host);
+      return origin ? client.connect({ origin, code: input.code }) : client.status();
+    }
+    if (input.type === "connect-ssh") {
+      const { target } = getForwardConfig();
+      const origin = target ? sshRoute(target) : null;
+      return origin ? client.connect({ origin, code: input.code }) : client.status();
+    }
+    if (input.type === "reconnect") return client.reconnect();
+    if (input.type === "disconnect" || input.type === "forget") {
+      await client.disconnect({ keepPairing: input.type === "disconnect" });
+      return client.status();
+    }
+    return client.request(input.type);
+  }
   if (process.platform === "darwin") {
     const stopListening = onForwardProfileChange(scoped.syncSelection);
     app.once("will-quit", stopListening);
-    powerMonitor.on("suspend", () => void client.disconnect());
+    powerMonitor.on("suspend", () => void client.disconnect({ keepPairing: true }));
   }
   return () => process.platform === "darwin" ? finishRgbBeforeQuit(client) : null;
 }

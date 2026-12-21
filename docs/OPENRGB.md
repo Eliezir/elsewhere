@@ -39,10 +39,15 @@ and **never use Funnel**. Choose **Tailscale Serve address** and use the Windows
 PC's HTTPS `*.ts.net` address.
 Elsewhere does not change Tailscale settings. The pairing code must be kept
 private, and **Revoke pairing** immediately invalidates it and stops the listener.
+The pairing survives restarts on both sides until you revoke it, forget it on the
+Mac, or change or clear the profiles on Windows. Windows stores the code encrypted for your
+Windows user; the Mac keeps it in a file only your user can read. After a restart
+the Mac opens a session only when you use the lights, so a saved pairing alone
+never counts as someone using them.
 Remote requests are allowed in confirmed Windows Work Mode only. Both windows
 must run Elsewhere to establish a pairing; they do not need to stay visible.
 Mac pairing is separate from the SSH login and is held only for the selected Windows PC
-profile. Switching profiles forgets the old Mac pairing and stops its
+profile. Switching profiles leaves the old PC's pairing saved but stops its
 heartbeats without reporting a graceful disconnect. The old PC does not gain
 permission to change its lights from a profile switch. An already sent
 lighting request cannot be undone by switching profiles.

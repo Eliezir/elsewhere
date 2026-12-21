@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
+import { ResultLine } from "@/components/ui";
+import { useMotionPreset } from "@/lib/motion";
 import { useMemo, useState } from "react";
 import { Button, Segmented, ToggleRow } from "@/components/controls";
 import { HoldButton } from "@/components/HoldButton";
@@ -54,6 +56,7 @@ export function DeleteWorktreePanel({ tree, twin, vmReachable, sizes, onDeleted 
   const branchSource = chosen.find((entry) => entry.branch) ?? null;
   const sessionCount = chosen.reduce((sum, entry) => sum + entry.sessions.length, 0);
   const current = pending[0] ?? null;
+  const preset = useMotionPreset();
 
   const scopeOptions = [
     { value: "mac", label: "Mac copy" },
@@ -118,21 +121,21 @@ export function DeleteWorktreePanel({ tree, twin, vmReachable, sizes, onDeleted 
     <div className="mt-4 shrink-0 border-t border-[var(--hairline)] pt-3">
       <AnimatePresence mode="wait" initial={false}>
         {step === "idle" && (
-          <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex justify-center">
+          <motion.div key="idle" {...preset.fadeRise} className="flex justify-center">
             <button
               type="button"
               onClick={() => {
                 setScope(tree.location);
                 setStep("confirm");
               }}
-              className="no-drag cursor-default rounded-full px-3 py-1 text-xs text-[var(--down)] outline-none transition-colors duration-200 hover:bg-[var(--down)]/15"
+              className="ui-pressable no-drag cursor-default rounded-full px-3 py-1 text-xs font-medium text-[var(--down)] outline-none hover:bg-[var(--status-error-fill)]"
             >
               {twin ? "Delete a copy…" : "Delete this worktree…"}
             </button>
           </motion.div>
         )}
         {step === "confirm" && (
-          <motion.div key="confirm" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <motion.div key="confirm" {...preset.fadeRise}>
             {twin && (
               <div className="mb-3">
                 <div className="mb-1.5 text-xs text-[var(--text-secondary)]">This worktree is on the Mac and the VM. Which copy do you want to delete?</div>
@@ -144,31 +147,33 @@ export function DeleteWorktreePanel({ tree, twin, vmReachable, sizes, onDeleted 
             {scope !== "both" && twin && <p className="mt-1 text-xs text-[var(--text-secondary)]">{`The ${PLACE[scope === "mac" ? "vm" : "mac"]} copy stays where it is.`}</p>}
             {branchSource?.branch && <ToggleRow label="Also delete the branch" hint={`${branchSource.branch}. Only if it's fully merged.`} checked={deleteBranch} onChange={setDeleteBranch} />}
             {sessionCount > 0 && <ToggleRow label="Also delete its Claude sessions" hint={`${sessionCount} ${sessionCount === 1 ? "session" : "sessions"}. This can't be undone.`} checked={deleteSessions} onChange={setDeleteSessions} />}
-            {reasons.length > 0 && <p className="mt-2 text-xs text-[var(--warn)]">{reasons[0]}</p>}
-            {error && <p className="mt-2 text-xs text-[var(--down)]">{error}</p>}
+            {reasons.length > 0 && <ResultLine className="mt-2" state="warning" message={reasons[0]} />}
+            <ResultLine className="mt-2 empty:hidden" state={busy ? "loading" : error ? "error" : "idle"} message={busy ? `Deleting ${current?.name ?? chosen[0]?.name ?? tree.name}…` : (error ?? undefined)} />
             <div className="mt-3 flex gap-2">
-              <Button onClick={() => setStep("idle")} disabled={busy} className="flex-1 !py-1.5">
+              <Button size="sm" variant="outline" onClick={() => setStep("idle")} disabled={busy} className="flex-1">
                 Cancel
               </Button>
-              <Button variant="danger" onClick={() => void runQueue(chosen, false)} disabled={busy || reasons.length > 0 || chosen.length === 0} className="flex-1 !py-1.5">
-                {busy ? "Deleting…" : chosen.length === 2 ? "Delete both" : "Delete worktree"}
+              <Button size="sm" variant="danger" state={busy ? "loading" : "idle"} loadingLabel="Deleting…" onClick={() => void runQueue(chosen, false)} disabled={reasons.length > 0 || chosen.length === 0} className="flex-1">
+                {chosen.length === 2 ? "Delete both" : "Delete worktree"}
               </Button>
             </div>
           </motion.div>
         )}
         {step === "force" && current && (
-          <motion.div key="force" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <p className="text-xs leading-relaxed text-[var(--warn)]">{`The ${PLACE[current.location]} copy of ${current.name} has ${current.modified > 0 ? `${current.modified} uncommitted ${current.modified === 1 ? "change" : "changes"}` : "uncommitted changes"}. Deleting it now loses them for good.`}</p>
-            {error && <p className="mt-2 text-xs text-[var(--down)]">{error}</p>}
+          <motion.div key="force" {...preset.fadeRise}>
+            <p className="text-xs leading-relaxed text-[var(--status-warning-text)]">{`The ${PLACE[current.location]} copy of ${current.name} has ${current.modified > 0 ? `${current.modified} uncommitted ${current.modified === 1 ? "change" : "changes"}` : "uncommitted changes"}. Deleting it now loses them for good.`}</p>
+            <ResultLine className="mt-2 empty:hidden" state={busy ? "loading" : error ? "error" : "idle"} message={busy ? `Deleting ${current.name}…` : (error ?? undefined)} />
             <div className="mt-3 flex gap-2">
               <Button
+                size="sm"
+                variant="outline"
                 onClick={() => {
                   setPending([]);
                   setStep(deleted.length > 0 ? "done" : "idle");
                   if (deleted.length > 0) onDeleted();
                 }}
                 disabled={busy}
-                className="flex-1 !py-1.5"
+                className="flex-1"
               >
                 Keep it
               </Button>
@@ -179,9 +184,9 @@ export function DeleteWorktreePanel({ tree, twin, vmReachable, sizes, onDeleted 
           </motion.div>
         )}
         {step === "done" && (
-          <motion.p key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-xs leading-relaxed text-[var(--ok)]">
-            {`Deleted ${deleted.join(" and ")}.${notes.length > 0 ? ` ${notes.join(" ")}` : ""}`}
-          </motion.p>
+          <motion.div key="done" {...preset.fadeRise}>
+            <ResultLine variant="filled" state="success" message={`Deleted ${deleted.join(" and ")}.${notes.length > 0 ? ` ${notes.join(" ")}` : ""}`} />
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

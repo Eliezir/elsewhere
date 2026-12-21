@@ -1,8 +1,11 @@
 import { Input } from "./motion/input";
 import { Slider } from "@base-ui/react/slider";
 import { Switch } from "@base-ui/react/switch";
-import { motion } from "motion/react";
+import { Check, LoaderCircle } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { ComponentProps, ReactNode } from "react";
+import { SPRING_UI_PANEL, TRANSITION_FAST, TRANSITION_REDUCED, TRANSITION_STANDARD } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 interface SegmentedProps<T extends string> {
   id: string;
@@ -49,6 +52,35 @@ interface ToggleRowProps {
   disabled?: boolean;
 }
 
+export interface SwitchControlProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Accessible name (the switch has no visible label of its own). */
+  label: string;
+  disabled?: boolean;
+  id?: string;
+}
+
+/** The bare switch, for the control slot of a `SettingsRow`. Colour on the fast timing, thumb on the panel spring. */
+export function SwitchControl({ checked, onChange, label, disabled, id }: SwitchControlProps) {
+  return (
+    <Switch.Root
+      id={id}
+      checked={checked}
+      onCheckedChange={onChange}
+      disabled={disabled}
+      aria-label={label}
+      className="relative flex h-6 w-[42px] shrink-0 items-center cursor-default rounded-full bg-white/10 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)] outline-none transition-[background-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-fast)] focus-visible:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.45)] data-[checked]:bg-[var(--accent)] data-[checked]:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.28),inset_0_-6px_10px_oklch(0.4_0.25_285/0.5)] data-[disabled]:opacity-40"
+    >
+      {/* The thumb rides the panel spring; MotionConfig reducedMotion="user" makes it jump under reduced motion. */}
+      <Switch.Thumb
+        className="block size-5 rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)]"
+        render={<motion.span initial={false} animate={{ x: checked ? 20 : 2 }} transition={SPRING_UI_PANEL} />}
+      />
+    </Switch.Root>
+  );
+}
+
 export function ToggleRow({ label, hint, checked, onChange, disabled }: ToggleRowProps) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
@@ -56,15 +88,7 @@ export function ToggleRow({ label, hint, checked, onChange, disabled }: ToggleRo
         <div>{label}</div>
         {hint && <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{hint}</div>}
       </div>
-      <Switch.Root
-        checked={checked}
-        onCheckedChange={onChange}
-        disabled={disabled}
-        aria-label={label}
-        className="relative flex h-6 w-[42px] shrink-0 items-center cursor-default rounded-full bg-white/10 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)] outline-none transition-[background-color,box-shadow] duration-300 focus-visible:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.45)] data-[checked]:bg-[var(--accent)] data-[checked]:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.28),inset_0_-6px_10px_oklch(0.4_0.25_285/0.5)] data-[disabled]:opacity-40"
-      >
-        <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] data-[checked]:translate-x-[20px]" />
-      </Switch.Root>
+      <SwitchControl label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </div>
   );
 }
@@ -99,7 +123,7 @@ export function SliderRow({ label, hint, value, min = 0, max = 100, unit = "%", 
         className="mt-2.5"
       >
         <Slider.Control className="flex h-5 w-full items-center">
-          <Slider.Track className="h-1.5 w-full rounded-full bg-white/10">
+          <Slider.Track className="h-1.5 w-full rounded-full bg-[var(--inset)]">
             <Slider.Indicator className="rounded-full bg-[var(--accent)]" />
             <Slider.Thumb className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-200 hover:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.25)] focus-visible:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.4)]" />
           </Slider.Track>
@@ -132,25 +156,127 @@ export function SelectField({ label, children, ...props }: { label: string } & C
   );
 }
 
+export type ButtonVariant = "primary" | "ghost" | "outline" | "danger";
+export type ButtonSize = "sm" | "md";
+export type ButtonState = "idle" | "loading" | "success";
+
+export interface ButtonProps extends ComponentProps<"button"> {
+  children?: ReactNode;
+  /** primary: filled green. ghost (default): hairline border on a light tint. outline: hairline border on white. danger: filled red. */
+  variant?: ButtonVariant;
+  /** md (default) keeps the app's current padding; sm is the compact `text-xs` size. */
+  size?: ButtonSize;
+  /**
+   * Feedback state. Pass it (usually `useAction().buttonState`) to opt in: the button then keeps its
+   * width across states. loading: spinner + `loadingLabel`, aria-busy, clicks ignored (it stays
+   * focusable). success: check + `successLabel` in the positive colour.
+   */
+  state?: ButtonState;
+  /** Label while loading, for example "Sending…". Defaults to the children. */
+  loadingLabel?: ReactNode;
+  /** Short past-tense label on success, for example "Sent". Defaults to the children. */
+  successLabel?: ReactNode;
+  /** Leading icon for the default state (a lucide icon at size 14–16). */
+  icon?: ReactNode;
+}
+
+const BUTTON_VARIANT: Record<ButtonVariant, string> = {
+  primary:
+    "bg-[var(--accent)] text-white hover:bg-[var(--state-primary-hover)] active:bg-[var(--state-primary-press)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
+  danger:
+    "bg-[var(--down)] text-white hover:bg-[var(--state-danger-hover)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
+  ghost:
+    "border border-[var(--hairline)] bg-white/5 hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-white/5",
+  outline:
+    "border border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-primary)] hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-[var(--glass-strong)]",
+};
+
+const BUTTON_SIZE: Record<ButtonSize, string> = {
+  md: "gap-2 px-4 py-2",
+  sm: "gap-1.5 px-3 py-1 text-xs",
+};
+
+const BUTTON_SUCCESS =
+  "border-transparent !bg-[var(--status-positive-fill)] !text-[var(--status-positive-text)] hover:!bg-[var(--status-positive-fill)]";
+
+/** One stacked layer of the label; all layers share a grid cell so the button keeps its widest width. */
+function ButtonLayer({ active, children, reduce }: { active: boolean; children: ReactNode; reduce: boolean | null }) {
+  return (
+    <motion.span
+      aria-hidden={active ? undefined : true}
+      className="col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit] whitespace-nowrap"
+      initial={false}
+      animate={reduce ? { opacity: active ? 1 : 0 } : active ? { opacity: 1, filter: "blur(0px)" } : { opacity: 0, filter: "blur(2px)" }}
+      // The blur melts one label into the next, so they read as one change and not two overlapping texts.
+      transition={reduce ? TRANSITION_REDUCED : active ? TRANSITION_STANDARD : TRANSITION_FAST}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
 export function Button({
   children,
   variant = "ghost",
-  className = "",
+  size = "md",
+  state,
+  loadingLabel,
+  successLabel,
+  icon,
+  className,
+  disabled,
+  onClick,
   ...props
-}: { children: ReactNode; variant?: "primary" | "ghost" | "danger" } & ComponentProps<"button">) {
-  const style =
-    variant === "primary"
-      ? "bg-[var(--accent)] text-white hover:brightness-110 disabled:bg-white/10 disabled:text-[var(--text-muted)]"
-      : variant === "danger"
-        ? "bg-[var(--down)]/85 text-white hover:brightness-110 disabled:bg-white/10 disabled:text-[var(--text-muted)]"
-        : "border border-[var(--hairline)] bg-white/5 hover:bg-white/10 disabled:text-[var(--text-muted)]";
+}: ButtonProps) {
+  const reduce = useReducedMotion();
+  const loading = state === "loading";
+  const success = state === "success";
+  const iconSize = size === "sm" ? 14 : 16;
   return (
     <button
       type="button"
       {...props}
-      className={`no-drag cursor-default rounded-full px-4 py-2 outline-none transition-[background-color,filter] duration-200 disabled:cursor-not-allowed ${style} ${className}`}
+      disabled={disabled}
+      aria-busy={loading || undefined}
+      aria-disabled={loading ? true : props["aria-disabled"]}
+      data-state={state}
+      onClick={(event) => {
+        if (loading) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+      className={cn(
+        "ui-pressable no-drag inline-flex items-center justify-center rounded-full font-medium outline-none disabled:cursor-not-allowed",
+        BUTTON_SIZE[size],
+        BUTTON_VARIANT[variant],
+        loading && "cursor-progress",
+        success && BUTTON_SUCCESS,
+        className,
+      )}
     >
-      {children}
+      {state === undefined ? (
+        <>
+          {icon}
+          {children}
+        </>
+      ) : (
+        <span className="grid items-center justify-items-center gap-[inherit]">
+          <ButtonLayer active={!loading && !success} reduce={reduce}>
+            {icon}
+            {children}
+          </ButtonLayer>
+          <ButtonLayer active={loading} reduce={reduce}>
+            <LoaderCircle size={iconSize} className="shrink-0 animate-spin" aria-hidden="true" />
+            {loadingLabel ?? children}
+          </ButtonLayer>
+          <ButtonLayer active={success} reduce={reduce}>
+            <Check size={iconSize} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
+            {successLabel ?? children}
+          </ButtonLayer>
+        </span>
+      )}
     </button>
   );
 }

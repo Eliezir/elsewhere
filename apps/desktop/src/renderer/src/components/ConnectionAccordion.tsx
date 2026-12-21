@@ -1,10 +1,10 @@
 import { useHostName } from "@/lib/useHost";
-import { Accordion } from "@base-ui/react/accordion";
+import { SwapText } from "@/components/projects/motion";
 import { ConnectTailscaleButton } from "./ConnectTailscaleButton";
 import { VmTerminalButton } from "./TerminalButtons";
-import { Tile } from "./Tile";
 import type { OverviewModel } from "@/views/overview/model";
 
+/** Connection details (Home → SSH connection): status, this Mac, the host's address, and the fixes. */
 export function ConnectionAccordion({ model }: { model: OverviewModel }) {
   const host = useHostName();
   const { connection } = model;
@@ -12,36 +12,25 @@ export function ConnectionAccordion({ model }: { model: OverviewModel }) {
     { name: "Status", detail: connection.headline },
     { name: "This Mac", detail: connection.selfName ?? "unknown" },
     { name: `${host} address`, detail: connection.dnsName ?? "not found" },
+    { name: "Tailscale IP", detail: connection.ip ?? "—" },
+    { name: "Latency", detail: connection.latencyMs != null ? `${connection.latencyMs} ms` : "—" },
   ];
   return (
-    <Tile index={4} className="max-h-[52%] shrink-0 overflow-y-auto !p-1.5">
-      <Accordion.Root defaultValue={["connection"]} className="flex flex-col">
-        <Accordion.Item value="connection" className="rounded-2xl">
-          <Accordion.Header>
-            <Accordion.Trigger className="group flex w-full cursor-default items-center justify-between rounded-2xl px-3 py-3 text-left outline-none transition-colors duration-200 hover:bg-white/5">
-              <span>Connection</span>
-              <span className="flex items-center gap-2 text-[var(--text-secondary)]">
-                {connection.ip ?? "—"}
-                <span aria-hidden="true" className="transition-transform duration-300 group-data-[panel-open]:rotate-180">
-                  ⌄
-                </span>
-              </span>
-            </Accordion.Trigger>
-          </Accordion.Header>
-          <Accordion.Panel className="h-[var(--accordion-panel-height)] overflow-hidden transition-[height] duration-300 ease-out data-[ending-style]:h-0 data-[starting-style]:h-0">
-            <div className="space-y-1 px-3 pb-3 text-xs">
-              <ConnectTailscaleButton className="pt-2" />
-              {connection.health === "ok" && <VmTerminalButton label={`Open a ${host} terminal`} className="pt-2" />}
-              {lines.map((line) => (
-                <div key={line.name} className="flex justify-between gap-3">
-                  <span>{line.name}</span>
-                  <span className="truncate text-[var(--text-secondary)]">{line.detail}</span>
-                </div>
-              ))}
-            </div>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion.Root>
-    </Tile>
+    <section aria-label="Connection" className="flex flex-col gap-3">
+      <dl className="divide-y divide-[var(--hairline)] rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] px-4">
+        {lines.map((line) => (
+          <div key={line.name} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
+            <dt className="shrink-0 text-[var(--text-secondary)]">{line.name}</dt>
+            <dd className="min-w-0 text-right font-medium">
+              <SwapText value={line.detail} className="max-w-full" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-start gap-2">
+        <ConnectTailscaleButton />
+        {connection.health === "ok" && <VmTerminalButton label={`Open a ${host} terminal`} />}
+      </div>
+    </section>
   );
 }

@@ -62,8 +62,8 @@ export function HoldButton({ children, holdingLabel, onConfirm, durationMs = 120
     if (disabled) cancel();
   }, [disabled]);
 
-  const fill = tone === "danger" ? "bg-black/35" : "bg-[var(--accent)]/45";
-  const track = tone === "danger" ? "bg-white/25" : "bg-[var(--accent)]/35";
+  const fill = tone === "danger" ? "bg-black/25" : "bg-[var(--accent)]/20";
+  const track = tone === "danger" ? "bg-white/30" : "bg-[var(--accent)]/25";
 
   return (
     <button
@@ -86,7 +86,7 @@ export function HoldButton({ children, holdingLabel, onConfirm, durationMs = 120
       onKeyUp={(event) => {
         if (event.key === " " || event.key === "Enter") release();
       }}
-      className={`no-drag relative cursor-default select-none overflow-hidden rounded-full px-4 py-2 outline-none transition-[background-color,filter] duration-200 focus-visible:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.45)] disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-[var(--text-muted)] ${tone === "danger" ? "bg-[var(--down)]/85 text-white hover:brightness-110" : "border border-[var(--hairline)] bg-white/5 text-[var(--text-primary)] hover:bg-white/10"} ${className}`}
+      className={`ui-pressable no-drag relative cursor-default select-none overflow-hidden rounded-full px-4 py-2 font-medium outline-none disabled:cursor-not-allowed disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)] ${tone === "danger" ? "bg-[var(--down)] text-white hover:bg-[var(--state-danger-hover)]" : "border border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-primary)] hover:border-[var(--state-row-border-hover)] hover:bg-[var(--state-row-hover)]"} ${className}`}
     >
       <span
         aria-hidden="true"
