@@ -557,7 +557,7 @@ export function StorageView() {
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
   const hasPc = hosts.some((profile) => hostKind(profile) === "pc");
   const active = activeOf(settings).id;
-  // The selected host first, so the screen opens on the PC the top bar shows.
+  // The selected host first, so the screen opens on the PC in use.
   const ordered = [...hosts].sort((a, b) => Number(b.id === active) - Number(a.id === active));
   return (
     <div className="page-scroll flex flex-col gap-8">

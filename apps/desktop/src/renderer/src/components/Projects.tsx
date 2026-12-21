@@ -33,7 +33,7 @@ export function Projects() {
         </div>
       </div>
       <p className="sr-only" role="status">{statusText(model)}</p>
-      <StateSwap phase={phase}>
+      <StateSwap phase={phase} fill>
         {phase.kind === "ready"
           ? <ProjectList projects={visibleProjects(phase.projects, true)} model={model} variant="home" />
           : <ProjectsState model={model} rows={3} variant="home" scan={scan} />}

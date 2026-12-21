@@ -178,7 +178,7 @@ button:enabled, select { cursor: pointer; }
 .cleanup-card { display:flex; flex-direction:column; background:var(--forest); padding:24px; border-radius:18px; color:white; gap:10px; }
 .cleanup-card > strong { font:28px/1.15 Caprasimo,Georgia,serif; margin-top:14px; }
 .cleanup-card p, .cleanup-card small { color:#d8f1e0; }
-.cleanup-review { display:grid; gap:5px; margin-block:auto; padding:10px 0; }
+.cleanup-review { display:grid; gap:5px; margin-top:auto; padding:10px 0 0; }
 .cleanup-card button { color:var(--forest); }
 meter { width:100%; height:13px; }
 .meter-ghost { position:relative; overflow:hidden; height:13px; border-radius:7px; background:#ffffff1f; border:1px dashed #ffffff40; }
@@ -267,7 +267,9 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
 .page-title { font: 24px/1.15 Caprasimo,Georgia,serif; color: var(--forest); }
 .home-heading, .inset-content .home-heading { font: 20px/1.2 Caprasimo,Georgia,serif; color: var(--forest); }
 .home { gap: 22px; }
-.home-first { flex: none; gap: 16px; }
+/* The first row takes the spare height, so the status tiles and shortcuts sit at the bottom. */
+.home > * { flex-shrink: 0; }
+.home-first { flex: 1 0 auto; gap: 16px; }
 .cleanup-card { padding: 22px; gap: 12px; border-radius: 18px; }
 .cleanup-card > strong.cleanup-hero { font: 26px/1.15 Caprasimo,Georgia,serif; margin-top: 6px; }
 .cleanup-card .cleanup-cta {

@@ -11,13 +11,13 @@ import type { ProjectsModel, ProjectsPhase } from "./model";
 import { ROW_CLASS, StaggerItem, useFirstLoad } from "./motion";
 
 /** Crossfades between panel states. Keyed by state, so a background refresh never re-animates content. */
-export function StateSwap({ phase, children }: { phase: ProjectsPhase; children: ReactNode }) {
+export function StateSwap({ phase, fill = false, children }: { phase: ProjectsPhase; /** Take all the height the parent offers. */ fill?: boolean; children: ReactNode }) {
   const preset = useMotionPreset();
   const key = phase.kind === "blocked" ? "blocked-" + phase.reason : phase.kind === "checking" || phase.kind === "scanning" ? "wait" : phase.kind;
   return (
-    <div className="relative">
+    <div className={cn("relative", fill && "flex flex-1 flex-col")}>
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={key} {...preset.fadeRise}>
+        <motion.div key={key} {...preset.fadeRise} className={cn(fill && "flex flex-1 flex-col")}>
           {children}
         </motion.div>
       </AnimatePresence>
@@ -162,14 +162,14 @@ export function stateCopy(model: ProjectsModel): StateCopy | null {
   switch (phase.kind) {
     case "blocked": return {
       "no-host": { tone: "setup", title: "Add your PC", body: "Elsewhere finds running projects over SSH once it knows your PC's address and user.", action: settings("Add a PC") },
-      "not-pc": { tone: "setup", title: "Pick a Windows PC", body: "Dev Preview looks for Electron renderers in WSL. Switch to a PC in the top bar, or change this host's type in Settings.", action: settings("Connection settings") },
+      "not-pc": { tone: "setup", title: "Pick a Windows PC", body: "Dev Preview looks for Electron renderers in WSL. Switch computers or change this host's type in Settings.", action: settings("Connection settings") },
       approval: { tone: "setup", title: "Approve SSH first", body: "Review " + hostName + " in Settings → Connection, then approve it in the browser.", action: settings("Review and approve") },
       offline: { tone: "rest", title: hostName + " isn't answering", body: "It may be asleep or off Tailscale. Wake it from Home → Power, or check the connection.", action: settings("Check connection") },
     }[phase.reason] as StateCopy;
     case "checking": return { tone: "wait", title: "Checking SSH", body: "Reaching " + hostName + " over Tailscale." };
     case "scanning": return { tone: "wait", title: "Scanning WSL", body: "Looking for Electron Vite renderers on loopback ports." };
     case "failed": return { tone: "error", title: "Scan failed", body: phase.message };
-    case "empty": return { tone: "rest", title: "Nothing running in WSL", body: "Start a project's Electron Vite dev server in a Git checkout, then scan again." };
+    case "empty": return { tone: "rest", title: "Nothing running in WSL", body: "Start a project's Electron Vite dev server in a Git checkout, then scan WSL." };
     case "ready": return null;
   }
 }
@@ -192,8 +192,9 @@ function ProjectSkeleton({ variant }: { variant: "home" | "table" }) {
 }
 
 /**
- * Every state except a list. Waiting: skeleton rows. Blocked or empty: one row with one line and
- * the action that moves forward. Failed: the real message as an error line, with Try again.
+ * Every state except a list. Waiting: skeleton rows. Blocked or empty: one line and the action that
+ * moves forward; a row in the table, an outlined area that fills the space on Home. Empty has no
+ * action of its own, Scan WSL is right above it. Failed: the real message as an error line, with Try again.
  */
 export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsModel; rows: number; variant: "home" | "table"; scan: ReturnType<typeof useScanAction> }) {
   const { phase } = model;
@@ -209,9 +210,13 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
   const Icon = copy.tone === "error" ? AlertTriangle
     : phase.kind === "blocked" ? (phase.reason === "offline" ? ServerOff : phase.reason === "not-pc" ? MonitorDot : PlugZap)
     : Radar;
-  const retry = phase.kind === "failed" || phase.kind === "empty";
+  const home = variant === "home";
   return (
-    <div className={cn(ROW_CLASS, "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5")}>
+    <div
+      className={home
+        ? "flex min-h-[180px] flex-1 flex-col items-center justify-center gap-3 rounded-[18px] border-[1.5px] border-dashed border-[var(--state-row-border-hover)] px-6 py-6 text-center"
+        : cn(ROW_CLASS, "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5")}
+    >
       <span
         aria-hidden
         className={cn(
@@ -223,7 +228,7 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
       >
         <Icon size={17} />
       </span>
-      <div className="min-w-0">
+      <div className={cn("min-w-0", home && "max-w-[340px]")}>
         <div className="text-sm font-semibold">{copy.title}</div>
         {copy.tone === "error" ? (
           <ResultLine state="error" message={copy.body} />
@@ -231,9 +236,9 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
           <p className="text-xs leading-snug text-[var(--text-secondary)]">{copy.body}</p>
         )}
       </div>
-      {retry ? (
+      {phase.kind === "failed" ? (
         <Button variant="outline" size="sm" state={scan.buttonState} loadingLabel="Scanning…" successLabel="Scanned" disabled={!model.canScan} onClick={() => void scan.run()}>
-          {phase.kind === "failed" ? "Try again" : "Scan again"}
+          Try again
         </Button>
       ) : copy.action ? (
         <Button variant="primary" size="sm" onClick={copy.action.run}>
