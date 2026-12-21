@@ -123,17 +123,10 @@ button:enabled, select { cursor: pointer; }
 .skybar strong { font-size: 20px; font-weight: 800; }
 .skybar > span { font-weight: 650; white-space: nowrap; }
 .skybar > img { border-radius: 10px; }
-.host-trigger, .settings-button { padding: 10px 14px; display:flex; gap:10px; align-items:center; background:#0b2b24de; border-radius:10px; font-weight:650; max-width:235px; }
-.settings-button { padding: 10px; }
-.host-trigger:hover, .settings-button:hover { background: #205043; }
 .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#b8d4c7; flex:none; }
 .dot.ok { background:#aae9ba; }
 .dot.approval { background:#ffbd3a; }
 .dot.offline { background:#ff8f77; }
-.host-picker { background:var(--glass); padding:12px; width:265px; max-height:350px; overflow:auto; }
-.host-picker strong { display:block; padding:6px 10px; color:var(--text-secondary); font-size:12px; }
-.host-picker button { display:flex; align-items:center; justify-content:space-between; padding:10px; border-radius:8px; width:100%; font-weight:600; }
-.host-picker button:hover { background:var(--inset); }
 .app-rail { border:none; background:transparent; padding:28px 16px 14px; height:100%; color:#fffefa; gap:24px; }
 .app-rail small, .rail-signature { color:#b8d4c7; font-size:12px; }
 .app-rail > small { text-transform:uppercase; font-size:11px; letter-spacing:.13em; font-weight:700; padding-left:14px; }
@@ -223,7 +216,6 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
   .home-actions button { padding:14px 10px; }
   .home-actions small { display:none; }
   .skybar { gap:10px; }
-  .host-trigger { max-width:170px; }
   .home-metrics strong { font-size:17px; }
   .app-shell:has([data-state=expanded]) .home-first { grid-template-columns:1fr; }
 }
