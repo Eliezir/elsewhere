@@ -6,6 +6,7 @@ import { MotionConfig, motion } from "motion/react";
 import { EASE_OUT } from "@/lib/ease";
 import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
+import { ToastProvider } from "@/components/ui/Toast";
 import { isNavId, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
@@ -67,7 +68,9 @@ function MainWindow() {
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      {window.location.hash === "#/popover" ? <PopoverView /> : <MainWindow />}
+      <ToastProvider>
+        {window.location.hash === "#/popover" ? <PopoverView /> : <MainWindow />}
+      </ToastProvider>
     </MotionConfig>
   );
 }

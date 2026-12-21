@@ -42,6 +42,33 @@
   --down: var(--color-destructive);
   --accent: var(--color-primary);
   --glow: #d8f1e0;
+
+  /* Motion tokens (mirrored in src/lib/motion.ts). */
+  --dur-fast: 120ms;      /* hover colour and background */
+  --dur-press: 80ms;      /* press scale */
+  --dur-standard: 200ms;  /* result lines, state changes */
+  --dur-reduced: 120ms;   /* reduced motion: opacity only */
+  --ease-fast: cubic-bezier(0, 0, 0.58, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --press-scale: 0.97;
+
+  /* Interaction states. */
+  --state-primary-hover: #0f5843;
+  --state-primary-press: #0c4a38;
+  --state-danger-hover: #86321f;
+  --state-subtle-hover: #eaf0e8;
+  --state-subtle-press: #dfe8dc;
+  --state-row-hover: #f6f9f3;
+  --state-row-border-hover: #c9d6c8;
+
+  /* Status fills and text (result lines, success button, toasts). */
+  --status-positive-fill: #d8f1e0;
+  --status-positive-text: #14664c;
+  --status-warning-fill: #ffedc3;
+  --status-warning-text: #79500a;
+  --status-error-fill: #ffe4dd;
+  --status-error-text: #9b3d2c;
+  --skeleton: #e6ede4;
 }
 
 html, body, #root { height: 100%; background: transparent; }
@@ -202,6 +229,25 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration:.01ms !important; animation:none !important; }
+}
+/* Shared UI primitives (components/ui, Button in controls.tsx). Hover colour uses the fast
+   timing, press scales with the press timing; under reduced motion nothing scales. */
+.ui-pressable {
+  transition:
+    background-color var(--dur-fast) var(--ease-fast),
+    border-color var(--dur-fast) var(--ease-fast),
+    color var(--dur-fast) var(--ease-fast),
+    box-shadow var(--dur-fast) var(--ease-fast),
+    opacity var(--dur-fast) var(--ease-fast),
+    transform var(--dur-press) var(--ease-fast);
+}
+.ui-pressable:active:not(:disabled):not([aria-disabled=true]) { transform: scale(var(--press-scale)); }
+.ui-row { transition: background-color var(--dur-fast) var(--ease-fast), border-color var(--dur-fast) var(--ease-fast); }
+.ui-skeleton { background: var(--skeleton); animation: ui-skeleton-pulse 1.4s ease-in-out infinite; }
+@keyframes ui-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-pressable:active { transform: none !important; }
+  .ui-skeleton { animation: none; }
 }
 .settings-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:start; gap:14px; margin-top:20px; }
 .settings-grid > section { min-width:0; }

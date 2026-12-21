@@ -1,8 +1,9 @@
-import { useState } from "react";
 import type { NotificationTestResult } from "@vmc/shared";
 import { useHostName } from "@/lib/useHost";
 import { Button, FIELD, SliderRow, TextField, ToggleRow } from "@/components/controls";
 import { ApproveSshButton } from "@/components/ApproveSshButton";
+import { ResultLine } from "@/components/ui/ResultLine";
+import { useAction } from "@/lib/useAction";
 import { HostSwitcher, OtherMachines } from "@/components/HostSwitcher";
 import { HostAppsCard } from "@/components/HostAppsCard";
 import { RgbRelayCard, RgbRemoteCard } from "@/components/RgbRemoteCards";
@@ -52,30 +53,26 @@ const notificationResultCopy: Record<NotificationTestResult, string> = {
   unconfirmed: "The system did not confirm the test notification.",
 };
 
+const UNSIGNED_MAC_NOTE = " On macOS, unsigned builds may not show native notifications.";
+
 function NotificationTest() {
   const go = useNavigate();
-  const [result, setResult] = useState<NotificationTestResult | "checking" | null>(null);
-
-  async function test() {
-    setResult("checking");
-    try {
-      setResult(await window.api.sendTestNotification());
-    } catch {
-      setResult("failed");
-    }
-  }
+  const macNote = window.api.platform === "darwin" ? UNSIGNED_MAC_NOTE : "";
+  const send = useAction(() => window.api.sendTestNotification(), {
+    loadingMessage: "Sending the test notification…",
+    resolve: (result: NotificationTestResult) =>
+      result === "shown"
+        ? { state: "success", message: notificationResultCopy.shown }
+        : { state: result === "failed" ? "error" : "warning", message: notificationResultCopy[result] + macNote },
+    reject: () => ({ state: "error", message: notificationResultCopy.failed + macNote }),
+  });
 
   return (
     <div className="space-y-2 pt-2">
-      <Button onClick={() => void test()} disabled={result === "checking"}>
-        {result === "checking" ? "Sending test…" : "Send a test notification"}
+      <Button state={send.buttonState} loadingLabel="Sending…" successLabel="Sent" onClick={() => void send.run()}>
+        Send a test notification
       </Button>
-      <p role="status" className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        {result && result !== "checking" ? notificationResultCopy[result] : null}
-        {result && result !== "checking" && result !== "shown" && window.api.platform === "darwin"
-          ? " On macOS, unsigned builds may not show native notifications."
-          : null}
-      </p>
+      <ResultLine state={send.state} message={send.message} />
       <p className="text-xs text-[var(--text-muted)]">
         Saved weekly WSL reviews are available even without a system notification.
       </p>
