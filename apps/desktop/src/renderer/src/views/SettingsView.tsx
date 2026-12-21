@@ -1,32 +1,79 @@
-import type { NotificationTestResult } from "@vmc/shared";
+import type { NotificationTestResult, TailscaleControlResult, VmSnapshot } from "@vmc/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { Slider } from "@base-ui/react/slider";
+import {
+  AppWindow,
+  BellRing,
+  Cable,
+  EyeOff,
+  FolderGit2,
+  Gauge,
+  HardDrive,
+  LogIn,
+  Monitor,
+  Network,
+  Palette,
+  PanelTop,
+  RotateCcw,
+  ShieldCheck,
+  WifiOff,
+} from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { useState, type ReactNode } from "react";
 import { useHostName } from "@/lib/useHost";
-import { Button, FIELD, SliderRow, TextField, ToggleRow } from "@/components/controls";
+import { Button, FIELD, SwitchControl, TextField } from "@/components/controls";
 import { ApproveSshButton } from "@/components/ApproveSshButton";
+import { ExpandableRow, StatusBadge, type BadgeTone } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
+import { Section, SettingsRow } from "@/components/ui/Section";
+import { SkeletonGroup, SkeletonRow } from "@/components/ui/Skeleton";
 import { useAction } from "@/lib/useAction";
 import { HostSwitcher, OtherMachines } from "@/components/HostSwitcher";
-import { HostAppsCard } from "@/components/HostAppsCard";
-import { RgbRelayCard, RgbRemoteCard } from "@/components/RgbRemoteCards";
-import { RgbCard } from "@/components/RgbCard";
-import { PcModeSelectionCard } from "@/components/PcModeSelectionCard";
-import { ShutdownCard } from "@/components/ShutdownCard";
+import { HostAppsRow } from "@/components/HostAppsCard";
+import { RgbRelayRow, RgbRemoteRow } from "@/components/RgbRemoteCards";
+import { RgbRow } from "@/components/RgbCard";
+import { PcModeRow } from "@/components/PcModeSelectionCard";
+import { ShutdownRow } from "@/components/ShutdownCard";
 import { VmTerminalButton } from "@/components/TerminalButtons";
-import { Pill, Tile } from "@/components/Tile";
 import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
-import { useTailscaleControl } from "@/lib/tailscale";
+import { messageFor, type TailscaleAction } from "@/lib/tailscale";
+import { useTailscaleStatus } from "@/lib/queries";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
-import { connectionLabels, connectionState } from "@/lib/connection";
-import { activeOf } from "@/lib/hosts";
+import { connectionLabels, connectionState, selectedLink } from "@/lib/connection";
+import { activeOf, hostKind, profilesOf } from "@/lib/hosts";
+import { TRANSITION_STANDARD } from "@/lib/motion";
 import { useNavigate } from "@/lib/nav-context";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
-function StatusRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "warn" }) {
-  const color = tone === "ok" ? "text-[var(--ok)]" : tone === "warn" ? "text-[var(--warn)]" : "";
+const TABS = ["Connection", "PC & Peripherals", "Notifications", "Appearance"] as const;
+type SettingsTab = (typeof TABS)[number];
+
+/** Let a long row description wrap instead of truncating. */
+function wrap(text: string): ReactNode {
+  return <span className="whitespace-normal">{text}</span>;
+}
+
+function splitCount(value: string): number {
+  return value.split("\n").filter((line) => line.trim() !== "").length;
+}
+
+function clockTime(at: number): string {
+  return new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Connection
+
+type Tone = "ok" | "warn" | "neutral";
+
+function StatusItem({ label, value, tone = "neutral" }: { label: string; value: string; tone?: Tone }) {
+  const dot = tone === "ok" ? "bg-[var(--ok)]" : tone === "warn" ? "bg-[var(--warn)]" : "bg-[var(--text-muted)]";
   return (
-    <div className="flex justify-between gap-3 text-xs">
+    <li className="flex min-w-0 items-center gap-1.5">
+      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
       <span className="text-[var(--text-secondary)]">{label}</span>
-      <span className={color}>{value}</span>
-    </div>
+      <span className="truncate text-[var(--text-primary)]">{value}</span>
+    </li>
   );
 }
 
@@ -45,6 +92,244 @@ function RepoField({ label, hint, value, onChange }: { label: string; hint: stri
     </label>
   );
 }
+
+function ConnectionTab() {
+  const host = useHostName();
+  const queryClient = useQueryClient();
+  const [settings, update] = useSettings();
+  const vm = useVmSnapshot();
+  const link = useLinkStatus();
+  const { data: tailscale } = useTailscaleStatus();
+  const active = activeOf(settings);
+  const profiles = profilesOf(settings);
+  const state = connectionState(active, link);
+  const activeLink = selectedLink(active, link);
+  const snapshot = state === "ok" ? vm.data : undefined;
+  const health = snapshot?.health ?? null;
+  const tsConnected = tailscale?.state === "connected";
+  const tsNeedsLogin = tailscale?.backend === "NeedsLogin";
+  const tailscaleLabel = tsNeedsLogin ? "sign-in needed" : tsConnected ? "connected" : tailscale === undefined || tailscale.state === "unknown" ? "checking" : "disconnected";
+
+  const [badgeTone, badgeLabel]: [BadgeTone, string] = snapshot?.reachable
+    ? ["positive", "Connected"]
+    : state === "approval"
+      ? ["warning", "Approval needed"]
+      : state === "checking"
+        ? ["neutral", "Checking"]
+        : state === "empty"
+          ? ["neutral", "Not set up"]
+          : ["error", "No response"];
+
+  const test = useAction(
+    async () => {
+      await window.api.refreshLinkStatus();
+      const result = await vm.refetch();
+      if (result.isError) throw result.error;
+      return result.data;
+    },
+    {
+      loadingMessage: `Checking SSH to ${host}…`,
+      resolve: (result: VmSnapshot | undefined) =>
+        !result
+          ? { state: "error", message: "No answer yet. Try again." }
+          : result.reachable
+            ? `Connected to ${host}${result.latencyMs !== null ? ` in ${result.latencyMs} ms` : ""}.`
+            : result.approvalUrl
+              ? { state: "warning", message: "SSH asks for approval. Approve it under SSH access." }
+              : { state: "error", message: result.error ?? `${host} didn't answer.` },
+      reject: (error) => (error instanceof Error && error.message ? error.message : `Couldn't reach ${host}.`),
+    },
+  );
+
+  const tsAction = useAction(
+    async (action: TailscaleAction) => {
+      const result = await (action === "connect" ? window.api.connectTailscale() : window.api.disconnectTailscale());
+      void queryClient.invalidateQueries({ queryKey: ["tailscale-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["vm-snapshot"] });
+      return { result, action };
+    },
+    {
+      loadingMessage: "Talking to the Tailscale app…",
+      resolve: ({ result, action }: { result: TailscaleControlResult; action: TailscaleAction }) =>
+        result.ok
+          ? action === "connect"
+            ? "Connected to your tailnet."
+            : "Disconnected from your tailnet."
+          : { state: result.signInStarted ? "warning" : "error", message: messageFor(result, action) ?? undefined },
+      reject: () => "The request couldn't be sent.",
+    },
+  );
+
+  const openTailscale = useAction(() => window.api.openTailscale(), {
+    resolve: (error: string | null) => (error ? { state: "error", message: error } : undefined),
+    reject: () => "Couldn't open the Tailscale app.",
+  });
+
+  const sshDescription =
+    state === "empty"
+      ? "Add a host address and SSH user above."
+      : state === "checking"
+        ? "Checking SSH…"
+        : state === "approval"
+          ? "This Mac needs approval before SSH connects."
+          : state === "offline"
+            ? (activeLink.message ?? `No response from ${host}.`)
+            : `Connected as ${settings.user.trim()}@${settings.host.trim()}.`;
+
+  const peers = tailscale?.peers ?? [];
+  const macRepos = splitCount(settings.macRepos);
+  const vmRepos = splitCount(settings.vmRepos);
+  const tsSwitchLabel = tsNeedsLogin ? "Sign in to your tailnet" : "Connected to your tailnet";
+
+  return (
+    <Section title="Connection" action={<StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>}>
+      <div className="flex flex-col gap-4 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] px-4 py-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{active.name || host}</div>
+          <div className="shrink-0 font-mono text-[11px] text-[var(--text-secondary)]">
+            {hostKind(active) === "pc" ? "PC" : "VM"} / Tailscale {tailscaleLabel}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField label="Host address" value={settings.host} onChange={(value) => update({ host: value })} />
+          <TextField label="SSH user" value={settings.user} onChange={(value) => update({ user: value })} />
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Connection status">
+              <StatusItem
+                label="SSH"
+                value={snapshot ? (snapshot.reachable ? `connected · ${snapshot.latencyMs ?? "–"} ms` : (snapshot.error ?? "unreachable")) : connectionLabels[state]}
+                tone={snapshot?.reachable ? "ok" : "warn"}
+              />
+              <StatusItem label="Tailscale" value={tailscaleLabel} tone={tsConnected ? "ok" : "warn"} />
+              <StatusItem label="Git" value={health?.gitVersion ?? "unknown"} />
+              <StatusItem
+                label="Claude Code"
+                value={health ? (health.claudeInstalled ? "installed" : "not found") : "unknown"}
+                tone={health ? (health.claudeInstalled ? "ok" : "warn") : "neutral"}
+              />
+            </ul>
+            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              {snapshot && vm.dataUpdatedAt ? `Checked at ${clockTime(vm.dataUpdatedAt)} on ${host}` : "Not checked yet"}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <VmTerminalButton disabled={!snapshot?.reachable} />
+            <Button
+              variant="primary"
+              className="!py-1.5"
+              state={test.buttonState}
+              loadingLabel="Testing…"
+              successLabel="Connected"
+              disabled={state === "empty"}
+              onClick={() => void test.run()}
+            >
+              Test connection
+            </Button>
+          </div>
+        </div>
+        <ResultLine state={test.state} message={test.message} variant="filled" />
+      </div>
+
+      <ExpandableRow
+        icon={<Monitor />}
+        title="Computers"
+        description={profiles.length > 1 ? `${profiles.length} saved. ${active.name || "Host"} is the primary host.` : `${active.name || "Host"} is the primary host.`}
+        actionLabel="Manage computers"
+      >
+        <HostSwitcher />
+        <OtherMachines />
+      </ExpandableRow>
+
+      <SettingsRow
+        icon={<ShieldCheck />}
+        title="SSH access"
+        description={sshDescription}
+        control={<StatusBadge tone={state === "ok" ? "positive" : state === "approval" ? "warning" : state === "offline" ? "error" : "neutral"}>{connectionLabels[state]}</StatusBadge>}
+      >
+        {link.state === "approval" && link.approvalUrl ? <ApproveSshButton key={link.approvalUrl} url={link.approvalUrl} /> : null}
+      </SettingsRow>
+
+      <ExpandableRow
+        icon={<Network />}
+        title="Tailscale"
+        description={tailscale?.tailnet ? `${tailscale.tailnet}${tailscale.selfIp ? ` · this Mac is ${tailscale.selfIp}` : ""}` : "Uses the Tailscale app running in the background."}
+        actionLabel={`View devices${peers.length ? ` · ${peers.length}` : ""}`}
+        control={
+          <SwitchControl
+            label={tsSwitchLabel}
+            checked={tsConnected}
+            disabled={tsAction.busy || tailscale === undefined}
+            onChange={(next) => void tsAction.run(next ? "connect" : "disconnect")}
+          />
+        }
+        footer={tsAction.state !== "idle" ? <ResultLine state={tsAction.state} message={tsAction.message} /> : undefined}
+      >
+        <div className="flex flex-col gap-2">
+          {tailscale === undefined ? (
+            <SkeletonGroup label="Loading devices…">
+              <SkeletonRow icon={false} lines={1} control="none" className="min-h-10 py-2" />
+              <SkeletonRow icon={false} lines={1} control="none" className="min-h-10 py-2" />
+            </SkeletonGroup>
+          ) : peers.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">{tsConnected ? "No other devices yet." : "Connect to see the devices on your tailnet."}</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5" aria-label="Devices on your tailnet">
+              {peers.map((peer) => (
+                <li key={peer.dnsName || peer.name} className="flex items-center justify-between gap-3 rounded-[10px] bg-[var(--inset)] px-3 py-2 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${tsConnected && peer.online ? "bg-[var(--ok)]" : "bg-[var(--text-muted)]"}`} />
+                    <span className="truncate">{peer.name}</span>
+                    {peer.isVm && <StatusBadge tone="positive" className="px-1.5 py-0.5 text-[11px]">Primary</StatusBadge>}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">{`${peer.os ?? ""}${peer.os && peer.ip ? " · " : ""}${peer.ip ?? ""}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-col gap-1.5 pt-1">
+            <Button size="sm" variant="outline" className="self-start" state={openTailscale.buttonState} loadingLabel="Opening…" successLabel="Opened" onClick={() => void openTailscale.run()}>
+              Open Tailscale app
+            </Button>
+            {openTailscale.state === "error" && <ResultLine state="error" message={openTailscale.message} />}
+          </div>
+        </div>
+      </ExpandableRow>
+
+      <ExpandableRow
+        icon={<FolderGit2 />}
+        title="Repositories"
+        description={`${macRepos} on this Mac · ${vmRepos} extra on ${host}`}
+        actionLabel="Edit lists"
+      >
+        <div className="grid gap-3 md:grid-cols-2">
+          <RepoField label="On this Mac" hint="One local repository path per line." value={settings.macRepos} onChange={(macRepos) => update({ macRepos })} />
+          <RepoField label={`On ${host}`} hint="Extra repositories to list. Projects you move are tracked automatically." value={settings.vmRepos} onChange={(vmRepos) => update({ vmRepos })} />
+        </div>
+      </ExpandableRow>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// PC & peripherals
+
+function PeripheralsTab() {
+  return (
+    <Section title="PC & peripherals">
+      {window.api.platform === "win32" && <PcModeRow />}
+      <ShutdownRow />
+      {window.api.platform === "win32" && <RgbRow />}
+      {window.api.platform === "win32" && <RgbRelayRow />}
+      {window.api.platform === "darwin" && <RgbRemoteRow />}
+      <HostAppsRow />
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Notifications
 
 const notificationResultCopy: Record<NotificationTestResult, string> = {
   shown: "Your system reported showing the test. If you did not see a banner, check Notification Center.",
@@ -68,146 +353,180 @@ function NotificationTest() {
   });
 
   return (
-    <div className="space-y-2 pt-2">
-      <Button state={send.buttonState} loadingLabel="Sending…" successLabel="Sent" onClick={() => void send.run()}>
-        Send a test notification
-      </Button>
-      <ResultLine state={send.state} message={send.message} />
-      <p className="text-xs text-[var(--text-muted)]">
-        Saved weekly WSL reviews are available even without a system notification.
-      </p>
-      <Button variant="ghost" onClick={() => go("storage")}>Open Cleanup</Button>
-    </div>
+    <SettingsRow
+      icon={<BellRing />}
+      title="Test notification"
+      description={wrap("Saved weekly WSL reviews are available even without a system notification.")}
+      control={
+        <>
+          <Button size="sm" variant="ghost" onClick={() => go("storage")}>Open Cleanup</Button>
+          <Button size="sm" variant="outline" state={send.buttonState} loadingLabel="Sending…" successLabel="Sent" onClick={() => void send.run()}>
+            Send a test notification
+          </Button>
+        </>
+      }
+    >
+      {send.state !== "idle" ? <ResultLine state={send.state} message={send.message} variant="filled" /> : null}
+    </SettingsRow>
+  );
+}
+
+function InlineSlider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <Slider.Root value={value} min={min} max={max} onValueChange={(next) => onChange(Array.isArray(next) ? (next[0] ?? value) : next)} aria-label={label}>
+      <Slider.Control className="flex h-5 w-full items-center">
+        <Slider.Track className="h-1.5 w-full rounded-full bg-[var(--inset)]">
+          <Slider.Indicator className="rounded-full bg-[var(--accent)]" />
+          <Slider.Thumb className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-[var(--dur-fast)] hover:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.25)] focus-visible:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.4)]" />
+        </Slider.Track>
+      </Slider.Control>
+    </Slider.Root>
+  );
+}
+
+function NotificationsTab() {
+  const host = useHostName();
+  const [settings, update] = useSettings();
+  return (
+    <Section title="Notifications">
+      <SettingsRow
+        icon={<WifiOff />}
+        title={`${host} unreachable`}
+        description={`When SSH to ${host} stops answering.`}
+        control={<SwitchControl label={`${host} unreachable`} checked={settings.notifyUnreachable} onChange={(notifyUnreachable) => update({ notifyUnreachable })} />}
+      />
+      <SettingsRow
+        icon={<HardDrive />}
+        title="Disk almost full"
+        description={wrap("Daily disk warnings and weekly WSL reviews while Elsewhere is running.")}
+        control={<SwitchControl label="Disk almost full" checked={settings.notifyDisk} onChange={(notifyDisk) => update({ notifyDisk })} />}
+      />
+      <SettingsRow
+        icon={<Cable />}
+        title="Port can't be forwarded"
+        description="A dev server on the host that this Mac couldn't open"
+        control={<SwitchControl label="Port can't be forwarded" checked={settings.notifyPorts} onChange={(notifyPorts) => update({ notifyPorts })} />}
+      />
+      <SettingsRow
+        icon={<Gauge />}
+        title="Disk warning"
+        description={`Alert when this Mac or ${host} is fuller than this.`}
+        control={<span className="min-w-10 text-right text-sm font-semibold tabular-nums text-[var(--text-primary)]">{settings.diskWarn}%</span>}
+      >
+        <InlineSlider label="Disk warning" value={settings.diskWarn} min={50} max={95} onChange={(diskWarn) => update({ diskWarn })} />
+      </SettingsRow>
+      <NotificationTest />
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Appearance
+
+function AppearanceTab() {
+  const [settings, update] = useSettings();
+  const reset = useAction(async () => update(DEFAULT_SETTINGS), { successMessage: "Settings reset." });
+  return (
+    <Section title="Appearance">
+      <SettingsRow
+        icon={<LogIn />}
+        title="Start at login"
+        description="Open Elsewhere when you sign in."
+        control={<SwitchControl label="Start at login" checked={settings.startAtLogin} onChange={(startAtLogin) => update({ startAtLogin })} />}
+      />
+      <SettingsRow
+        icon={<PanelTop />}
+        title="Show in the menu bar"
+        description="Keep the Elsewhere icon in the menu bar."
+        control={<SwitchControl label="Show in the menu bar" checked={settings.showInMenuBar} onChange={(showInMenuBar) => update({ showInMenuBar })} />}
+      />
+      <SettingsRow
+        icon={<AppWindow />}
+        title="Keep running when the window is closed"
+        description={wrap("Hides the Dock icon and keeps forwarding ports from the menu bar. Right-click the menu bar icon to quit.")}
+        disabled={!settings.showInMenuBar}
+        control={
+          <SwitchControl
+            label="Keep running when the window is closed"
+            checked={settings.runInBackground}
+            onChange={(runInBackground) => update({ runInBackground })}
+            disabled={!settings.showInMenuBar}
+          />
+        }
+      />
+      <SettingsRow
+        icon={<EyeOff />}
+        title="Hide from the Dock"
+        description={wrap("Elsewhere lives only in the menu bar, even while its window is open. Open and quit it from the menu bar icon.")}
+        disabled={!settings.showInMenuBar}
+        control={<SwitchControl label="Hide from the Dock" checked={settings.hideFromDock} onChange={(hideFromDock) => update({ hideFromDock })} disabled={!settings.showInMenuBar} />}
+      />
+      <SettingsRow icon={<Palette />} title="Appearance" description="The window theme." control={<span className="text-sm text-[var(--text-secondary)]">Forest</span>} />
+      <SettingsRow
+        icon={<RotateCcw />}
+        title="Reset to defaults"
+        description="Turn every setting back to how Elsewhere starts."
+        control={
+          <Button size="sm" variant="outline" state={reset.buttonState} loadingLabel="Resetting…" successLabel="Reset" onClick={() => void reset.run()}>
+            Reset to defaults
+          </Button>
+        }
+      >
+        {reset.state !== "idle" ? <ResultLine state={reset.state} message={reset.message} /> : null}
+      </SettingsRow>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+
+/** Slides the incoming tab in from the side it was picked on (TabsContent fades it). */
+function TabSlide({ direction, children }: { direction: number; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div initial={{ x: reduce ? 0 : direction * 12 }} animate={{ x: 0 }} transition={reduce ? { duration: 0 } : TRANSITION_STANDARD}>
+      {children}
+    </motion.div>
   );
 }
 
 export function SettingsView() {
-  const host = useHostName();
-  const [settings, update] = useSettings();
-  const vm = useVmSnapshot();
-  const link = useLinkStatus();
-  const tailscale = useTailscaleControl();
-  const tailscaleLabel = tailscale.needsLogin ? "sign-in needed" : tailscale.connected ? "connected" : tailscale.status === undefined || tailscale.status.state === "unknown" ? "checking" : "disconnected";
-  const state = connectionState(activeOf(settings), link);
-  const snapshot = state === "ok" ? vm.data : undefined;
-  const health = snapshot?.health ?? null;
-  const testing = vm.isFetching;
+  const [tab, setTab] = useState<SettingsTab>("Connection");
+  const [direction, setDirection] = useState(1);
+  const select = (next: SettingsTab) => {
+    setDirection(TABS.indexOf(next) >= TABS.indexOf(tab) ? 1 : -1);
+    setTab(next);
+  };
 
   return (
     <div className="h-full overflow-y-auto">
-      <Tabs defaultValue="Connection">
+      <Tabs value={tab} onValueChange={select}>
         <TabsList aria-label="Settings" className="settings-tabs">
-          {["Connection", "PC & Peripherals", "Notifications", "Appearance"].map(label =>
-            <TabsTrigger key={label} value={label}>{label}</TabsTrigger>)}
+          {TABS.map((label) => (
+            <TabsTrigger key={label} value={label}>
+              {label}
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent value="Connection" className="settings-grid connection-grid">
-            <Tile className="col-span-6" title="Connection" action={<Pill tone={snapshot?.reachable ? "ok" : "warn"}>{snapshot?.reachable ? `${host} reachable` : connectionLabels[state]}</Pill>}>
-              <div className="flex min-h-0 flex-1 flex-col gap-3">
-                <HostSwitcher />
-                <div className="grid grid-cols-2 gap-3">
-                  <TextField label="Host address" value={settings.host} onChange={(value) => update({ host: value })} />
-                  <TextField label="SSH user" value={settings.user} onChange={(value) => update({ user: value })} />
-                </div>
-                <div className="space-y-2 rounded-2xl bg-[var(--inset)] px-3.5 py-3">
-                  <StatusRow label="Tailscale" value={tailscaleLabel} tone={tailscale.connected ? "ok" : "warn"} />
-                  <StatusRow label="SSH" value={snapshot ? (snapshot.reachable ? `connected · ${snapshot.latencyMs ?? "–"} ms` : (snapshot.error ?? "unreachable")) : connectionLabels[state]} tone={snapshot?.reachable ? "ok" : "warn"} />
-                  <StatusRow label={`Git on ${host}`} value={health?.gitVersion ?? "unknown"} />
-                  <StatusRow label={`Claude Code on ${host}`} value={health ? (health.claudeInstalled ? "installed" : "not found") : "unknown"} tone={health ? (health.claudeInstalled ? "ok" : "warn") : undefined} />
-                </div>
-                <div className="mt-auto flex flex-wrap items-center gap-2">
-                  <Button onClick={() => { void window.api.refreshLinkStatus(); void vm.refetch(); }} disabled={testing}>
-                    {testing ? "Testing…" : "Test connection"}
-                  </Button>
-                  <VmTerminalButton disabled={!snapshot?.reachable} />
-                  <Button onClick={() => void window.api.openTailscale()}>Open Tailscale app</Button>
-                </div>
-                {link.state === "approval" && link.approvalUrl && <ApproveSshButton key={link.approvalUrl} url={link.approvalUrl} />}
-              </div>
-            <OtherMachines />
-            </Tile>
-            <Tile className="col-span-6" index={1} title="Tailscale" action={<Pill tone={tailscale.connected ? "ok" : "warn"}>{tailscaleLabel}</Pill>}>
-              <div className="flex min-h-0 flex-1 flex-col">
-                <ToggleRow
-                  label={tailscale.needsLogin ? "Sign in to your tailnet" : "Connected to your tailnet"}
-                  hint={tailscale.status?.tailnet ? `${tailscale.status.tailnet}${tailscale.status.selfIp ? ` · this Mac is ${tailscale.status.selfIp}` : ""}` : "Uses the Tailscale app running in the background."}
-                  checked={tailscale.connected}
-                  disabled={tailscale.busy}
-                  onChange={(next) => (next ? tailscale.connect() : tailscale.disconnect())}
-                />
-                {tailscale.busy && <p className="text-xs text-[var(--text-secondary)]">Working…</p>}
-                {tailscale.message && <p className="text-xs leading-relaxed text-[var(--warn)]">{tailscale.message}</p>}
-                <div className="mb-1.5 mt-3 text-xs text-[var(--text-secondary)]">{`Devices${tailscale.status?.peers.length ? ` · ${tailscale.status.peers.length}` : ""}`}</div>
-                <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-                  {(tailscale.status?.peers ?? []).map((peer) => (
-                    <div key={peer.dnsName || peer.name} className="flex items-center justify-between gap-3 rounded-xl bg-[var(--inset)] px-3 py-2">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className={`size-2 shrink-0 rounded-full ${tailscale.connected && peer.online ? "bg-[var(--ok)]" : "bg-white/25"}`} />
-                        <span className="truncate">{peer.name}</span>
-                        {peer.isVm && <Pill tone="ok">Primary</Pill>}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">{`${peer.os ?? ""}${peer.os && peer.ip ? " · " : ""}${peer.ip ?? ""}`}</span>
-                    </div>
-                  ))}
-                  {(tailscale.status?.peers.length ?? 0) === 0 && <p className="text-xs text-[var(--text-muted)]">{tailscale.connected ? "No other devices yet." : "Connect to see the devices on your tailnet."}</p>}
-                </div>
-              </div>
-            </Tile>
-            <Tile className="col-span-6" index={2} title="Repositories">
-              <div className="flex min-h-0 flex-1 flex-col gap-3">
-                <RepoField label="On this Mac" hint="One local repository path per line." value={settings.macRepos} onChange={(macRepos) => update({ macRepos })} />
-                <RepoField label={`On ${host}`} hint="Extra repositories to list. Projects you move are tracked automatically." value={settings.vmRepos} onChange={(vmRepos) => update({ vmRepos })} />
-              </div>
-            </Tile>
+        <TabsContent value="Connection" className="settings-stack">
+          <TabSlide direction={direction}>
+            <ConnectionTab />
+          </TabSlide>
         </TabsContent>
-        <TabsContent value="PC & Peripherals" className="settings-grid">
-            <HostAppsCard index={2} />
-            <ShutdownCard index={2} />
-            {window.api.platform === "win32" && <><PcModeSelectionCard index={3} /><RgbCard index={4} /><RgbRelayCard index={5} /></>}
-            {window.api.platform === "darwin" && <RgbRemoteCard index={4} />}
+        <TabsContent value="PC & Peripherals" className="settings-stack">
+          <TabSlide direction={direction}>
+            <PeripheralsTab />
+          </TabSlide>
         </TabsContent>
-        <TabsContent value="Notifications" className="settings-grid">
-          <Tile className="col-span-6" index={3} title="Thresholds">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <SliderRow label="Disk warning" hint={`Alert when this Mac or ${host} is fuller than this.`} value={settings.diskWarn} min={50} max={95} onChange={(diskWarn) => update({ diskWarn })} />
-            </div>
-          </Tile>
-          <Tile className="col-span-6" index={4} title="Notifications">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <ToggleRow label={`${host} unreachable`} checked={settings.notifyUnreachable} onChange={(notifyUnreachable) => update({ notifyUnreachable })} />
-              <ToggleRow label="Disk almost full" hint={`Daily disk warnings and weekly WSL reviews while Elsewhere is running.`} checked={settings.notifyDisk} onChange={(notifyDisk) => update({ notifyDisk })} />
-              <ToggleRow label="Port can't be forwarded" hint="A dev server on the host that this Mac couldn't open" checked={settings.notifyPorts} onChange={(notifyPorts) => update({ notifyPorts })} />
-              <NotificationTest />
-            </div>
-          </Tile>
+        <TabsContent value="Notifications" className="settings-stack">
+          <TabSlide direction={direction}>
+            <NotificationsTab />
+          </TabSlide>
         </TabsContent>
-        <TabsContent value="Appearance" className="settings-grid">
-          <Tile className="col-span-12" index={5} title="General">
-            <div className="flex min-h-0 flex-1 flex-col">
-              <ToggleRow label="Start at login" checked={settings.startAtLogin} onChange={(startAtLogin) => update({ startAtLogin })} />
-              <ToggleRow label="Show in the menu bar" checked={settings.showInMenuBar} onChange={(showInMenuBar) => update({ showInMenuBar })} />
-              <ToggleRow
-                label="Keep running when the window is closed"
-                hint="Hides the Dock icon and keeps forwarding ports from the menu bar. Right-click the menu bar icon to quit."
-                checked={settings.runInBackground}
-                onChange={(runInBackground) => update({ runInBackground })}
-                disabled={!settings.showInMenuBar}
-              />
-              <ToggleRow
-                label="Hide from the Dock"
-                hint="Elsewhere lives only in the menu bar, even while its window is open. Open and quit it from the menu bar icon."
-                checked={settings.hideFromDock}
-                onChange={(hideFromDock) => update({ hideFromDock })}
-                disabled={!settings.showInMenuBar}
-              />
-              <div className="flex items-center justify-between py-2">
-                <span>Appearance</span>
-                <span className="text-[var(--text-secondary)]">Forest</span>
-              </div>
-              <div className="mt-auto flex justify-end">
-                <Button onClick={() => update(DEFAULT_SETTINGS)}>Reset to defaults</Button>
-              </div>
-            </div>
-          </Tile>
+        <TabsContent value="Appearance" className="settings-stack">
+          <TabSlide direction={direction}>
+            <AppearanceTab />
+          </TabSlide>
         </TabsContent>
       </Tabs>
     </div>
