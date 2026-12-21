@@ -28,5 +28,6 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
 dmg:
+  icon: build/icon.icns
   title: Elsewhere
 artifactName: Elsewhere-${version}-${arch}.${ext}
