@@ -24,15 +24,15 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
-| Computer | Download v0.4.6 |
+| Computer | Download v0.4.7 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.6). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.7). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Version 0.4.6 brings simpler screens, smoother transitions, and a lighting pairing that survives restarts on both computers. Your existing Git worktrees stay on disk.
+Version 0.4.7 adds automatic sleep for the Windows PC (off by default), shows on the Mac when the PC is asleep, and opens Dev Previews of projects on older Vite versions. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
