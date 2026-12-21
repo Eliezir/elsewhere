@@ -42,8 +42,12 @@ export async function openDevPreview({ target, candidate }: DevPreviewRequest): 
     if (port !== null) {
       const origin = rendererUrl(port);
       const available = await fetch(new URL("/@vite/client", origin), {
-        signal: AbortSignal.timeout(700), redirect: "error", method: "HEAD",
-      }).then((response) => response.ok && /javascript/i.test(response.headers.get("content-type") ?? ""), () => false);
+        signal: AbortSignal.timeout(700), redirect: "error",
+      }).then((response) => {
+        // A GET, because older Vite versions answer HEAD with the app's HTML page. Only the headers matter.
+        void response.body?.cancel().catch(() => undefined);
+        return response.ok && /javascript/i.test(response.headers.get("content-type") ?? "");
+      }, () => false);
       if (available && selected(target, revision) && targetForwardPort(target, candidate.port) === port) {
         const partition = session.fromPartition(`elsewhere-preview-${randomUUID()}`);
         partition.setPermissionCheckHandler(() => false);

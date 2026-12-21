@@ -82,3 +82,9 @@ it("discards results after switching away and back to the same target", async ()
   f.revision.mockReturnValue(2);
   expect(await pending).toMatchObject({ status: "unavailable" });
 });
+
+it("opens projects on older Vite versions, which answer HEAD with the app's HTML page", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (_url: URL, init?: RequestInit) =>
+    new Response(null, { headers: { "Content-Type": init?.method === "HEAD" ? "text/html" : "text/javascript" } })));
+  expect(await openDevPreview({ target: f.host, candidate: entries[0]! })).toEqual({ status: "opened" });
+});
