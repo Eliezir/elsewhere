@@ -11,10 +11,11 @@ export function createRgbRemoteClient(post = requestRgb) {
   let pair: Pair | null = null;
   let active: Connection | null = null;
   let opening: Promise<boolean> | null = null;
+  let openingAt = 0;
   let closing: Promise<void> | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
   let pulseRunning = false;
-  let actionRunning = false;
+  let actionAt: number | null = null;
   let state: Omit<RgbRemoteClientStatus, "canReconnect"> = {
     connection: "disconnected", reason: "Pair with the Windows PC to send lighting requests.",
   };
@@ -35,7 +36,7 @@ export function createRgbRemoteClient(post = requestRgb) {
   }
   async function heartbeat(): Promise<void> {
     const current = active;
-    if (!current || opening || closing || pulseRunning || actionRunning) return;
+    if (!current || opening || closing || pulseRunning || actionAt !== null) return;
     pulseRunning = true;
     const at = epoch;
     try {
@@ -51,13 +52,17 @@ export function createRgbRemoteClient(post = requestRgb) {
     }
   }
 
+  // Work started before a profile change belongs to the old PC and must not block the new one.
+  const sameProfile = (at: number) => at >= abandonedBeforeEpoch;
+
   async function connect(next: Pair): Promise<RgbRemoteClientStatus> {
-    if (opening || closing || actionRunning) return status();
+    if ((opening && sameProfile(openingAt)) || closing || (actionAt !== null && sameProfile(actionAt))) return status();
     const at = ++epoch;
     stopPulse();
     const previous = active;
     state = { connection: "unverified", reason: "Waiting for Windows to confirm pairing." };
-    opening = (async () => {
+    openingAt = at;
+    const mine = (async () => {
       // Changing the address is not evidence that the Mac left the previous PC.
       if (previous && previous.origin.origin !== next.origin.origin) active = null;
       const reply = await safePost(next.origin, next.code, "connect");
@@ -75,11 +80,12 @@ export function createRgbRemoteClient(post = requestRgb) {
       timer = setInterval(() => void heartbeat(), HEARTBEAT_MS);
       return true;
     })();
+    opening = mine;
     try {
-      await opening;
+      await mine;
       return status();
     } finally {
-      opening = null;
+      if (opening === mine) opening = null;
     }
   }
 
@@ -94,7 +100,7 @@ export function createRgbRemoteClient(post = requestRgb) {
   function disconnect(): Promise<void> {
     if (closing) return closing;
     const current = active;
-    const connectInFlight = opening;
+    const connectInFlight = opening && sameProfile(openingAt) ? opening : null;
     const at = ++epoch;
     stopPulse();
     pair = null;
@@ -114,17 +120,18 @@ export function createRgbRemoteClient(post = requestRgb) {
   }
 
   async function action(action: RgbAction): Promise<RgbRemoteClientStatus> {
-    const current = active;
-    if (!current || opening || closing || actionRunning || state.connection !== "connected") return status();
-    actionRunning = true;
+    const live = active;
+    if (!live || opening || closing || actionAt !== null || state.connection !== "connected") return status();
+    const at = epoch;
+    actionAt = at;
     try {
-      const reply = await safePost(current.origin, current.code, action, current.session);
-      if (active === current) state = { ...state, reason: reply.code === 200
+      const reply = await safePost(live.origin, live.code, action, live.session);
+      if (active === live) state = { ...state, reason: reply.code === 200
         ? "OpenRGB finished the request. Check the lights to confirm."
         : "Windows held the request. Verify Work Mode, pairing and the saved profiles." };
       return status();
     } finally {
-      actionRunning = false;
+      if (actionAt === at) actionAt = null;
     }
   }
 
