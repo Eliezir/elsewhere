@@ -66,12 +66,11 @@ export function installNotifications(openSection: (section: string) => void): vo
 
 export function sendTestNotification(): Promise<NotificationTestResult> {
   return new Promise((resolve) => {
-    let dispose: (() => void) | undefined;
     const timeout = setTimeout(() => {
       dispose?.();
       resolve("unconfirmed");
     }, TEST_TIMEOUT_MS);
-    dispose = showNotification("Elsewhere test notification", "This is a test from Settings.", "settings", (result) => {
+    const dispose = showNotification("Elsewhere test notification", "This is a test from Settings.", "settings", (result) => {
       clearTimeout(timeout);
       resolve(result);
     });
