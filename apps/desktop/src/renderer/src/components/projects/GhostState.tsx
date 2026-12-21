@@ -1,15 +1,16 @@
 import { AlertTriangle, MonitorDot, PlugZap, Radar, ServerOff } from "lucide-react";
-import { Button } from "../../motion/button/base";
-import { ProjectList, stateCopy, visibleProjects, type BodyProps } from "../parts";
+import { Button } from "../motion/button/base";
+import type { ProjectsModel } from "./model";
+import { stateCopy } from "./parts";
 
 /**
- * Ghost rows: the panel always shows the shape of the list. Placeholder rows sit behind a small
- * status card; while scanning they shimmer, and on success real rows take their place.
+ * Every state except a list: the panel keeps the shape of the list with placeholder rows behind a
+ * small status card. The rows shimmer while scanning and turn warm when the scan failed.
  */
-export function GhostRowsBody({ model, compact }: BodyProps) {
+export function GhostState({ model, compact }: { model: ProjectsModel; compact: boolean }) {
   const { phase } = model;
-  if (phase.kind === "ready") return <ProjectList projects={visibleProjects(phase.projects, compact)} model={model} compact={compact} />;
-  const copy = stateCopy(model)!;
+  const copy = stateCopy(model);
+  if (!copy) return null;
   const busy = phase.kind === "scanning" || phase.kind === "checking";
   const Icon = copy.tone === "error" ? AlertTriangle
     : phase.kind === "blocked" ? (phase.reason === "offline" ? ServerOff : phase.reason === "not-pc" ? MonitorDot : PlugZap)

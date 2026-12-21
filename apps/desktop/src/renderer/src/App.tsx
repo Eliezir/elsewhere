@@ -3,7 +3,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
 import { MotionConfig } from "motion/react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { isNavId, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
@@ -22,12 +22,8 @@ const VIEWS: Record<NavId, ReactNode> = {
   settings: <SettingsView />,
 };
 
-// Dev-only variant lab (?lab). The DEV constant removes this import from production builds.
-const ProjectsLab = import.meta.env.DEV && new URLSearchParams(window.location.search).has("lab")
-  ? lazy(() => import("@/lab/ProjectsLab")) : null;
-
-function MainWindow({ initial = "overview" }: { initial?: NavId }) {
-  const [active, setActive] = useState<NavId>(initial);
+function MainWindow() {
+  const [active, setActive] = useState<NavId>("overview");
   const [settings] = useSettings();
   const [wide, setWide] = useState(() => window.innerWidth >= 1000);
 
@@ -67,9 +63,7 @@ function MainWindow({ initial = "overview" }: { initial?: NavId }) {
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      {window.location.hash === "#/popover" ? <PopoverView />
-        : ProjectsLab ? <Suspense><ProjectsLab>{(page) => <MainWindow initial={isNavId(page) ? page : "overview"} />}</ProjectsLab></Suspense>
-        : <MainWindow />}
+      {window.location.hash === "#/popover" ? <PopoverView /> : <MainWindow />}
     </MotionConfig>
   );
 }

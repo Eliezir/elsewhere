@@ -7,11 +7,6 @@ import { EASE_OUT } from "@/lib/ease";
 import { Button } from "../motion/button/base";
 import type { ProjectsModel, ProjectsPhase } from "./model";
 
-export interface BodyProps {
-  model: ProjectsModel;
-  compact: boolean;
-}
-
 /** Crossfades between panel states. Keyed by state, so a background refresh never re-animates content. */
 export function StateSwap({ phase, children }: { phase: ProjectsPhase; children: ReactNode }) {
   const key = phase.kind === "blocked" ? "blocked-" + phase.reason : phase.kind;
@@ -59,22 +54,6 @@ export function ProjectList({ projects, model, compact }: { projects: DevPreview
         </motion.li>;
       })}
     </AnimatePresence>
-  </ul>;
-}
-
-/** A row-shaped placeholder; the shimmer stops under reduced motion. */
-export function SkeletonRows({ count, compact }: { count: number; compact: boolean }) {
-  return <ul className="project-list" aria-hidden>
-    {Array.from({ length: count }, (_, i) => <li key={i} className="skeleton-row" style={{ opacity: 1 - i * 0.14 }}>
-      <span className="sk sk-mono" />
-      <div className="grid gap-2">
-        <span className="sk" style={{ width: `${46 - (i % 3) * 8}%`, height: 13 }} />
-        <span className="sk" style={{ width: `${30 + (i % 2) * 10}%`, height: 10 }} />
-        {!compact && <span className="sk" style={{ width: "62%", height: 9 }} />}
-      </div>
-      <span className="sk" style={{ width: 44, height: 12 }} />
-      <span className="sk" style={{ width: 108, height: 34, borderRadius: 10 }} />
-    </li>)}
   </ul>;
 }
 

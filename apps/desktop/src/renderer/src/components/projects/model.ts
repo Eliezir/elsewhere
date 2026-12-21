@@ -1,26 +1,14 @@
-import { createContext, useContext, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DevPreviewCandidate } from "@vmc/shared";
+import { projectsPhase, type ProjectsPhase } from "./phase";
+
+export type { BlockedReason, ProjectsPhase } from "./phase";
 import { useLinkStatus } from "@/data/hooks";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { connectionState, lastReading, profileKey } from "@/lib/connection";
 import { useSettings } from "@/lib/settings";
 import { previewFor } from "@/lib/preview";
-
-/** Why the scan cannot run yet. Each reason has its own empty state and fix. */
-export type BlockedReason = "no-host" | "not-pc" | "approval" | "offline";
-
-/**
- * Everything the running-projects panel can show. A failed scan is its own kind,
- * so it can never be drawn as "nothing running".
- */
-export type ProjectsPhase =
-  | { kind: "blocked"; reason: BlockedReason }
-  | { kind: "checking" }
-  | { kind: "scanning" }
-  | { kind: "failed"; message: string }
-  | { kind: "empty" }
-  | { kind: "ready"; projects: DevPreviewCandidate[]; refreshing: boolean };
 
 export interface ProjectsModel {
   phase: ProjectsPhase;
@@ -35,22 +23,13 @@ export interface ProjectsModel {
   openSettings(): void;
 }
 
-/** Data seam: the dev-only variant lab provides a simulated model here. */
-export const ProjectsModelOverride = createContext<ProjectsModel | null>(null);
-
 export function useProjectsModel(openSettings: () => void): ProjectsModel {
-  const override = useContext(ProjectsModelOverride);
-  const live = useLiveProjectsModel(openSettings, override === null);
-  return override ?? live;
-}
-
-function useLiveProjectsModel(openSettings: () => void, enabled: boolean): ProjectsModel {
   const [settings] = useSettings();
   const host = activeOf(settings);
   const target = { host: host.host.trim(), user: host.user.trim() };
   const state = connectionState(host, useLinkStatus());
   const pc = hostKind(host) === "pc";
-  const available = enabled && pc && state === "ok";
+  const available = pc && state === "ok";
   const key = profileKey(host);
   const [opening, setOpening] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -70,17 +49,10 @@ function useLiveProjectsModel(openSettings: () => void, enabled: boolean): Proje
   });
   const scan = available && !query.isError ? previewFor(query.data, target) : null;
 
-  const phase: ProjectsPhase = state === "empty" ? { kind: "blocked", reason: "no-host" }
-    : !pc ? { kind: "blocked", reason: "not-pc" }
-    : state === "checking" ? { kind: "checking" }
-    : state === "approval" ? { kind: "blocked", reason: "approval" }
-    : state !== "ok" ? { kind: "blocked", reason: "offline" }
-    : scan && scan.candidates.length ? { kind: "ready", projects: scan.candidates, refreshing: query.isFetching }
-    : query.isFetching ? { kind: "scanning" }
-    : query.isError ? { kind: "failed", message: "The scan stopped before it finished. Check the SSH connection and try again." }
-    : query.data?.status === "unavailable" ? { kind: "failed", message: query.data.message }
-    : !scan ? (query.isPending ? { kind: "scanning" } : { kind: "failed", message: "The scan result belongs to another host. Scan again." })
-    : { kind: "empty" };
+  const phase = projectsPhase({
+    connection: state, pc, data: available ? query.data : undefined, scan,
+    fetching: query.isFetching, failed: query.isError, pending: query.isPending,
+  });
 
   async function open(candidate: DevPreviewCandidate) {
     if (!scan || opening !== null) return;
