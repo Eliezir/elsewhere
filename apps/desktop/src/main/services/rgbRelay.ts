@@ -102,7 +102,8 @@ export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean
     const outcome = await apply(op, () => token === boundToken && session.revision() === revision && session.presence() === "connected");
     send(res, outcome.status === "requested" ? 200 : 409);
   }
-  async function start(): Promise<boolean> {
+  /** `saved` is the code of an existing pairing; without it a new code is made. */
+  async function start(saved?: string): Promise<boolean> {
     if (server) return true;
     if (starting) return false;
     starting = true;
@@ -117,7 +118,7 @@ export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean
       });
       if (generation !== started) { instance.close(); return false; }
       server = instance;
-      token = makeCode();
+      token = saved && CODE.test(saved) ? saved : makeCode();
       session.invalidate();
       return true;
     } catch {

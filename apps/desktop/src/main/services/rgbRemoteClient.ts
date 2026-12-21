@@ -66,6 +66,13 @@ export function createRgbRemoteClient(post = requestRgb) {
       // Changing the address is not evidence that the Mac left the previous PC.
       if (previous && previous.origin.href !== next.origin.href) active = null;
       const reply = await safePost(next.origin, next.code, "connect");
+      if (reply.code === 403 && epoch === at && pair?.code === next.code) {
+        // Windows answered and no longer accepts this code: the saved pairing is over.
+        pair = null;
+        active = null;
+        state = { connection: "disconnected", reason: "Windows no longer accepts this pairing. Allow pairing there and enter the new code." };
+        return false;
+      }
       if (reply.code !== 200 || !reply.session) {
         if (epoch === at) state = { connection: "unverified", reason: next.origin.protocol === "ssh:"
           ? "Pairing did not succeed. Check that Elsewhere on Windows allows pairing and that the code matches."
@@ -99,13 +106,24 @@ export function createRgbRemoteClient(post = requestRgb) {
     state = { connection: "disconnected", reason: "Pair lighting separately for the selected Windows PC." };
   }
 
-  function disconnect(): Promise<void> {
-    if (closing) return closing;
+  /** Takes up a pairing saved earlier. Nothing is sent until the user asks for something. */
+  function resume(saved: Pair): void {
+    if (active || opening && sameProfile(openingAt) || closing) return;
+    pair = saved;
+    state = { connection: "disconnected", reason: "Paired. Connects when you use the lights." };
+  }
+
+  /** Ends the session. The pairing is forgotten too unless `keepPairing` is set. */
+  function disconnect({ keepPairing = false } = {}): Promise<void> {
+    if (closing) {
+      if (!keepPairing) pair = null;
+      return closing;
+    }
     const current = active;
     const connectInFlight = opening && sameProfile(openingAt) ? opening : null;
     const at = ++epoch;
     stopPulse();
-    pair = null;
+    if (!keepPairing) pair = null;
     active = null;
     state = { connection: "disconnected", reason: "Disconnected on this Mac." };
     const receipts = [
@@ -137,8 +155,19 @@ export function createRgbRemoteClient(post = requestRgb) {
     }
   }
 
+  /** A light request that first reopens the session of an existing pairing when there is none. */
+  async function request(wanted: RgbAction): Promise<RgbRemoteClientStatus> {
+    if (closing) await closing;
+    if (pair && !opening && actionAt === null && (!active || state.connection !== "connected")) {
+      const opened = await connect(pair);
+      if (opened.connection !== "connected") return opened;
+    }
+    return action(wanted);
+  }
+
   return {
-    status, connect, disconnect, action, forgetForProfileChange,
+    status, connect, disconnect, action, request, resume, forgetForProfileChange,
+    pairing: () => pair,
     hasLiveOrPendingSession: () => Boolean(active || opening || closing),
     reconnect: async () => pair ? connect(pair) : status(),
   };
@@ -151,8 +180,10 @@ const PROFILE_MISMATCH: RgbRemoteClientStatus = {
 export function scopeRgbRemoteClient(
   client: Pick<ReturnType<typeof createRgbRemoteClient>, "status" | "forgetForProfileChange">,
   selectedProfile: () => string | null,
+  onSelect: (profile: string) => void = () => undefined,
 ) {
   let last = selectedProfile();
+  if (last !== null) onSelect(last);
   let revision = 0;
   function syncSelection(): string | null {
     const current = selectedProfile();
@@ -160,6 +191,7 @@ export function scopeRgbRemoteClient(
       last = current;
       revision++;
       client.forgetForProfileChange();
+      if (current !== null) onSelect(current);
     }
     return last;
   }

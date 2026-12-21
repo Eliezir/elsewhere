@@ -145,6 +145,5 @@ export function createNativeOpenRgbControl(platform: string, userData: string) {
       },
     },
   });
-  void control.restoreSaved();
-  return control;
+  return { ...control, /** Settles once the saved setup is loaded. */ ready: control.restoreSaved() };
 }

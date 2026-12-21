@@ -26,7 +26,8 @@ export type RgbRemoteClientRequest =
   | { type: "connect"; host: string; code: string }
   /** Pair through the selected PC's existing SSH connection, with no Tailscale on Windows. */
   | { type: "connect-ssh"; code: string }
-  | { type: "disconnect" | "reconnect" | RgbAction };
+  /** `disconnect` ends the session and keeps the pairing; `forget` drops both. */
+  | { type: "disconnect" | "forget" | "reconnect" | RgbAction };
 /** A routing scope, not authentication. Windows pairing still requires the relay code. */
 export function rgbPcProfileKey(id: string, host: string, user: string): string {
   return JSON.stringify([id, host.trim(), user.trim()]);

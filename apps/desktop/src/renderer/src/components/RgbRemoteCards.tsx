@@ -141,13 +141,14 @@ export function RgbRemoteCard({ index }: { index: number }) {
 function useRemoteStatus(profileKey: string) {
   const query = useQuery({ queryKey: [...CLIENT_KEY, profileKey], queryFn: () => window.api.getRgbRemoteStatus(profileKey), refetchInterval: 5_000 });
   const pairing = query.isFetchedAfterMount && !query.isError ? query.data : undefined;
-  return { query, pairing, connected: pairing?.connection === "connected" };
+  // Paired covers a saved pairing without an open session: the lights buttons connect by themselves.
+  return { query, pairing, paired: pairing?.connection === "connected" || pairing?.canReconnect === true };
 }
 
 function SelectedRgbCard({ index, profileKey }: { index: number; profileKey: string }) {
-  const { connected } = useRemoteStatus(profileKey);
+  const { paired } = useRemoteStatus(profileKey);
   return (
-    <Tile className="col-span-6" index={index} title="Windows PC lighting" action={<Pill>{connected ? "Paired" : "Not connected"}</Pill>}>
+    <Tile className="col-span-6" index={index} title="Windows PC lighting" action={<Pill>{paired ? "Paired" : "Not paired"}</Pill>}>
       <RemotePanel profileKey={profileKey} />
     </Tile>
   );
@@ -167,12 +168,12 @@ export function RgbRemoteRow() {
 }
 
 function SelectedRgbRow({ profileKey, name }: { profileKey: string; name: string }) {
-  const { query, pairing, connected } = useRemoteStatus(profileKey);
+  const { query, pairing, paired } = useRemoteStatus(profileKey);
   const description: ReactNode = query.isError ? (
     "Remote lighting is unavailable."
   ) : !pairing ? (
     <SkeletonBar width={220} height={9} className="mt-1" />
-  ) : connected ? (
+  ) : paired ? (
     `Paired with ${name}. Lights off and restore load its OpenRGB profiles.`
   ) : (
     `Not paired. Pair with ${name} to control its OpenRGB lighting.`
@@ -183,14 +184,14 @@ function SelectedRgbRow({ profileKey, name }: { profileKey: string; name: string
       title="Lighting"
       description={description}
       actionLabel="View lighting"
-      control={connected ? <StatusBadge tone="positive">Paired</StatusBadge> : undefined}
+      control={paired ? <StatusBadge tone="positive">Paired</StatusBadge> : undefined}
     >
       <RemotePanel profileKey={profileKey} />
     </ExpandableRow>
   );
 }
 
-type RemoteKey = "connect" | "reconnect" | "forget" | "off" | "restore" | "disconnect";
+type RemoteKey = "connect" | "forget" | "off" | "restore";
 
 const UNAVAILABLE = "Remote lighting is unavailable.";
 
@@ -207,7 +208,7 @@ function lightsOutcome(result: RgbRemoteClientStatus): ActionOutcome {
 function RemotePanel({ profileKey }: { profileKey: string }) {
   const client = useQueryClient();
   const queryKey = [...CLIENT_KEY, profileKey];
-  const { query, pairing, connected } = useRemoteStatus(profileKey);
+  const { query, pairing, paired } = useRemoteStatus(profileKey);
   const [route, setRoute] = useState<"ssh" | "tailscale">("ssh");
   const [host, setHost] = useState("");
   const [code, setCode] = useState("");
@@ -221,12 +222,10 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
   };
   const common = { toastTitle: "Lighting", reject: () => UNAVAILABLE };
   const connect = useBackgroundAction(send, { ...common, loadingMessage: "Pairing with Windows…", resolve: pairOutcome });
-  const reconnect = useBackgroundAction(() => send({ type: "reconnect" }), { ...common, loadingMessage: "Reconnecting…", resolve: pairOutcome });
-  const forget = useBackgroundAction(() => send({ type: "disconnect" }), { ...common, resolve: (result: RgbRemoteClientStatus) => result.reason || "Pairing forgotten." });
+  const forget = useBackgroundAction(() => send({ type: "forget" }), { ...common, resolve: () => "Pairing forgotten on this Mac." });
   const off = useBackgroundAction(() => send({ type: "off" }), { ...common, loadingMessage: "Asking the PC to turn the lights off…", resolve: lightsOutcome });
   const restore = useBackgroundAction(() => send({ type: "restore" }), { ...common, loadingMessage: "Asking the PC to restore the lights…", resolve: lightsOutcome });
-  const disconnect = useBackgroundAction(() => send({ type: "disconnect" }), { ...common, resolve: (result: RgbRemoteClientStatus) => result.reason || "Disconnected." });
-  const actions = { connect, reconnect, forget, off, restore, disconnect };
+  const actions = { connect, forget, off, restore };
   const busy = Object.values(actions).some((action) => action.busy);
   const shown = actions[last];
   const others = (self: { busy: boolean }) => busy && !self.busy;
@@ -240,11 +239,13 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        On Windows, choose Allow pairing under Private RGB control and copy the code. Switching PC profiles or restarting Elsewhere clears the pairing.
+        {paired
+          ? "Works while the PC is in Work Mode. The pairing stays until you forget it here, revoke it on Windows or change the profiles there."
+          : "On Windows, choose Allow pairing under Private RGB control and copy the code."}
       </p>
       {!pairing && !query.isError ? (
         <SkeletonBar width="60%" height={11} />
-      ) : !connected ? (
+      ) : !paired ? (
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -279,16 +280,6 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
             >
               Connect
             </Button>
-            {pairing?.canReconnect && (
-              <>
-                <Button size="sm" variant="outline" state={reconnect.buttonState} loadingLabel="Reconnecting…" successLabel="Reconnected" disabled={others(reconnect)} onClick={() => { setLast("reconnect"); void reconnect.run(); }}>
-                  Reconnect to paired PC
-                </Button>
-                <Button size="sm" variant="ghost" state={forget.buttonState} loadingLabel="Forgetting…" successLabel="Forgotten" disabled={others(forget)} onClick={() => { setLast("forget"); void forget.run(); }}>
-                  Forget pairing
-                </Button>
-              </>
-            )}
           </div>
         </form>
       ) : (
@@ -299,8 +290,8 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
           <Button size="sm" variant="outline" state={restore.buttonState} loadingLabel="Restoring…" successLabel="Restored" disabled={others(restore)} onClick={() => { setLast("restore"); void restore.run(); }}>
             Restore
           </Button>
-          <Button size="sm" variant="ghost" state={disconnect.buttonState} loadingLabel="Disconnecting…" successLabel="Disconnected" disabled={others(disconnect)} onClick={() => { setLast("disconnect"); void disconnect.run(); }}>
-            Disconnect
+          <Button size="sm" variant="ghost" state={forget.buttonState} loadingLabel="Forgetting…" successLabel="Forgotten" disabled={others(forget)} onClick={() => { setLast("forget"); void forget.run(); }}>
+            Forget pairing
           </Button>
         </div>
       )}
