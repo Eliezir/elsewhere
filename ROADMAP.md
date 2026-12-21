@@ -1,6 +1,6 @@
 # Elsewhere feature roadmap
 
-Status snapshot: 2026-12-21, after PRs #20, #21 and #23 merged. This is a handoff and acceptance checklist, not a list of shipped features.
+Status snapshot: 2026-12-21, after PRs #20, #21, #23 and #25–#27 merged. This is a handoff and acceptance checklist, not a list of shipped features.
 
 Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev Preview and Cleanup are the primary surfaces**; keep connection status and quick actions easy to reach from the Home screen and menu bar. Follow the [Elsewhere by Done. design](https://www.figma.com/design/iVFLNZMZn6eLWirFnrXpST?node-id=64-2) and use beUI components. Keep Worktrees out of navigation without removing or modifying users' Git worktrees. The standalone Done. app is out of scope.
 
@@ -19,7 +19,7 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 
 ### 2. Weekly cleanup and user-approved maintenance
 - **Available:** Read-only WSL capacity and estimates for npm, pip and node-gyp. Weekly notification/review is intended to open Cleanup; validate native delivery and the in-app fallback. The candidate adds bounded read-only `node_modules` inventory for explicitly configured project roots.
-- **Available:** Cleaning the npm, pip and node-gyp download caches in WSL after you tick them and confirm. Each cache is emptied (folder kept) with the same home, symlink and mount checks as the scan, and skipped while a downloading npm/pip/node-gyp command runs. Verified on a throwaway WSL home; never run on a schedule.
+- **Available:** Cleaning the npm, pip and node-gyp download caches in WSL after you tick them and confirm. Each cache is emptied (folder kept) with the same home, symlink and mount checks as the scan, and skipped while a downloading npm/pip/node-gyp command runs. Verified on a throwaway WSL home; never run on a schedule. This does not delete project `node_modules`. Leave deletion unexercised on personal data during the live read-only pass.
 - **Pending:** Safe project dependency cleanup from the app. Report candidate size, age, lockfile and eligibility; age alone does not prove disuse. Do not delete whole project/worktree directories, Downloads, user data, or unverified paths.
 - **Accept:** Show last scan and free space; clicking an alert opens the selected host's Cleanup view. Nothing is deleted on a schedule. Before any future live cleanup, show exact targets, require explicit confirmation, and skip active, stale, ambiguous or unsafe paths. Test cancel, host switching and concurrent work using disposable fixtures.
 - **Separate experiment:** Candidate npm maintenance is off by default. `npm cache verify` can garbage-collect data and is not a read-only check. Keep it out of the live inventory pass. Report inventory, simulated confirmation and any independently authorized cache mutation separately. The last combined cache estimate was not a savings estimate.
@@ -27,6 +27,8 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 ### 3. OpenRGB
 - **Available for validation:** Local Windows controls and an optional paired Mac control path, through the PC's existing SSH login by default (Tailscale Serve is optional). Pairing, Off, Restore and Disconnect from the Mac over SSH were tested against a stand-in OpenRGB on the PC; real OpenRGB profiles are not verified yet. Existing profiles must not be overwritten. Durable pairing and the automatic away detection still need validation.
 - **Accept:** Test Off and Restore against the configured profiles locally and from the paired Mac; reject unpaired, stale or wrong-host requests. For automatic off, opt in and let **Windows** decide: your Mac away from the home network (see Home/Away below), any mode except Game, and about ten minutes without local interaction. Game Mode, a paired Mac session and manual changes win; unknown presence makes no change. The OpenRGB file choices are now saved on the PC and re-validated at start. RGB never interrupts a build or changes power. See [OpenRGB setup](docs/OPENRGB.md).
+
+- **Policy to reconcile before enabling automatic RGB:** The earlier Work-only requirement differs from [#25](https://github.com/Eliezir/elsewhere/pull/25): the current guard rejects Game but can allow an unknown PC mode. Unknown *presence* is a separate state and already blocks action. Keep automatic lighting off during live QA and cover Work, Game, and unknown mode separately in fixtures.
 
 ### 4. Wake
 - **Available for validation:** Local Wake-on-LAN and separate SSH reconnection status. Alexa is the existing user-triggered path away from home; there is no verified always-on home relay.
@@ -38,7 +40,7 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 
 ### 6. Home/Away (Mac on the home network)
 - **Available for validation:** The phone sender was dropped. Windows Elsewhere detects home/away by looking up the Mac's `.local` name on the home network, and uses it only to turn the RGB off when you leave.
-- **Accept:** Mac on the network shows home; Mac off the network shows away after about five minutes; lookup errors and stale results are unknown and change nothing. No location data. See [lights off when you leave](docs/OPENRGB.md#lights-off-when-you-leave).
+- **Accept:** Mac on the network shows home; Mac off the network shows away after about five minutes; lookup errors and stale results are unknown and change nothing. A sleeping Mac or Wi-Fi change can also cause misses, so this is network reachability, not physical presence or a power-policy signal. No location data. See [lights off when you leave](docs/OPENRGB.md#lights-off-when-you-leave).
 
 ## Handoff and release gates
 
