@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, Cpu, HardDrive, Monitor, Mouse, Power, Rainbow, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, Gauge, HardDrive, Monitor, Mouse, Power, Rainbow, ShieldCheck } from "lucide-react";
 import { Projects } from "@/components/Projects";
-import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
+import { useLanMouse, useLinkStatus, useVmSnapshot } from "@/data/hooks";
 import { formatDiskGb } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { connectionLabels, connectionState, lastReading } from "@/lib/connection";
 import { useNavigate } from "@/lib/nav-context";
-import { Button } from "@/components/motion/button/base";
+import { Button } from "@/components/controls";
+import { SkeletonBar, useToast } from "@/components/ui";
 import { PowerControls } from "@/components/PowerControls";
 import { useGamingMode } from "@/lib/useGamingMode";
 import { GamingModeCard } from "@/components/GamingModeCard";
@@ -16,33 +17,44 @@ import { RgbRemoteCard } from "@/components/RgbRemoteCards";
 import { RgbCard } from "@/components/RgbCard";
 import { LanMouseQuick } from "@/components/LanMouseQuick";
 import { ConnectionAccordion } from "@/components/ConnectionAccordion";
-import { AreaChart } from "@/components/charts";
-import { Tile } from "@/components/Tile";
+import { AreaChart, Meter } from "@/components/charts";
+import { SwapText } from "@/components/projects/motion";
 import { useOverviewModel } from "./overview/model";
+import { Panel, ShortcutTile, StatusTile } from "./overview/parts";
 
-function Inspect({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const modal = ref.current!;
-    modal.showModal();
-    return () => modal.close();
-  }, []);
-  return <dialog ref={ref} className="inspector" aria-label={title} onCancel={close}>
-    <div className="panel-head"><h2>{title}</h2><Button size="icon" variant="secondary" aria-label="Close" onClick={close}><X size={18} /></Button></div>
-    {children}
-  </dialog>;
-}
+type PanelId = "Connection" | "PC mode" | "Power" | "OpenRGB" | "Lan Mouse";
 
-function Activity() {
+const PANEL_COPY: Record<PanelId, string> = {
+  Connection: "SSH over Tailscale, and what the PC is doing.",
+  "PC mode": "Switch the PC between dev work and games.",
+  Power: "Sleep, shut down, restart or wake the PC.",
+  OpenRGB: "Lighting profiles on the PC.",
+  "Lan Mouse": "Share this Mac's keyboard and mouse with the PC.",
+};
+
+/** Connection details plus the CPU and memory readings that used to sit on their own tile. */
+function ConnectionPanel() {
   const model = useOverviewModel();
   const vm = model.vm;
-  return <>
-    <ConnectionAccordion model={model} />
-    {vm && <Tile title="Recent activity">
-      <p>{vm.cores} cores · {vm.memUsedGb} of {vm.memTotalGb} GB RAM used</p>
-      {vm.loadSeries.length >= 2 ? <div className="h-32"><AreaChart values={vm.loadSeries} /></div> : <p>Collecting CPU samples…</p>}
-    </Tile>}
-  </>;
+  return (
+    <div className="flex flex-col gap-3">
+      <ConnectionAccordion model={model} />
+      {vm && (
+        <section aria-label="Recent activity" className="flex flex-col gap-2 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold">Recent activity</span>
+            <span className="text-xs tabular-nums text-[var(--text-secondary)]">
+              <SwapText value={`CPU ${vm.cpu}%`} />
+            </span>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)]">{vm.cores} cores · {vm.memUsedGb} of {vm.memTotalGb} GB RAM used</p>
+          {vm.loadSeries.length >= 2
+            ? <div className="h-28 text-[var(--text-primary)]"><AreaChart values={vm.loadSeries} /></div>
+            : <p className="text-xs text-[var(--text-secondary)]">Collecting CPU samples…</p>}
+        </section>
+      )}
+    </div>
+  );
 }
 
 export function OverviewView() {
@@ -53,66 +65,164 @@ export function OverviewView() {
   const pc = hostKind(host) === "pc";
   const online = state === "ok";
   const modeControl = useGamingMode();
-  const { gaming, stopping } = modeControl;
-  const mode = stopping ? "Stopping…" : gaming ? "Game requested" : online ? "WSL online" : "Unknown";
+  const { gaming, stopping, step } = modeControl;
   const go = useNavigate();
-  const [panel, setPanel] = useState<string | null>(null);
+  const toast = useToast();
+  const [panel, setPanel] = useState<PanelId | null>(null);
   const snapshot = useVmSnapshot(online);
   const data = online && snapshot.data?.reachable ? snapshot.data : null;
   const vm = data?.health;
   const disk = vm && vm.diskTotalGb > 0 ? vm : null;
+  const diskLoading = online && snapshot.isPending;
   const target = { host: host.host.trim(), user: host.user.trim() };
-  const { data: review } = useQuery({
+  const review = useQuery({
     queryKey: ["weekly-cleanup-review", target.host, target.user],
     queryFn: () => window.api.getWeeklyCleanupReview({ target }),
     enabled: pc && state !== "empty", retry: false, refetchInterval: 60_000,
   });
-  const candidates = review?.caches.filter(c => c.state === "measured" && c.bytes > 0).length;
-  const quick = [
-    { icon: Power, name: "Power", hint: "Power and wake controls" },
-    { icon: Rainbow, name: "OpenRGB", hint: "Lighting profiles" },
-    { icon: Mouse, name: "Lan Mouse", hint: "Keyboard and mouse" },
-  ];
-  const metrics = [
-    { icon: ShieldCheck, name: "SSH", value: state === "empty" ? "Not set up" : data?.latencyMs != null ? data.latencyMs + " ms" : connectionLabels[state], onClick: () => state === "ok" ? setPanel("Connection") : go("settings") },
-    { icon: Cpu, name: "CPU", value: vm ? vm.cpu + "%" : "—", onClick: () => setPanel("Activity") },
-    { icon: HardDrive, name: pc ? "WSL disk" : "Disk", value: disk ? Math.round(disk.diskUsedGb / disk.diskTotalGb * 100) + "%" : "—", onClick: () => go("storage") },
-    { icon: Monitor, name: pc ? "PC mode" : "Host", value: state === "empty" ? "Add a host" : pc ? mode : host.name, onClick: () => pc ? setPanel("PC mode") : go("settings") },
-  ];
-  return <div className="page-scroll home">
-    <div className="home-first">
-      <Projects compact />
-      <section className="cleanup-card">
-        <div className="panel-head"><h2>Cleanup</h2><HardDrive size={23} /></div>
-        <strong>{disk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free" : state === "empty" ? "Local storage" : "Space unknown"}</strong>
-        {disk ? <>
-          <p>{formatDiskGb(disk.diskTotalGb)} total {pc ? "in WSL" : ""}</p>
-          <meter aria-label="Disk used or reserved" value={disk.diskUsedGb} max={disk.diskTotalGb} />
-        </> : <>
-          <p>{online ? "Waiting for a disk reading." : state === "empty" ? "Free space in WSL shows here once your PC is added." : "Open storage to review available disks."}</p>
-          <div className={"meter-ghost" + (online ? " meter-ghost-busy" : "")} aria-hidden><span /></div>
-        </>}
-        <div className="cleanup-review">
-          <span>{review && pc ? candidates + " caches to review" : pc ? "Review WSL caches" : "Review disk usage"}</span>
-          <small>{review && pc ? "Last review " + lastReading(review.at) : "Nothing is deleted automatically."}</small>
+  const lanMouse = useLanMouse();
+  const candidates = review.data?.caches.filter((c) => c.state === "measured" && c.bytes > 0).length;
+
+  // Gaming mode can finish after its panel is closed: report the outcome in a toast.
+  const lastStep = useRef(step.kind);
+  useEffect(() => {
+    const before = lastStep.current;
+    lastStep.current = step.kind;
+    if (before !== "working") return;
+    if (step.kind === "idle" && (stopping || gaming)) toast.success(`Gaming mode started on ${host.name}`, { description: "WSL and Lan Mouse are stopping. The PC goes offline shortly." });
+    else if (step.kind === "error" && panel !== "PC mode") toast.error("Gaming mode didn't start", { description: step.message, action: { label: "Open PC mode", onClick: () => setPanel("PC mode") } });
+  }, [step, stopping, gaming, host.name, panel, toast]);
+
+  const modeLabel = stopping ? "Stopping…" : gaming ? "Gaming" : online ? "Dev mode" : "Unknown";
+  const sshValue = state === "ok" ? "Connected" : state === "empty" ? "Not set up" : state === "approval" ? "Needs approval" : state === "offline" ? "No response" : connectionLabels[state];
+  const sshDetail = state === "empty" ? "Add a PC in Settings" : data?.latencyMs != null ? `${host.name} · ${data.latencyMs} ms` : host.name;
+  const lanHint = lanMouse.data?.active ? "Keyboard and mouse on the PC" : lanMouse.data?.running ? "Session inactive" : "Closed on this Mac";
+
+  // Keep the last panel's content while the panel animates out.
+  const lastPanel = useRef<PanelId>("Power");
+  if (panel) lastPanel.current = panel;
+  const shown = panel ?? lastPanel.current;
+
+  const close = () => {
+    setPanel(null);
+    if (modeControl.step.kind !== "working") modeControl.setStep({ kind: "idle" });
+  };
+
+  return (
+    <div className="page-scroll home">
+      <h1 className="page-title">Home</h1>
+      <div className="home-first">
+        <Projects />
+        <section className="cleanup-card" aria-labelledby="home-cleanup-title">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="home-cleanup-title" className="home-heading !text-white">Cleanup</h2>
+            <HardDrive size={20} aria-hidden className="text-[#b8d4c7]" />
+          </div>
+          {diskLoading ? (
+            <div className="flex flex-col gap-2.5 py-1" aria-hidden>
+              <SkeletonBar width="62%" height={26} className="!bg-white/15" />
+              <SkeletonBar height={8} radius={999} className="!bg-white/15" />
+              <SkeletonBar width="45%" height={10} className="!bg-white/15" />
+            </div>
+          ) : (
+            <>
+              <strong className="cleanup-hero">
+                <SwapText value={disk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free" : state === "empty" ? "Local storage" : "Space unknown"} />
+              </strong>
+              {disk ? <>
+                <Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="#aae9ba" track="#ffffff26" height={8} />
+                <p><SwapText value={`${formatDiskGb(disk.diskUsedGb)} of ${formatDiskGb(disk.diskTotalGb)} used${pc ? " in WSL" : ""}`} /></p>
+              </> : <>
+                <div className="meter-ghost" aria-hidden><span /></div>
+                <p>{online ? "Waiting for a disk reading." : state === "empty" ? "Free space in WSL shows here once your PC is added." : "Open Cleanup to review available disks."}</p>
+              </>}
+            </>
+          )}
+          <div className="cleanup-review">
+            {pc && review.isLoading ? (
+              <span className="flex flex-col gap-1.5" aria-hidden>
+                <SkeletonBar width="55%" height={11} className="!bg-white/15" />
+                <SkeletonBar width="40%" height={9} className="!bg-white/15" />
+              </span>
+            ) : <>
+              <span>{review.data && pc ? `${candidates} ${candidates === 1 ? "cache" : "caches"} to review` : pc ? "Review WSL caches" : "Review disk usage"}</span>
+              <small>{review.data && pc ? "Last review " + lastReading(review.data.at) : "Nothing is deleted automatically."}</small>
+            </>}
+          </div>
+          <button type="button" className="cleanup-cta ui-pressable" onClick={() => go("storage")}>
+            Review space <ArrowUpRight size={15} aria-hidden />
+          </button>
+        </section>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
+        <StatusTile
+          icon={<ShieldCheck aria-hidden />}
+          label="SSH connection"
+          value={sshValue}
+          detail={sshDetail}
+          loading={state === "checking"}
+          title={state === "empty" ? "Open Settings" : "Connection details"}
+          onClick={() => (state === "empty" ? go("settings") : setPanel("Connection"))}
+        />
+        <StatusTile
+          icon={<HardDrive aria-hidden />}
+          label={pc ? "WSL disk" : "Disk"}
+          value={disk ? `${formatDiskGb(disk.diskTotalGb - disk.diskUsedGb)} free` : online ? "No reading" : "—"}
+          detail={disk ? `${formatDiskGb(disk.diskTotalGb)} total · ${Math.round((disk.diskUsedGb / disk.diskTotalGb) * 100)}% used` : "Open Cleanup"}
+          loading={diskLoading || state === "checking"}
+          title="Open Cleanup"
+          onClick={() => go("storage")}
+        />
+        {pc ? (
+          <StatusTile
+            icon={<Monitor aria-hidden />}
+            label="PC mode"
+            value={modeLabel}
+            detail={gaming ? "SSH is off until the PC restarts" : stopping ? "The PC goes offline shortly" : "Gaming mode frees memory"}
+            loading={state === "checking"}
+            title="PC mode"
+            onClick={() => setPanel("PC mode")}
+          />
+        ) : (
+          <StatusTile
+            icon={<Gauge aria-hidden />}
+            label="Host"
+            value={state === "empty" ? "Add a host" : host.name}
+            detail={vm ? `CPU ${vm.cpu}% · ${vm.cores} cores` : "Connection settings"}
+            loading={state === "checking"}
+            title={state === "empty" ? "Open Settings" : "Connection details"}
+            onClick={() => (state === "empty" ? go("settings") : setPanel("Connection"))}
+          />
+        )}
+      </div>
+
+      <section className="flex flex-col gap-3" aria-labelledby="home-shortcuts-title">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="home-shortcuts-title" className="home-heading">Shortcuts</h2>
+          {vm && <small className="text-xs text-[var(--text-secondary)]">Updated {lastReading(snapshot.dataUpdatedAt)}</small>}
         </div>
-        <Button variant="secondary" onClick={() => go("storage")}>Review storage <ArrowUpRight size={16} /></Button>
+        {pc ? (
+          <div className="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
+            <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" onClick={() => setPanel("Power")} />
+            <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tone="amber" onClick={() => setPanel("OpenRGB")} />
+            <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tone="blue" onClick={() => setPanel("Lan Mouse")} />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[var(--hairline)] px-4 py-3">
+            <p className="text-[13px] text-[var(--text-secondary)]">Power, RGB and Lan Mouse work with a Windows PC.</p>
+            <Button size="sm" variant="primary" onClick={() => go("settings")}>Add a PC</Button>
+          </div>
+        )}
       </section>
+
+      <Panel title={shown} description={PANEL_COPY[shown]} open={panel !== null} onClose={close}>
+        {shown === "Power" && <PowerControls />}
+        {shown === "PC mode" && <GamingModeCard control={modeControl} />}
+        {shown === "OpenRGB" && (window.api.platform === "win32" ? <RgbCard index={0} /> : <RgbRemoteCard index={0} />)}
+        {shown === "Lan Mouse" && <LanMouseQuick />}
+        {shown === "Connection" && <ConnectionPanel />}
+      </Panel>
     </div>
-    <div className="home-metrics">{metrics.map(({ icon: Icon, name, value, onClick }) =>
-      <button key={name} onClick={onClick}><Icon size={18} /><span>{name}</span><strong title={value}>{value}</strong><ChevronRight size={16} /></button>)}</div>
-    <section className="quick"><div className="panel-head"><h2>Shortcuts</h2>
-      {vm && <small>Updated {lastReading(snapshot.dataUpdatedAt)}</small>}</div>
-      {pc ? <div className="home-actions">{quick.map(({ icon: Icon, name, hint }) =>
-        <button key={name} onClick={() => setPanel(name)}><Icon size={22} /><span>{name}<small>{hint}</small></span><ChevronRight size={18} /></button>)}</div>
-        : <Button variant="secondary" onClick={() => go("settings")}>Configure a PC for power, RGB and Lan Mouse</Button>}
-    </section>
-    {panel && <Inspect title={panel} close={() => { setPanel(null); if (modeControl.step.kind !== "working") modeControl.setStep({ kind: "idle" }); }}>
-      {panel === "Power" && <PowerControls />}
-      {panel === "PC mode" && <GamingModeCard control={modeControl} />}
-      {panel === "OpenRGB" && (window.api.platform === "win32" ? <RgbCard index={0} /> : <RgbRemoteCard index={0} />)}
-      {panel === "Lan Mouse" && <LanMouseQuick />}
-      {(panel === "Activity" || panel === "Connection") && <Activity />}
-    </Inspect>}
-  </div>;
+  );
 }

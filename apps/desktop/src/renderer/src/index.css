@@ -267,3 +267,20 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
 }
 .app-rail button:focus-visible, .skybar button:focus-visible, .tray button:focus-visible { outline-color:#ffbd3a !important; }
 .settings-tabs [role=tab]:focus-visible { outline-offset:-2px; }
+/* ==== Home, Dev Preview, Cleanup, Popover (agent V). One-column rows; headings in the display face.
+   Selectors are prefixed with .inset-content where they must beat `.inset-content section h2`. ==== */
+.page-title { font: 24px/1.15 Caprasimo,Georgia,serif; color: var(--forest); }
+.home-heading, .inset-content .home-heading { font: 20px/1.2 Caprasimo,Georgia,serif; color: var(--forest); }
+.home { gap: 22px; }
+.home-first { flex: none; gap: 16px; }
+.cleanup-card { padding: 22px; gap: 12px; border-radius: 18px; }
+.cleanup-card > strong.cleanup-hero { font: 26px/1.15 Caprasimo,Georgia,serif; margin-top: 6px; }
+.cleanup-card .cleanup-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 10px;
+  background: #fffefa; color: var(--forest); font-weight: 700; font-size: 13px;
+}
+.cleanup-card .cleanup-cta:hover { background: var(--glow); }
+.storage-hero { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 18px; background: var(--forest); color: white; }
+.storage-hero strong { font: 26px/1.15 Caprasimo,Georgia,serif; }
+.storage-hero small, .storage-hero p { color: #d8f1e0; font-size: 12px; }
+.tray .tray-meter { margin-top: 4px; }

@@ -1,34 +1,45 @@
-import { RefreshCw } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useNavigate } from "@/lib/nav-context";
-import { Button } from "./motion/button/base";
+import { Button } from "@/components/controls";
+import { ResultLine } from "@/components/ui";
 import { useProjectsModel } from "./projects/model";
-import { GhostState } from "./projects/GhostState";
-import { ProjectList, StateSwap, statusText, visibleProjects } from "./projects/parts";
+import { ProjectList, ProjectsState, ScanButton, StateSwap, statusText, useScanAction, visibleProjects } from "./projects/parts";
 import "./projects/projects.css";
 
-export function Projects({ compact = false }: { compact?: boolean }) {
+/**
+ * Home's "Running projects": the first three renderers as rows (icon, name, branch, port,
+ * Open preview), with Scan WSL and a link to the full Dev Preview list.
+ * The full page lives in DevPreviewView.
+ */
+export function Projects() {
   const go = useNavigate();
   const model = useProjectsModel(() => go("settings"));
+  const scan = useScanAction(model);
   const { phase } = model;
   const projects = phase.kind === "ready" ? phase.projects : [];
 
-  return <section className={"projects" + (compact ? " projects-compact" : "")} aria-label="Running projects">
-    <div className="panel-head">
-      <h2>{compact ? "Running projects" : "Dev Preview"}</h2>
-      <Button size="sm" variant="secondary" onClick={model.rescan} disabled={!model.canScan}>
-        <RefreshCw size={14} className={model.scanning ? "animate-spin" : ""} />{model.scanning ? "Scanning…" : "Scan WSL"}
-      </Button>
-    </div>
-    {!compact && <p>Open a renderer in its own Mac window. Hot reload stays with that project. Main and preload scripts stay off the Mac.</p>}
-    <p className="sr-only" role="status">{statusText(model)}</p>
-    <StateSwap phase={phase}>
-      {phase.kind === "ready"
-        ? <ProjectList projects={visibleProjects(phase.projects, compact)} model={model} compact={compact} />
-        : <GhostState model={model} compact={compact} />}
-    </StateSwap>
-    <div className="project-foot">
-      <small role="status">{model.footnote}</small>
-      {compact && projects.length > 3 && <button onClick={() => go("devPreview")}>View all {projects.length} projects</button>}
-    </div>
-  </section>;
+  return (
+    <section className="flex min-w-0 flex-col gap-3" aria-labelledby="running-projects-title">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="running-projects-title" className="home-heading">Running projects</h2>
+        <div className="flex items-center gap-2">
+          {projects.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => go("devPreview")}>
+              {projects.length > 3 ? `View all ${projects.length}` : "View all"}
+              <ChevronRight size={13} aria-hidden />
+            </Button>
+          )}
+          <ScanButton model={model} scan={scan} variant="outline" />
+        </div>
+      </div>
+      <p className="sr-only" role="status">{statusText(model)}</p>
+      <StateSwap phase={phase}>
+        {phase.kind === "ready"
+          ? <ProjectList projects={visibleProjects(phase.projects, true)} model={model} variant="home" />
+          : <ProjectsState model={model} rows={3} variant="home" scan={scan} />}
+      </StateSwap>
+      {/* Only errors from a manual scan; success is already visible in the list. */}
+      <ResultLine className="empty:hidden" state={scan.state === "error" ? "error" : "idle"} message={scan.message} />
+    </section>
+  );
 }
