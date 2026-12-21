@@ -6,13 +6,13 @@ import { createWorkModeHostWatch } from "./workModeHostWatch";
 import { createWorkModeReadinessCheck } from "./workModeReadiness";
 import { createPcModeSelectionStore, readBoundedModeRecord } from "./pcModeSelection";
 import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiagnostic";
+import { decodeWslListing } from "./wslListing";
 
 function listRunningWsl(): Promise<string> {
   const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "wsl.exe");
   return new Promise((resolve, reject) => {
-    execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output, stderr) => {
-      if (error || stderr.length) reject(error ?? new Error("WSL inventory unavailable"));
-      else resolve(output.includes(0) ? output.toString("utf16le") : output.toString("utf8"));
+    execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output) => {
+      try { resolve(decodeWslListing(error, output)); } catch (failure) { reject(failure); }
     });
   });
 }
