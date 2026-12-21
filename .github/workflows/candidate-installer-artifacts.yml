@@ -1,0 +1,158 @@
+name: Draft candidate installer artifacts
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candidate-installer-artifacts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  VERSION: 0.4.3-rc.0
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'Eliezir/elsewhere' &&
+      github.event.pull_request.base.repo.id == github.event.repository.id &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.event.pull_request.head.ref == 'elsewhere/rc-ci-candidate-5250d472' &&
+      github.event.pull_request.draft == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate commit
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test
+      - run: python3 -B -m unittest discover -s scripts/phone-presence
+
+  windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate commit
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run workMode pcMode idleSleepPreview cleanupPreview localAppCache openRgb wakeConnection wakeReconnect pcPresence weeklyCleanup trustedAppFrame rgbAutomation rgbRelay rgbRemoteClient devPreview nav.test
+      - name: Set the artifact-only test version
+        shell: bash
+        run: npm pkg set version="$VERSION" --prefix apps/desktop
+      - run: pnpm --filter @vmc/desktop package:win
+      - name: Record Windows installer checksum and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/desktop/release
+          sha256sum "Elsewhere-$VERSION-x64.exe" > SHA256SUMS-windows.txt
+          printf '%s\n' "$CANDIDATE_SHA" > CANDIDATE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elsewhere-${{ env.VERSION }}-windows-installers
+          path: |
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.exe
+            apps/desktop/release/SHA256SUMS-windows.txt
+            apps/desktop/release/CANDIDATE-COMMIT.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  macos:
+    needs: verify
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate commit
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - name: Set the artifact-only test version
+        run: npm pkg set version="$VERSION" --prefix apps/desktop
+      - run: pnpm --filter @vmc/desktop package
+      - name: Record Mac installer checksums and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/desktop/release
+          shasum -a 256 "Elsewhere-$VERSION-arm64.dmg" "Elsewhere-$VERSION-arm64.zip" \
+            "Elsewhere-$VERSION-x64.dmg" "Elsewhere-$VERSION-x64.zip" > SHA256SUMS-macos.txt
+          printf '%s\n' "$CANDIDATE_SHA" > CANDIDATE-COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elsewhere-${{ env.VERSION }}-macos-installers
+          path: |
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-arm64.dmg
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-arm64.zip
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.dmg
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.zip
+            apps/desktop/release/SHA256SUMS-macos.txt
+            apps/desktop/release/CANDIDATE-COMMIT.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify-installers:
+    needs: [verify, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elsewhere-${{ env.VERSION }}-windows-installers
+          path: installers/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: Elsewhere-${{ env.VERSION }}-macos-installers
+          path: installers/macos
+      - name: Verify all installers belong to the same candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for platform in windows macos; do
+            test "$(cat "installers/$platform/CANDIDATE-COMMIT.txt")" = "$CANDIDATE_SHA"
+          done
+          for installer in \
+            "installers/windows/Elsewhere-$VERSION-x64.exe" \
+            "installers/macos/Elsewhere-$VERSION-arm64.dmg" \
+            "installers/macos/Elsewhere-$VERSION-arm64.zip" \
+            "installers/macos/Elsewhere-$VERSION-x64.dmg" \
+            "installers/macos/Elsewhere-$VERSION-x64.zip"; do
+            [[ -f "$installer" && ! -L "$installer" && -s "$installer" ]]
+          done
+          (cd installers/windows && sha256sum -c SHA256SUMS-windows.txt)
+          (cd installers/macos && sha256sum -c SHA256SUMS-macos.txt)
+          printf 'Verified installers from %s (test build %s). These are not a GitHub release.\n' "$CANDIDATE_SHA" "$VERSION"
