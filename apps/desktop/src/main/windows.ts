@@ -32,7 +32,7 @@ export function createMainWindow(opaque: boolean): BrowserWindow {
     minHeight: 600,
     show: false,
     titleBarStyle: IS_MAC ? "hiddenInset" : "hidden",
-    ...(IS_MAC ? { trafficLightPosition: { x: 16, y: 18 } } : { titleBarOverlay: { color: "#10392f", symbolColor: "#d8cffb", height: 52 } }),
+    ...(IS_MAC ? { trafficLightPosition: { x: 22, y: 31 } } : { titleBarOverlay: { color: "#10392f", symbolColor: "#d8cffb", height: 52 } }),
     backgroundColor: opaque || !IS_MAC ? "#10392f" : "#00000000",
     vibrancy: opaque || !IS_MAC ? undefined : "under-window",
     visualEffectState: "active",
