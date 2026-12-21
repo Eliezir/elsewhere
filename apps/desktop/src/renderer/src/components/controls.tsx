@@ -123,7 +123,7 @@ export function SliderRow({ label, hint, value, min = 0, max = 100, unit = "%", 
         className="mt-2.5"
       >
         <Slider.Control className="flex h-5 w-full items-center">
-          <Slider.Track className="h-1.5 w-full rounded-full bg-white/10">
+          <Slider.Track className="h-1.5 w-full rounded-full bg-[var(--inset)]">
             <Slider.Indicator className="rounded-full bg-[var(--accent)]" />
             <Slider.Thumb className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-200 hover:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.25)] focus-visible:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.4)]" />
           </Slider.Track>
@@ -207,7 +207,8 @@ function ButtonLayer({ active, children, reduce }: { active: boolean; children: 
       className="col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit] whitespace-nowrap"
       initial={false}
       animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: reduce ? 0 : 4 }}
-      transition={reduce ? TRANSITION_REDUCED : active ? TRANSITION_STANDARD : TRANSITION_FAST}
+      // The entering label waits for the leaving one (120 ms) so the two never read on top of each other.
+      transition={reduce ? TRANSITION_REDUCED : active ? { ...TRANSITION_STANDARD, delay: 0.1 } : TRANSITION_FAST}
     >
       {children}
     </motion.span>
