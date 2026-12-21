@@ -561,10 +561,6 @@ export function StorageView() {
   const ordered = [...hosts].sort((a, b) => Number(b.id === active) - Number(a.id === active));
   return (
     <div className="page-scroll flex flex-col gap-8">
-      <div>
-        <h1 className="page-title">Cleanup</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">See what takes space in WSL and on this Mac. Nothing is deleted automatically.</p>
-      </div>
       {!hasPc && <AddPcRow />}
       {ordered.map((profile) => (
         <RemoteHost key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} pc={hostKind(profile) === "pc"} selected={active === profile.id} repos={profile.vmRepos} many={hosts.length > 1} />

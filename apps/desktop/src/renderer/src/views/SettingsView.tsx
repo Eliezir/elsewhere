@@ -182,10 +182,13 @@ function ConnectionTab() {
   const tsSwitchLabel = tsNeedsLogin ? "Sign in to your tailnet" : "Connected to your tailnet";
 
   return (
-    <Section title="Connection" action={<StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>}>
+    <Section title="Connection" titleHidden>
       <div className="flex flex-col gap-4 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] px-4 py-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{active.name || host}</div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{active.name || host}</div>
+            <StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>
+          </div>
           <div className="shrink-0 font-mono text-[11px] text-[var(--text-secondary)]">
             {hostKind(active) === "pc" ? "PC" : "VM"} / Tailscale {tailscaleLabel}
           </div>
@@ -317,7 +320,7 @@ function ConnectionTab() {
 
 function PeripheralsTab() {
   return (
-    <Section title="PC & peripherals">
+    <Section title="PC & peripherals" titleHidden>
       {window.api.platform === "win32" && <PcModeRow />}
       <ShutdownRow />
       {window.api.platform === "win32" && <RgbRow />}
@@ -388,7 +391,7 @@ function NotificationsTab() {
   const host = useHostName();
   const [settings, update] = useSettings();
   return (
-    <Section title="Notifications">
+    <Section title="Notifications" titleHidden>
       <SettingsRow
         icon={<WifiOff />}
         title={`${host} unreachable`}
@@ -427,7 +430,7 @@ function AppearanceTab() {
   const [settings, update] = useSettings();
   const reset = useAction(async () => update(DEFAULT_SETTINGS), { successMessage: "Settings reset." });
   return (
-    <Section title="Appearance">
+    <Section title="Appearance" titleHidden>
       <SettingsRow
         icon={<LogIn />}
         title="Start at login"

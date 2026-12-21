@@ -37,6 +37,8 @@ export function ExpandableRow({ icon, title, description, actionLabel, control, 
   return (
     <SettingsRow
       id={id}
+      // No grid gap: it would leave space under a closed row. The footer and panel bring their own.
+      className="gap-y-0"
       icon={icon}
       title={title}
       description={description}
@@ -58,8 +60,7 @@ export function ExpandableRow({ icon, title, description, actionLabel, control, 
         </>
       }
     >
-      {/* -mt cancels the row's grid gap while closed; the panel adds it back when open. */}
-      <div className="-mt-2.5">
+      <div>
         {footer ? <div className="mt-2.5">{footer}</div> : null}
         <Collapse open={open} id={panelId} role="region" aria-label={typeof title === "string" ? title : actionLabel}>
           <div className="mt-3.5 border-t border-[var(--hairline)] pb-1 pt-3.5">{children}</div>

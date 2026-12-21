@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 export interface SectionProps {
   /** Heading, in the serif display face. */
   title: ReactNode;
+  /** Keep the title for screen readers only, when a tab or breadcrumb already shows it. */
+  titleHidden?: boolean;
   /** One line under the heading. */
   description?: ReactNode;
   /** Right side of the heading line: a badge, a button, a status pill. */
@@ -20,9 +22,17 @@ export interface SectionProps {
  * A titled group in the one-column settings layout: heading (+ description and right action),
  * then a stack of white rows 8 px apart.
  */
-export function Section({ title, description, action, level = 2, children, className, id }: SectionProps) {
+export function Section({ title, titleHidden = false, description, action, level = 2, children, className, id }: SectionProps) {
   const headingId = useId();
   const Heading = level === 3 ? "h3" : "h2";
+  if (titleHidden) {
+    return (
+      <section id={id} aria-labelledby={headingId} className={cn("flex flex-col gap-2", className)}>
+        <Heading id={headingId} className="sr-only">{title}</Heading>
+        {children}
+      </section>
+    );
+  }
   return (
     <section id={id} aria-labelledby={headingId} className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-start justify-between gap-4">

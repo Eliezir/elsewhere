@@ -110,7 +110,6 @@ export function OverviewView() {
 
   return (
     <div className="page-scroll home">
-      <h1 className="page-title">Home</h1>
       <div className="home-first">
         <Projects />
         <section className="cleanup-card" aria-labelledby="home-cleanup-title">

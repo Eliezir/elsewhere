@@ -122,7 +122,7 @@ button:enabled, select { cursor: pointer; }
 .sky-pause { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sky-pause:focus-visible { width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 12px; border-radius: 10px; background: #0b2b24de; font-size: 13px; font-weight: 650; }
 .skybar strong { font-size: 20px; font-weight: 800; }
-.skybar > span { font-weight: 650; white-space: nowrap; }
+.skybar > span, .skybar > h1 { font-weight: 650; white-space: nowrap; }
 .skybar > img { border-radius: 10px; }
 .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#b8d4c7; flex:none; }
 .dot.ok { background:#aae9ba; }

@@ -41,10 +41,7 @@ export function DevPreviewView() {
   return (
     <div className="page-scroll flex flex-col gap-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="page-title">Dev Preview</h1>
-          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Projects running in WSL. Each one opens in its own Mac window.</p>
-        </div>
+        <p className="min-w-0 self-center text-[13px] text-[var(--text-secondary)]">Projects running in WSL. Each one opens in its own Mac window.</p>
         <div className="flex flex-col items-end gap-1.5">
           <ScanButton model={model} scan={scan} />
           <ResultLine className="max-w-[320px] text-right empty:hidden" state={scan.state} message={scan.message} />

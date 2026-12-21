@@ -10,7 +10,8 @@ export function TopBar({ active }: { active: NavId }) {
     <AnimatedSidebarTrigger className="no-drag" title="Toggle sidebar"><PanelLeft size={19} /></AnimatedSidebarTrigger>
     <img src={mark} alt="" className="size-10" />
     <strong>Elsewhere</strong><span aria-hidden> / </span>
-    <span>{NAV_ITEMS.find(n => n.id === active)?.label}</span>
+    {/* The page title: pages do not repeat it. */}
+    <h1>{NAV_ITEMS.find(n => n.id === active)?.label}</h1>
     <span className="sky-space" aria-hidden />
     <button className="sky-pause no-drag" aria-pressed={paused} onClick={() => setPaused(!paused)}>Pause sky animation</button>
   </header>;
