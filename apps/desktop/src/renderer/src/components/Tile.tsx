@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { NavId } from "@/lib/nav";
 import { useNavigate } from "@/lib/nav-context";
 
@@ -19,11 +19,21 @@ const TONE = {
   light: "bg-[oklch(0.5_0.2_290/0.2)]",
 } as const;
 
+/** Tiles fade up the first time they appear in a session, not on every visit to their page. */
+const seenTiles = new Set<string>();
+
+function useFirstAppearance(key: string): boolean {
+  const [first] = useState(() => !seenTiles.has(key));
+  useEffect(() => { seenTiles.add(key); }, [key]);
+  return first;
+}
+
 export function Tile({ title, icon, action, children, className = "", tone = "dark", index = 0, to }: TileProps) {
   const go = useNavigate();
+  const first = useFirstAppearance(`${title ?? ""}:${index}`);
   return (
     <motion.section
-      initial={{ opacity: 0, y: 10 }}
+      initial={first ? { opacity: 0, y: 10 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: "easeOut", delay: index * 0.05 }}
       className={`flex min-h-0 flex-col rounded-[22px] border border-[var(--hairline)] p-4 shadow-[inset_0_1px_0_oklch(1_0_0/0.06)] ${TONE[tone]} ${className}`}

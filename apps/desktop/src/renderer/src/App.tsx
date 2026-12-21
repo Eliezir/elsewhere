@@ -2,7 +2,8 @@ import { AnimatedSidebarProvider } from "@/components/motion/animated-sidebar";
 import { Sidebar } from "@/components/Sidebar";
 import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
-import { MotionConfig } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
+import { EASE_OUT } from "@/lib/ease";
 import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { isNavId, type NavId } from "@/lib/nav";
@@ -52,7 +53,10 @@ function MainWindow() {
         <div className="flex min-h-0 flex-1">
           <Sidebar active={active} />
           <main className="inset-content" key={active === "settings" ? active : profileKey(activeOf(settings))}>
-            {VIEWS[active]}
+            <motion.div key={active} className="page-motion"
+              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
+              {VIEWS[active]}
+            </motion.div>
           </main>
         </div>
       </AnimatedSidebarProvider>

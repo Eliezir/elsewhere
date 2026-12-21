@@ -1,0 +1,18 @@
+/* Running-projects panel: states fill the panel; motion uses transform and opacity only. */
+.page-scroll > .projects:only-child { min-height: 100%; }
+.state-swap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.state-layer { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.state-layer > * { flex: 1; }
+.state-layer > .project-list { flex: 0 0 auto; }
+
+/* Placeholder project rows behind a state card */
+.ghost-list { display: grid; gap: 10px; }
+.ghost-list li { display: grid; grid-template-columns: 46px minmax(0, 1fr) 44px 108px; align-items: center; gap: 12px; min-height: 78px; padding: 14px; border: 1px dashed #c3d4c9; border-radius: 14px; }
+.ghost-list div { display: grid; gap: 8px; }
+.ghost-list .g-mono { height: 46px; border-radius: 11px; }
+.ghost-list .g-btn { display: block; height: 34px; border-radius: 10px; border: 1px dashed #c3d4c9; }
+.ghosts-error .ghost-list li, .ghosts-error .ghost-list .g-btn { border-color: #e7b9ad; }
+
+@media (max-width: 1050px) {
+  .ghost-list li { grid-template-columns: 38px minmax(0, 1fr) 36px 84px; }
+}

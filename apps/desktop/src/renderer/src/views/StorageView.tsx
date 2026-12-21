@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
+import { FolderGhosts, StateCard } from "@/components/StateCard";
+import { AlertTriangle, HardDrive, PlugZap } from "lucide-react";
+import { useNavigate } from "@/lib/nav-context";
 import { useHostStorage, useMacStorage } from "@/data/hooks";
 import { formatBytes } from "@/lib/format";
 import { activeOf, enabledProfiles, hostKind } from "@/lib/hosts";
@@ -57,9 +60,16 @@ function HostCard({ id, name, index, query, cleanup }: CardProps) {
       }
     >
       {data && !data.reachable ? (
-        <p className="text-xs text-[var(--text-secondary)]">{data.error}</p>
+        <StateCard tone="error" icon={AlertTriangle} narrow className="ghosts-compact" ghosts={<FolderGhosts />}
+          title={`Couldn't measure ${name}`} body={data.error ?? "The host did not answer."}
+          action={{ label: "Rescan", run: () => void query.refetch() }} />
+      ) : query.isError ? (
+        <StateCard tone="error" icon={AlertTriangle} narrow className="ghosts-compact" ghosts={<FolderGhosts />}
+          title={`Couldn't measure ${name}`} body="The folder scan stopped before it finished."
+          action={{ label: "Rescan", run: () => void query.refetch() }} />
       ) : query.isPending || !data ? (
-        <p className="text-xs text-[var(--text-muted)]">Measuring folders, this takes a moment…</p>
+        <StateCard tone="wait" icon={HardDrive} narrow className="ghosts-compact" ghosts={<FolderGhosts />}
+          title="Measuring folders" body="Sizing the largest folders. This takes a moment." />
       ) : (
         <>
           <div className="mb-3">
@@ -294,16 +304,33 @@ function RemoteCard({ id, name, host, user, index, pc, selected, repos }: {
   ) : undefined} />;
 }
 
+function AddPcCard() {
+  const go = useNavigate();
+  return (
+    <Tile title="WSL caches" index={1}>
+      <StateCard tone="setup" icon={PlugZap} narrow className="ghosts-compact" ghosts={<FolderGhosts rows={4} />}
+        title="Add your PC" body="Review npm, pip and node-gyp caches in WSL once Elsewhere can reach your PC over SSH."
+        action={{ label: "Add a PC", run: () => go("settings") }} />
+    </Tile>
+  );
+}
+
 export function StorageView() {
   const [settings] = useSettings();
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
+  const hasPc = hosts.some((profile) => hostKind(profile) === "pc");
   return (
-    <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 lg:grid-cols-2">
+    <div className="page-scroll cleanup-page">
+      <div className="panel-head"><h2>Cleanup</h2></div>
+      <p className="page-intro">See what takes space on this Mac and in WSL. Nothing is deleted automatically.</p>
+      <div className="grid auto-rows-min grid-cols-1 gap-3 lg:grid-cols-2">
       {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacCard />}
+      {!hasPc && <AddPcCard />}
       {hosts.map((profile, index) => (
         <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} selected={activeOf(settings).id === profile.id} repos={profile.vmRepos} />
       ))}
       <CleanupRehearsal />
+      </div>
     </div>
   );
 }
