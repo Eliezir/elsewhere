@@ -94,4 +94,36 @@ describe("local OpenRGB settings control", () => {
     expect(mac.pick).not.toHaveBeenCalled();
     expect(mac.run).not.toHaveBeenCalled();
   });
+
+  it("remembers chosen files and validates them again after a restart", async () => {
+    let saved: unknown = null;
+    const store = { load: async () => saved, save: vi.fn(async (selection: unknown) => { saved = selection; }) };
+    const deps = {
+      platform: "win32", pick: async (kind: RgbPickTarget) => PATH[kind] as string | null, store,
+      inspect: async () => ({ isFile: () => true, isSymbolicLink: () => false }),
+      canonical: async (path: string) => path, run: vi.fn(async () => undefined),
+    };
+    const first = createOpenRgbControl(deps);
+    for (const kind of ["executable", "off", "restore"] as const) await first.choose(kind);
+    expect(saved).toEqual(PATH);
+
+    const restarted = createOpenRgbControl(deps);
+    expect(restarted.get().configured).toEqual({ executable: false, off: false, restore: false });
+    await restarted.restoreSaved();
+    expect(restarted.get().configured).toEqual({ executable: true, off: true, restore: true });
+    expect((await restarted.apply("off")).status).toBe("requested");
+
+    first.clear();
+    await vi.waitFor(() => expect(saved).toEqual({}));
+  });
+
+  it("drops saved files that moved, became links or are not OpenRGB files", async () => {
+    const store = { load: async () => ({ executable: String.raw`C:\Tools\other.exe`, off: PATH.off, restore: PATH.restore }), save: async () => undefined };
+    const rgb = createOpenRgbControl({
+      platform: "win32", store, run: async () => undefined, canonical: async (path: string) => path,
+      inspect: async (path: string) => ({ isFile: () => true, isSymbolicLink: () => path === PATH.restore }),
+    });
+    await rgb.restoreSaved();
+    expect(rgb.get().configured).toEqual({ executable: false, off: true, restore: false });
+  });
 });

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { lstat, realpath } from "node:fs/promises";
-import { win32 } from "node:path";
+import { lstat, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { join, win32 } from "node:path";
 import {
   RGB_ACTIONS, RGB_PICK_TARGETS, type RgbAction, type RgbPickTarget, type RgbResult, type RgbStatus,
 } from "@vmc/shared/rgb";
@@ -17,6 +17,8 @@ interface OpenRgbDependencies {
   inspect: (path: string) => Promise<FileInfo>;
   canonical: (path: string) => Promise<string>;
   run: (executable: string, args: readonly string[]) => Promise<void>;
+  /** Remembers the chosen files across restarts. Saved paths are validated again before use. */
+  store?: { load(): Promise<unknown>; save(selection: Partial<Record<RgbPickTarget, string>>): Promise<void> };
 }
 
 function isLocalPath(kind: RgbPickTarget, path: string): boolean {
@@ -76,6 +78,7 @@ export function createOpenRgbControl(deps: OpenRgbDependencies) {
       }
       selected[kind] = resolved;
       lastRequest = null;
+      void deps.store?.save({ ...selected }).catch(() => undefined);
       return result("updated");
     } catch {
       return result("invalid-selection");
@@ -89,6 +92,7 @@ export function createOpenRgbControl(deps: OpenRgbDependencies) {
     generation++;
     for (const kind of RGB_PICK_TARGETS) delete selected[kind];
     lastRequest = null;
+    void deps.store?.save({}).catch(() => undefined);
     return result("updated");
   }
 
@@ -117,17 +121,47 @@ export function createOpenRgbControl(deps: OpenRgbDependencies) {
       pending = false;
     }
   }
-  return { get, choose, clear, apply };
+  /** Loads saved files once at startup. Anything moved, linked or no longer valid is dropped. */
+  async function restoreSaved(): Promise<void> {
+    if (!supported || !deps.store) return;
+    const started = generation;
+    let saved: unknown;
+    try { saved = await deps.store.load(); } catch { return; }
+    if (!saved || typeof saved !== "object") return;
+    const found: Partial<Record<RgbPickTarget, string>> = {};
+    for (const kind of RGB_PICK_TARGETS) {
+      const path = (saved as Record<string, unknown>)[kind];
+      if (typeof path === "string") {
+        const valid = await validate(kind, path);
+        if (valid) found[kind] = valid;
+      }
+    }
+    if (found.off && found.restore && found.off.toLowerCase() === found.restore.toLowerCase()) delete found.restore;
+    // Clearing while loading wins, and a file chosen while loading is never replaced.
+    if (generation !== started) return;
+    for (const kind of RGB_PICK_TARGETS) if (selected[kind] === undefined && found[kind]) selected[kind] = found[kind];
+  }
+  return { get, choose, clear, apply, restoreSaved };
 }
 
-export function createNativeOpenRgbControl(platform: string) {
+export function createNativeOpenRgbControl(platform: string, userData: string) {
   const systemDrive = win32.parse(process.env.SystemRoot ?? "").root.toLowerCase();
-  return createOpenRgbControl({
+  const file = join(userData, "openrgb-setup.json");
+  const control = createOpenRgbControl({
     platform, inspect: lstat, canonical: realpath,
+    store: {
+      load: async () => JSON.parse(await readFile(file, "utf8")) as unknown,
+      save: async (selection) => {
+        await writeFile(file + ".tmp", JSON.stringify({ version: 1, ...selection }), { encoding: "utf8", mode: 0o600 });
+        await rename(file + ".tmp", file);
+      },
+    },
     isDriveAllowed: (path) => Boolean(systemDrive) && win32.parse(path).root.toLowerCase() === systemDrive,
     run: (exe, args) => new Promise((resolve, reject) => {
       execFile(exe, [...args], { shell: false, windowsHide: true, timeout: 15_000, maxBuffer: 64 * 1024 },
         (error) => { if (error) reject(error); else resolve(); });
     }),
   });
+  void control.restoreSaved();
+  return control;
 }

@@ -1,9 +1,8 @@
 import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance";
 import type { ProjectDependencyScanInput, ProjectDependencyScanResult } from "./projectDependencies";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
-import type { RgbAction, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
+import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
-import type { PcPresence, PcPresenceStatus } from "./pcPresence";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { WorkModeReadiness } from "./workModeReadiness";
 import type { TailscaleStatus } from "./status";
@@ -63,6 +62,8 @@ export const IPC = {
   macStorage: "storage:mac",
   rgbRelayStatus: "local:rgb:relay-status",
   rgbRelayControl: "local:rgb:relay-control",
+  rgbAwayStatus: "local:rgb:away-status",
+  rgbAwayControl: "local:rgb:away-control",
   rgbRemoteStatus: "remote:rgb:status",
   rgbRemoteControl: "remote:rgb:control",
   rgbStatus: "local:rgb:status",
@@ -72,11 +73,6 @@ export const IPC = {
   getPcModeSelection: "local:pc-mode:read",
   checkWorkModeReadiness: "local:work-mode:readiness",
   setPcModeSelection: "local:pc-mode:set",
-  pcPresenceStatus: "local:presence:read",
-  pcPresenceEnable: "local:presence:enable",
-  pcPresenceDisable: "local:presence:disable",
-  pcPresenceManual: "local:presence:manual",
-  pcPresenceCopyKey: "local:presence:copy-key",
   idleSleepPreview: "shutdown:preview",
   shutdownStatus: "shutdown:status",
   hostApp: "host:app",
@@ -141,6 +137,8 @@ export interface Api {
   controlHostApp(input: HostAppInput): Promise<HostAppResult>;
   getRgbRelayStatus(): Promise<RgbRelayStatus>;
   controlRgbRelay(input: RgbRelayRequest): Promise<RgbRelayStatus>;
+  getRgbAwayStatus(): Promise<RgbAwayStatus>;
+  controlRgbAway(input: RgbAwayRequest): Promise<RgbAwayStatus>;
   getRgbRemoteStatus(profileKey: string): Promise<RgbRemoteClientStatus>;
   controlRgbRemote(profileKey: string, input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus>;
   getRgbStatus(): Promise<RgbStatus>;
@@ -150,11 +148,6 @@ export interface Api {
   getPcModeSelection(): Promise<PcModeSelection>;
   checkWorkModeReadiness(): Promise<WorkModeReadiness>;
   setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
-  getPcPresence(): Promise<PcPresenceStatus>;
-  enablePcPresence(): Promise<PcPresenceStatus>;
-  disablePcPresence(): Promise<PcPresenceStatus>;
-  setManualPcPresence(state: PcPresence | null): Promise<PcPresenceStatus>;
-  copyPcPresenceKey(): Promise<boolean>;
   getIdleSleepPreview(input: ShutdownTarget): Promise<IdleSleepPreview>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;

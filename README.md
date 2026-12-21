@@ -22,7 +22,7 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 ## Install
 
-**For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB pairing and phone presence.
+**For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
 | Computer | Download v0.4.2 |
 | --- | --- |
@@ -74,8 +74,8 @@ If a host needs approval, open **Settings → Connection** and review the select
 | Wake the PC | [Set up local Wake-on-LAN](docs/wol/README.md) or run an existing Alexa routine yourself. **Wait for SSH** checks for reconnection. |
 | Switch to gaming | The Mac’s **PC mode** action can stop WSL and Lan Mouse. The Windows app stores its own Work, Game or Unknown preference separately. |
 | Share a keyboard and mouse | Open **Home → Lan Mouse** on the Mac. Both computers need [Lan Mouse](https://github.com/feschber/lan-mouse). |
-| Control lighting | Configure two [OpenRGB profiles](docs/OPENRGB.md) on Windows. Pair the Mac for remote control in Work Mode. Automatic lighting changes are opt-in. |
-| Check Home/Away | Set up the optional [Android presence sender](docs/PHONE-PRESENCE.md). Tailscale connectivity alone does not establish that you are home. |
+| Control lighting | Configure two [OpenRGB profiles](docs/OPENRGB.md) on Windows. Pair the Mac for remote control in Work Mode. |
+| Lights off when you leave | On Windows, enter your Mac's local name under **PC lighting** and turn on **Turn lights off when I'm away**. The PC watches for the Mac on the home network; see [OpenRGB](docs/OPENRGB.md#lights-off-when-you-leave). |
 
 The [Windows Work Mode idle check](docs/WORK-MODE-IDLE-SLEEP.md) runs in dry-run mode. It cannot put the PC to sleep. The separate idle shutdown or sleep watcher in **Settings → PC & Peripherals** can take real power actions when enabled.
 
@@ -109,7 +109,6 @@ pnpm dev
 pnpm typecheck
 pnpm lint
 pnpm test
-python3 -B -m unittest discover -s scripts/phone-presence
 pnpm build
 pnpm --filter @vmc/desktop package       # macOS
 pnpm --filter @vmc/desktop package:win   # Windows

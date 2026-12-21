@@ -1,25 +1,33 @@
+import { readFileSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
+import { lookup } from "node:dns/promises";
+import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from "electron";
 import { IPC } from "@vmc/shared";
-import { rgbPcProfileKey, type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
+import { normalizeMacName, rgbPcProfileKey, type RgbAwayRequest, type RgbAwayStatus, type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
 import { isTrustedAppMainFrame } from "../trustedAppFrame";
 import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
-import { createRgbAutomation, type RgbObservation } from "./rgbAutomation";
+import { createRgbAutomation, type RgbEligibility, type RgbObservation } from "./rgbAutomation";
+import { MAC_PROBE_MS, createMacHomeDetector, probeMacName } from "./macHome";
 import { createRgbRelay, rgbOrigin } from "./rgbRelay";
 import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
 import { getForwardConfig, onForwardProfileChange } from "./forwardLoop";
 
-const REASONS = {
-  disabled: "Automatic lighting is off.",
-  "manual-override": "A manual lighting request is holding the current setting.",
-  "not-work-mode": "Windows is not in confirmed Work Mode.",
-  "mac-connected": "The paired Mac session is connected.",
-  "connection-unknown": "An authenticated Mac disconnect has not been confirmed.",
-  "input-unverified": "Windows interactive input could not be verified.",
-  "waiting-for-idle": "Waiting for ten minutes without local Windows input.",
-  "already-requested": "OpenRGB already received Lights Off for this disconnected session.",
-  "request-failed": "OpenRGB could not confirm the request.",
-  ready: "Waiting for a fresh activity check.",
+const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | "no-mac" | "no-setup", string> = {
+  disabled: "Lights off when away is turned off.",
+  "no-mac": "Enter your Mac's name to detect when you leave.",
+  "no-setup": "Choose OpenRGB and both profiles first.",
+  "manual-override": "You changed the lights by hand. Automatic Lights Off resumes the next time you leave.",
+  "game-mode": "Game Mode keeps the lights as they are.",
+  "mac-connected": "A paired Mac is controlling the lights.",
+  "at-home": "Your Mac is home. The lights stay as they are.",
+  "presence-unknown": "Checking whether your Mac is home…",
+  "input-unverified": "Windows input could not be checked, so the lights stay as they are.",
+  "waiting-for-idle": "Your Mac is away. Lights go off after ten minutes without anyone using this PC.",
+  "already-requested": "Lights Off was sent while you're away.",
+  "request-failed": "OpenRGB did not confirm Lights Off. It won't retry until you leave again.",
+  ready: "Your Mac is away and this PC is idle. Sending Lights Off…",
 };
 type Control = ReturnType<typeof createNativeOpenRgbControl>;
 type Store = ReturnType<typeof createPcModeSelectionStore>;
@@ -36,16 +44,39 @@ function localIdleSeconds(): number | null {
   }
 }
 
-export function registerNativeRgbRelay(rgb: Control, pcMode: Store) {
-  let enabled = false;
-  let manualOverride = false;
+interface AwaySettings { enabled: boolean; macName: string }
+function loadAwaySettings(file: string): AwaySettings {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (raw && typeof raw === "object") {
+      const value = raw as Record<string, unknown>;
+      const macName = normalizeMacName(value.macName) ?? "";
+      return { enabled: value.enabled === true, macName };
+    }
+  } catch { /* No saved settings yet. */ }
+  return { enabled: false, macName: "" };
+}
+
+export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: string) {
+  const settingsFile = join(userData, "rgb-away.json");
+  const settings = loadAwaySettings(settingsFile);
+  const detector = createMacHomeDetector();
+  let overrideGeneration: number | null = null;
   let cachedMode: RgbObservation["mode"] = "unknown";
   let modeGeneration = 0;
   let ticking = false;
+  let probing = false;
   let configurationGeneration = 0;
+  let relayReason = "";
   let reason = REASONS.disabled;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let tickTimer: ReturnType<typeof setInterval> | undefined;
+  let probeTimer: ReturnType<typeof setInterval> | undefined;
 
+  function saveSettings(): void {
+    const tmp = settingsFile + ".tmp";
+    void writeFile(tmp, JSON.stringify({ version: 1, ...settings }), { encoding: "utf8", mode: 0o600 })
+      .then(() => rename(tmp, settingsFile)).catch(() => undefined);
+  }
   function modeChanged() {
     modeGeneration++;
     cachedMode = "unknown";
@@ -58,24 +89,46 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store) {
   const relay = createRgbRelay(async (action, allowed) => {
     await refreshMode();
     if (cachedMode !== "work" || !allowed()) return { status: "cancelled", state: rgb.get() };
-    manualOverride = true;
+    holdManual();
     const modeAt = modeGeneration;
     return rgb.apply(action, () => allowed() && cachedMode === "work" && modeAt === modeGeneration);
   });
+  const manualOverride = () => overrideGeneration !== null && overrideGeneration === detector.read().awayGeneration;
   function observe(): RgbObservation {
+    const { home, awayGeneration } = detector.read();
     return {
-      enabled, manualOverride, mode: cachedMode, modeGeneration, localIdleSeconds: localIdleSeconds(),
-      presence: relay.session.presence(), sessionGeneration: relay.session.revision(),
+      enabled: settings.enabled, manualOverride: manualOverride(), mode: cachedMode, modeGeneration,
+      remote: relay.session.presence(), home, awayGeneration, localIdleSeconds: localIdleSeconds(),
     };
   }
   const automation = createRgbAutomation((guard) => rgb.apply("off", guard), observe);
+  const configured = () => { const c = rgb.get().configured; return c.executable && c.off && c.restore; };
+
+  async function probe(): Promise<void> {
+    const name = settings.macName;
+    if (probing || !name) return;
+    probing = true;
+    try {
+      let result = await probeMacName(name, (host) => lookup(host));
+      // Windows can fail the first multicast lookup after a quiet period; one quick retry avoids a false "unknown".
+      if (result === "error") {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        result = await probeMacName(name, (host) => lookup(host));
+      }
+      if (name === settings.macName) detector.record(result);
+    } finally {
+      probing = false;
+    }
+  }
   async function tick(): Promise<void> {
-    if (ticking || !enabled) return;
+    if (ticking) return;
+    if (!settings.enabled) { reason = REASONS.disabled; return; }
+    if (!settings.macName) { reason = REASONS["no-mac"]; return; }
+    if (!configured()) { reason = REASONS["no-setup"]; return; }
     ticking = true;
     try {
       await refreshMode();
-      const result = await automation.sample();
-      reason = REASONS[result];
+      reason = REASONS[await automation.sample()];
     } catch {
       modeChanged();
       reason = REASONS["input-unverified"];
@@ -83,26 +136,77 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store) {
       ticking = false;
     }
   }
-  function stop(): void {
+  /** Probing runs whenever a Mac name is saved, so the card can show home/away before automation is on. */
+  function schedule(): void {
+    const windows = process.platform === "win32";
+    const watch = windows && settings.macName !== "";
+    const act = watch && settings.enabled;
+    if (watch && !probeTimer) {
+      probeTimer = setInterval(() => void probe(), MAC_PROBE_MS);
+      void probe();
+    } else if (!watch && probeTimer) {
+      clearInterval(probeTimer);
+      probeTimer = undefined;
+    }
+    if (act && !tickTimer) tickTimer = setInterval(() => void tick(), 5_000);
+    else if (!act && tickTimer) {
+      clearInterval(tickTimer);
+      tickTimer = undefined;
+    }
+    void tick();
+  }
+  function holdManual(): void {
+    overrideGeneration = detector.read().awayGeneration;
+    reason = REASONS["manual-override"];
+  }
+  function stopRelay(): void {
     configurationGeneration++;
     relay.stop();
-    clearInterval(timer);
-    timer = undefined;
-    enabled = false;
-    reason = REASONS.disabled;
   }
-  function state(): RgbRelayStatus {
+  function awayState(): RgbAwayStatus {
+    const { home, lastSeenMinutes } = detector.read();
+    return {
+      supported: process.platform === "win32", enabled: settings.enabled, macName: settings.macName,
+      home: settings.macName ? home : "unknown", lastSeenMinutes: settings.macName ? lastSeenMinutes : null,
+      manualOverride: manualOverride(), reason,
+    };
+  }
+  function relayState(): RgbRelayStatus {
     const code = relay.getCode();
-    return { running: code !== null, code, presence: relay.session.presence(), automation: enabled, manualOverride, reason };
+    return { running: code !== null, code, presence: relay.session.presence(), reason: relayReason };
   }
-  ipcMain.handle(IPC.rgbRelayStatus, (event) => isTrustedAppMainFrame(event) ? state() : { running: false });
+
+  ipcMain.handle(IPC.rgbAwayStatus, (event) => isTrustedAppMainFrame(event) ? awayState() : { supported: false });
+  ipcMain.handle(IPC.rgbAwayControl, async (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event) || process.platform !== "win32" || !input || typeof input !== "object") return awayState();
+    const request = input as Partial<RgbAwayRequest> & { name?: unknown };
+    if (request.type === "set-mac") {
+      const name = request.name === "" ? "" : normalizeMacName(request.name);
+      if (name === null) { reason = "That isn't a Mac local name. Copy it from System Settings > General > Sharing on the Mac."; return awayState(); }
+      if (name !== settings.macName) {
+        settings.macName = name;
+        detector.reset();
+        saveSettings();
+      }
+    } else if (request.type === "enable" || request.type === "disable") {
+      settings.enabled = request.type === "enable";
+      saveSettings();
+    } else if (request.type === "release") {
+      overrideGeneration = null;
+    }
+    schedule();
+    await probe();
+    await tick();
+    return awayState();
+  });
+  ipcMain.handle(IPC.rgbRelayStatus, (event) => isTrustedAppMainFrame(event) ? relayState() : { running: false });
   ipcMain.handle(IPC.rgbRelayControl, async (event, input: unknown) => {
     if (!isTrustedAppMainFrame(event) || process.platform !== "win32") return { running: false };
     if (input === "start") {
-      if (relay.getCode()) return state();
+      if (relay.getCode()) return relayState();
       const { executable, off, restore } = rgb.get().configured;
       const focus = BrowserWindow.fromWebContents(event.sender);
-      if (!focus || !executable || !off || !restore) { reason = "Choose the local profiles before enabling remote control."; return state(); }
+      if (!focus || !executable || !off || !restore) { relayReason = "Choose the local profiles before enabling remote control."; return relayState(); }
       const confirmedConfiguration = configurationGeneration;
       const consent = await dialog.showMessageBox(focus, {
         type: "question", title: "Allow private lighting control?",
@@ -110,31 +214,21 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store) {
         buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
       });
       const config = rgb.get().configured;
-      if (consent.response !== 0 || !isTrustedAppMainFrame(event) || confirmedConfiguration !== configurationGeneration || !config.executable || !config.off || !config.restore) return state();
-      if (!(await relay.start())) reason = "The local relay port is unavailable.";
-    } else if (input === "stop") stop();
-    else if (input === "auto-on" && relay.getCode() && !enabled) {
-      enabled = true;
-      reason = "Waiting for a fresh activity check.";
-      timer = setInterval(() => void tick(), 5_000);
-      void tick();
-    } else if (input === "auto-off") {
-      enabled = false;
-      clearInterval(timer);
-      timer = undefined;
-      reason = REASONS.disabled;
-    } else if (input === "release") {
-      manualOverride = false;
-      void tick();
+      if (consent.response !== 0 || !isTrustedAppMainFrame(event) || confirmedConfiguration !== configurationGeneration || !config.executable || !config.off || !config.restore) return relayState();
+      relayReason = (await relay.start()) ? "" : "The local relay port is unavailable.";
+    } else if (input === "stop") {
+      stopRelay();
+      relayReason = "";
     }
-    return state();
+    return relayState();
   });
   if (process.platform === "win32") {
-    powerMonitor.on("suspend", () => { relay.session.invalidate(); modeChanged(); });
-    powerMonitor.on("resume", () => { relay.session.invalidate(); modeChanged(); });
-    app.on("will-quit", stop);
+    powerMonitor.on("suspend", () => { relay.session.invalidate(); modeChanged(); detector.reset(); });
+    powerMonitor.on("resume", () => { relay.session.invalidate(); modeChanged(); detector.reset(); void probe(); });
+    app.on("will-quit", () => { stopRelay(); clearInterval(probeTimer); clearInterval(tickTimer); });
+    schedule();
   }
-  return { stop, modeChanged, holdManual: () => { manualOverride = true; reason = REASONS["manual-override"]; } };
+  return { stop: stopRelay, modeChanged, holdManual };
 }
 
 const CODE = /^[A-Za-z0-9_-]{43}$/;

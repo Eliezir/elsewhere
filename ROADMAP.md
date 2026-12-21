@@ -24,8 +24,8 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 - **Separate experiment:** Candidate npm maintenance is off by default. `npm cache verify` can garbage-collect data and is not a read-only check. Keep it out of the live inventory pass. Report inventory, simulated confirmation and any independently authorized cache mutation separately. The last combined cache estimate was not a savings estimate.
 
 ### 3. OpenRGB
-- **Available for validation:** Local Windows controls and an optional paired Mac control path; OpenRGB was exercised with mocks, not verified on the PC. Existing profiles must not be overwritten. Durable pairing and the automatic session detection still need validation.
-- **Accept:** Test Off and Restore against the configured profiles locally and from the paired Mac; reject unpaired, stale or wrong-host requests. For automatic off, opt in and let **Windows** decide: Work Mode, no confirmed Mac session, and about ten minutes without local interaction. Game Mode and manual overrides win; unknown session state makes no change. RGB never interrupts a build or changes power. See [OpenRGB setup](docs/OPENRGB.md).
+- **Available for validation:** Local Windows controls and an optional paired Mac control path; OpenRGB was exercised with mocks, not verified on the PC. Existing profiles must not be overwritten. Durable pairing and the automatic away detection still need validation.
+- **Accept:** Test Off and Restore against the configured profiles locally and from the paired Mac; reject unpaired, stale or wrong-host requests. For automatic off, opt in and let **Windows** decide: your Mac away from the home network (see Home/Away below), any mode except Game, and about ten minutes without local interaction. Game Mode, a paired Mac session and manual changes win; unknown presence makes no change. The OpenRGB file choices are now saved on the PC and re-validated at start. RGB never interrupts a build or changes power. See [OpenRGB setup](docs/OPENRGB.md).
 
 ### 4. Wake
 - **Available for validation:** Local Wake-on-LAN and separate SSH reconnection status. Alexa is the existing user-triggered path away from home; there is no verified always-on home relay.
@@ -35,14 +35,14 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 - **Available:** Windows-side dry run, persistent Work/Game mode and a final recheck. The Work Mode policy does not sleep the PC today. Do not confuse it with the separate legacy idle/power controls that can take real actions.
 - **Accept:** No per-job arming and no dependence on the Mac staying online. Windows and WSL work must keep the PC awake after the Mac disconnects. Pending or unknown activity blocks sleep; any resumed work resets the timer. Recommend sleep only after five continuous minutes of confirmed idle in Work Mode, with a fresh local recheck. Game Mode never auto-sleeps. Keep automation disabled until real Windows/WSL workload coverage and wake-from-sleep are validated. See [idle policy](docs/WORK-MODE-IDLE-SLEEP.md).
 
-### 6. Home/Away
-- **Available for validation:** Advisory/manual state and an optional Android presence sender; not a standalone mobile app or a validated automatic presence-to-power rule.
-- **Accept:** On Windows validate Home, Away, stale/unknown, and revocation. Tailscale connectivity alone is not evidence of being at home. Do not store location history or let missing signals trigger any power change. See [phone presence setup](docs/PHONE-PRESENCE.md).
+### 6. Home/Away (Mac on the home network)
+- **Available for validation:** The phone sender was dropped. Windows Elsewhere detects home/away by looking up the Mac's `.local` name on the home network, and uses it only to turn the RGB off when you leave.
+- **Accept:** Mac on the network shows home; Mac off the network shows away after about five minutes; lookup errors and stale results are unknown and change nothing. No location data. See [lights off when you leave](docs/OPENRGB.md#lights-off-when-you-leave).
 
 ## Handoff and release gates
 
 1. Package the merged Mac bundle fix first; test a side-by-side installation without overwriting the stable profile. Record the candidate SHA, installer verification and actual launch results.
 2. Read `.nvmrc` and `package.json`; use the pinned pnpm and frozen lockfile. Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and the desktop builds; run native packaging checks on macOS and Windows where applicable.
-3. Validate SSH, two independent previews, disk inventory and notification behavior first. Keep real file deletion, sleep, and unattended automations disabled during the read-only pass. Use fixtures for risky paths, then do a coordinated hardware pass for Windows/OpenRGB, wake and phone presence when authorized.
+3. Validate SSH, two independent previews, disk inventory and notification behavior first. Keep real file deletion, sleep, and unattended automations disabled during the read-only pass. Use fixtures for risky paths, then do a coordinated hardware pass for Windows/OpenRGB, wake and away detection when authorized.
 4. For each row, record **pass**, **fail**, **blocked** or **not run**, with build SHA, platform, and whether the result was simulated, CI, or live. One combined test report is preferred over asking the user to validate each feature separately. Do not call a feature ready merely because CI is green.
 5. Use focused PRs, update this checklist as evidence changes, and cut a test release only after the install/launch gate passes. Do not publish or activate anything as part of a docs-only change.

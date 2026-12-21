@@ -10,7 +10,7 @@ relationships intact. Other controls remain available.
 - **Dev Preview**: the project gallery with scanning and per-project actions.
 - **Cleanup**: available space, last review, candidates and a preview before any
   supported cleanup action. Distinguish WSL storage from local Elsewhere storage.
-- **Settings**: host setup, power policy, RGB, Wake and presence pairing.
+- **Settings**: host setup, power policy, RGB (including lights off when away) and Wake.
 
 ## Home composition
 
@@ -48,7 +48,7 @@ inside their settings sections, except when an issue requires action.
    SSH reconnects. Verify OpenRGB on actual hardware only with selected Off and
    Restore profiles. Confirm the UI leaves lights unchanged when the relay signal
    is unknown or Game Mode is active.
-4. Try Home, Away and stale/uncertain presence from the paired phone; confirm
-   no location history or coordinates appear in the app. Inspect sleep readiness
+4. Take the Mac off the home network and confirm the PC lighting card shows it
+   away after about five minutes, without any location data. Inspect sleep readiness
    while the PC is working and while signals are missing. A quiet check does not
    authorize real suspension.
