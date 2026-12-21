@@ -24,15 +24,15 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB pairing and phone presence.
 
-| Computer | Download v0.4.1 |
+| Computer | Download v0.4.2 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.1/Elsewhere-0.4.1-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.1). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.2). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Upgrading from 0.4.0? Version 0.4.1 updates Electron and the desktop build dependencies. If you use an older version, your existing Git worktrees stay on disk even though the Worktrees tab is gone.
+Version 0.4.2 brings the rounded dinosaur icon to the app and installers. It includes the dependency updates from 0.4.1. Your existing Git worktrees stay on disk even though the Worktrees tab is gone.
 
 ## Connect your Mac to WSL
 
