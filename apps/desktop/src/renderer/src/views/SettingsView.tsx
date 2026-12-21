@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from "motion/react";
+import { EASE_OUT } from "@/lib/motion";
 import type { NotificationTestResult, TailscaleControlResult, VmSnapshot } from "@vmc/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Slider } from "@base-ui/react/slider";
@@ -478,8 +480,20 @@ function AppearanceTab() {
 
 // ---------------------------------------------------------------------------------------------
 
+/** Brings a tab's content in from the side it was picked on (TabsContent fades it). */
+function TabSlide({ direction, children }: { direction: number; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  if (reduce) return children;
+  return (
+    <motion.div initial={{ transform: `translateX(${direction * 20}px)` }} animate={{ transform: "translateX(0px)" }} transition={{ duration: 0.25, ease: EASE_OUT }}>
+      {children}
+    </motion.div>
+  );
+}
+
 export function SettingsView() {
-  const [tab, setTab] = useState<SettingsTab>("Connection");
+  const [{ tab, direction }, setPage] = useState<{ tab: SettingsTab; direction: number }>({ tab: "Connection", direction: 0 });
+  const setTab = (next: SettingsTab) => setPage({ tab: next, direction: TABS.indexOf(next) > TABS.indexOf(tab) ? 1 : -1 });
 
   return (
     <div className="h-full overflow-y-auto">
@@ -492,16 +506,16 @@ export function SettingsView() {
           ))}
         </TabsList>
         <TabsContent value="Connection" className="settings-stack">
-          <ConnectionTab />
+          <TabSlide direction={direction}><ConnectionTab /></TabSlide>
         </TabsContent>
         <TabsContent value="PC & Peripherals" className="settings-stack">
-          <PeripheralsTab />
+          <TabSlide direction={direction}><PeripheralsTab /></TabSlide>
         </TabsContent>
         <TabsContent value="Notifications" className="settings-stack">
-          <NotificationsTab />
+          <TabSlide direction={direction}><NotificationsTab /></TabSlide>
         </TabsContent>
         <TabsContent value="Appearance" className="settings-stack">
-          <AppearanceTab />
+          <TabSlide direction={direction}><AppearanceTab /></TabSlide>
         </TabsContent>
       </Tabs>
     </div>

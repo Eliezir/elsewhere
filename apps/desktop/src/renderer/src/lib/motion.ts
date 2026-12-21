@@ -68,6 +68,25 @@ export const swap: Variants = {
   exit: { opacity: 0, transform: "translateY(-4px)", transition: TRANSITION_FAST },
 };
 
+/**
+ * A page replacing another. `custom` is the direction: 1 when the new page sits below the old one
+ * in the sidebar, -1 when above. The old page leaves quickly the way the new one is heading.
+ */
+export const pageSwitch: Variants = {
+  hidden: (direction: number) => ({ opacity: 0, transform: `translateY(${direction * 28}px)` }),
+  shown: {
+    opacity: 1,
+    transform: "translateY(0px)",
+    transition: { duration: 0.28, ease: EASE_OUT, delay: 0.05 },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    transform: `translateY(${direction * -14}px)`,
+    pointerEvents: "none",
+    transition: { duration: 0.12, ease: EASE_OUT },
+  }),
+};
+
 /** Reduced motion: every variant becomes an opacity fade of 120 ms. */
 export const reducedFade: Variants = {
   hidden: { opacity: 0 },

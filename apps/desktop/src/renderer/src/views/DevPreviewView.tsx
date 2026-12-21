@@ -22,7 +22,7 @@ function Chip({ label, count, active }: { label: string; count: number; active?:
   );
 }
 
-/** Figma 02: header with Scan WSL, a filter with counts, a table of renderers and the isolation note. */
+/** Header with Scan WSL, a filter with counts, a table of renderers, and the isolation note pinned to the bottom. */
 export function DevPreviewView() {
   const go = useNavigate();
   const model = useProjectsModel(() => go("settings"));
@@ -43,10 +43,9 @@ export function DevPreviewView() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="page-title">Dev Preview</h1>
-          <h2 className="home-heading mt-4">Renderers in WSL</h2>
-          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Each project opens in its own Mac window.</p>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Projects running in WSL. Each one opens in its own Mac window.</p>
         </div>
-        <div className="flex flex-col items-end gap-1.5 pt-11">
+        <div className="flex flex-col items-end gap-1.5">
           <ScanButton model={model} scan={scan} />
           <ResultLine className="max-w-[320px] text-right empty:hidden" state={scan.state} message={scan.message} />
         </div>
@@ -85,7 +84,7 @@ export function DevPreviewView() {
         </StateSwap>
       </section>
 
-      <aside className="rounded-[18px] bg-[var(--forest)] px-5 py-4 text-white">
+      <aside className="mt-auto shrink-0 rounded-[18px] bg-[var(--forest)] px-5 py-4 text-white">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
             <ShieldCheck size={17} aria-hidden /> Isolated preview

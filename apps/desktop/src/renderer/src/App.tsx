@@ -2,12 +2,12 @@ import { AnimatedSidebarProvider } from "@/components/motion/animated-sidebar";
 import { Sidebar } from "@/components/Sidebar";
 import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
-import { MotionConfig, motion } from "motion/react";
-import { EASE_OUT } from "@/lib/motion";
-import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { pageSwitch, presence } from "@/lib/motion";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { ToastProvider } from "@/components/ui/Toast";
-import { isNavId, type NavId } from "@/lib/nav";
+import { isNavId, NAV_ITEMS, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
@@ -24,8 +24,14 @@ const VIEWS: Record<NavId, ReactNode> = {
   settings: <SettingsView />,
 };
 
+const navIndex = (id: NavId) => NAV_ITEMS.findIndex((item) => item.id === id);
+
 function MainWindow() {
-  const [active, setActive] = useState<NavId>("overview");
+  const [{ active, direction }, setPage] = useState<{ active: NavId; direction: number }>({ active: "overview", direction: 1 });
+  const setActive = useCallback((next: NavId) => {
+    setPage((page) => (page.active === next ? page : { active: next, direction: navIndex(next) > navIndex(page.active) ? 1 : -1 }));
+  }, []);
+  const reduce = useReducedMotion();
   const [settings] = useSettings();
   const [wide, setWide] = useState(() => window.innerWidth >= 1000);
 
@@ -43,7 +49,7 @@ function MainWindow() {
       window.api.onNavigate((section) => {
         if (isNavId(section)) setActive(section);
       }),
-    [],
+    [setActive],
   );
 
   return (
@@ -53,11 +59,13 @@ function MainWindow() {
         <TopBar active={active} />
         <div className="flex min-h-0 flex-1">
           <Sidebar active={active} />
-          <main className="inset-content" key={active === "settings" ? active : profileKey(activeOf(settings))}>
-            <motion.div key={active} className="page-motion"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: EASE_OUT }}>
-              {VIEWS[active]}
-            </motion.div>
+          <main className="inset-content">
+            <AnimatePresence initial={false} custom={direction}>
+              <motion.div key={active === "settings" ? active : `${active}:${profileKey(activeOf(settings))}`} className="page-motion"
+                custom={direction} {...presence(pageSwitch, reduce)}>
+                {VIEWS[active]}
+              </motion.div>
+            </AnimatePresence>
           </main>
         </div>
       </AnimatedSidebarProvider>

@@ -139,8 +139,9 @@ button:enabled, select { cursor: pointer; }
 .rail-signature { font:16px Caprasimo,serif; margin-left:12px; }
 [data-state=collapsed] > .app-rail { padding:26px 11px; }
 [data-state=collapsed] .rail-status { justify-content:center; }
-.inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; }
-.page-motion { height:100%; }
+.inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; position:relative; }
+/* Pages overlap while one leaves and the next arrives. */
+.page-motion { position:absolute; inset:0; }
 /* Positioned, so absolute children (screen-reader labels) scroll with the page instead of stretching the window. */
 .inset-content > .page-motion > * { position:relative; }
 .inset-content > .page-motion > .h-full { padding:22px; }
@@ -258,6 +259,8 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
   .inset-content .panel-head h2 { font-size:20px; }
 }
 .app-rail button:focus-visible, .skybar button:focus-visible, .tray button:focus-visible { outline-color:#ffbd3a !important; }
+/* One focus ring in the rail: the amber outline, without the blue ring under it. */
+.app-rail nav button:focus-visible { --tw-ring-color:transparent; }
 .settings-tabs [role=tab]:focus-visible { outline-offset:-2px; }
 /* ==== Home, Dev Preview, Cleanup, Popover (agent V). One-column rows; headings in the display face.
    Selectors are prefixed with .inset-content where they must beat `.inset-content section h2`. ==== */
