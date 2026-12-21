@@ -7,7 +7,7 @@ const baseline: RgbObservation = {
   remote: "unknown", home: "away", awayGeneration: 1, localIdleSeconds: 600,
 };
 const reply = (status: RgbResult["status"]): RgbResult => ({
-  status, state: { supported: true, configured: { executable: true, off: true, restore: true }, lastRequest: null },
+  status, state: { supported: true, server: "ready", profiles: ["off", "on"], selected: { off: "off", restore: "on" }, configured: true, lastRequest: null },
 });
 
 it("requires opt-in, a Mac away from home, no Game Mode and ten minutes of known local idleness", () => {
@@ -43,7 +43,7 @@ it("sends Lights Off once per away period, even when the result is unverified", 
   let state = baseline;
   const send = vi.fn(async (guard: () => boolean) => {
     expect(guard()).toBe(true);
-    return reply("command-failed");
+    return reply("server-unavailable");
   });
   const automation = createRgbAutomation(send, () => state);
   expect(await automation.sample()).toBe("request-failed");

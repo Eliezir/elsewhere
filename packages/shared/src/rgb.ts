@@ -1,17 +1,23 @@
-export const RGB_PICK_TARGETS = ["executable", "off", "restore"] as const;
-export type RgbPickTarget = typeof RGB_PICK_TARGETS[number];
 export const RGB_ACTIONS = ["off", "restore"] as const;
 export type RgbAction = typeof RGB_ACTIONS[number];
 
+/** Whether OpenRGB's own server answered on this PC's loopback port. */
+export type RgbServerState = "unknown" | "ready" | "unreachable" | "unsupported";
+
 export interface RgbStatus {
   supported: boolean;
-  configured: Record<RgbPickTarget, boolean>;
+  server: RgbServerState;
+  /** Profile names saved in OpenRGB, from the last check. */
+  profiles: string[];
+  selected: Record<RgbAction, string | null>;
+  /** Both profiles are chosen. */
+  configured: boolean;
   lastRequest: RgbAction | null;
 }
 
 export type RgbResult =
   | { status: "updated" | "cancelled" | "requested"; state: RgbStatus }
-  | { status: "unsupported" | "busy" | "invalid-selection" | "not-configured" | "command-failed"; state: RgbStatus };
+  | { status: "unsupported" | "busy" | "invalid-selection" | "not-configured" | "server-unavailable"; state: RgbStatus };
 
 export const RGB_RELAY_PORT = 43771;
 export type RgbPresence = "unknown" | "connected" | "disconnected";
