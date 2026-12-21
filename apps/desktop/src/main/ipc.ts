@@ -36,8 +36,10 @@ import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
-import { DevPreviewRequestSchema } from "@vmc/shared";
+import { DevPreviewRequestSchema, NpmMaintenanceInputSchema, ProjectDependencyScanInputSchema } from "@vmc/shared";
 import { listDevPreviews, openDevPreview } from "./services/devPreview";
+import { scanProjectDependencies } from "./services/projectDependencies";
+import { confirmAndMaintainNpm, npmMaintenanceEnabled } from "./services/npmMaintenance";
 import { openInRemoteT3 } from "./services/t3Remote";
 
 export interface IpcActions {
@@ -61,6 +63,29 @@ export function registerIpc(actions: IpcActions) {
     await shell.openExternal(url);
     return true;
   });
+  ipcMain.handle(IPC.npmMaintenanceEnabled, (event) =>
+    isTrustedAppMainFrame(event) && npmMaintenanceEnabled(),
+  );
+  ipcMain.handle(IPC.confirmNpmMaintenance, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "blocked", reason: "disabled" };
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const parsed = NpmMaintenanceInputSchema.safeParse(input);
+    if (!owner || !parsed.success) return { status: "unavailable" };
+    const authorized = () => !owner.isDestroyed() && !event.sender.isDestroyed() && owner.isVisible() && isTrustedAppMainFrame(event);
+    return confirmAndMaintainNpm(parsed.data, authorized, async (bytes) => {
+      const { response } = await dialog.showMessageBox(owner, {
+        type: "warning",
+        title: "Verify the npm cache?",
+        message: `Maintain the npm download cache on ${parsed.data.target.host}?`,
+        detail: `The standard folder (~/.npm/_cacache) currently measures about ${bytes.toLocaleString()} bytes. npm may remove unneeded downloads and recover no space. Finish installs and related builds before continuing. Elsewhere checks for activity but cannot guarantee that another tool will not start using the cache. If you need that guarantee, cancel. This is not a full purge and does not remove project dependencies.`,
+        buttons: ["Cancel", "Verify npm cache"],
+        cancelId: 0,
+        defaultId: 0,
+        noLink: true,
+      });
+      return response === 1;
+    });
+  });
   ipcMain.handle(IPC.scanDevPreviews, (event) => isTrustedAppMainFrame(event)
     ? listDevPreviews() : { status: "unavailable", message: "Open Dev Preview from the main window." });
   ipcMain.handle(IPC.openDevPreview, (event, input: unknown) => {
@@ -76,9 +101,13 @@ export function registerIpc(actions: IpcActions) {
     }
     return wakeHost(mac);
   });
-  ipcMain.handle(IPC.checkWakeConnection, (_event, input: unknown) => {
+  ipcMain.handle(IPC.checkWakeConnection, (event, input: unknown) => {
+    const parsed = VmTargetSchema.safeParse(input);
+    if (!isTrustedAppMainFrame(event) || !parsed.success) {
+      return { status: "unconfirmed", message: "This SSH connection check is not available." };
+    }
     const revision = getForwardRevision();
-    return checkWakeConnection(VmTargetSchema.parse(input), () =>
+    return checkWakeConnection(parsed.data, () =>
       getForwardRevision() === revision ? getForwardConfig().target : null);
   });
   ipcMain.handle(IPC.openTailscale, async () => {
@@ -97,6 +126,13 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
+  ipcMain.handle(IPC.scanProjectDependencies, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unavailable", message: "Open Cleanup from the main window." };
+    const parsed = ProjectDependencyScanInputSchema.safeParse(input);
+    return parsed.success
+      ? scanProjectDependencies(parsed.data)
+      : { status: "unavailable", message: "Use valid project paths of at most 384 characters." };
+  });
   ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => weeklyCleanup.manual(VmStorageInputSchema.parse(input).target));
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));
   const appCache = createLocalAppCache(process.platform, () => session.defaultSession);

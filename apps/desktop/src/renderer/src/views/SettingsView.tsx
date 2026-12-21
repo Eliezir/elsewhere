@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { NotificationTestResult } from "@vmc/shared";
 import { useHostName } from "@/lib/useHost";
 import { Button, FIELD, SliderRow, TextField, ToggleRow } from "@/components/controls";
 import { ApproveSshButton } from "@/components/ApproveSshButton";
@@ -15,6 +17,7 @@ import { useTailscaleControl } from "@/lib/tailscale";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
 import { connectionLabels, connectionState } from "@/lib/connection";
 import { activeOf } from "@/lib/hosts";
+import { useNavigate } from "@/lib/nav-context";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
 function StatusRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "warn" }) {
@@ -40,6 +43,45 @@ function RepoField({ label, hint, value, onChange }: { label: string; hint: stri
       />
       <span className="mt-1 block text-[11px] text-[var(--text-muted)]">{hint}</span>
     </label>
+  );
+}
+
+const notificationResultCopy: Record<NotificationTestResult, string> = {
+  shown: "Your system reported showing the test. If you did not see a banner, check Notification Center.",
+  failed: "The system could not show the test notification.",
+  unsupported: "Native notifications are unavailable in this environment.",
+  unconfirmed: "The system did not confirm the test notification.",
+};
+
+function NotificationTest() {
+  const go = useNavigate();
+  const [result, setResult] = useState<NotificationTestResult | "checking" | null>(null);
+
+  async function test() {
+    setResult("checking");
+    try {
+      setResult(await window.api.sendTestNotification());
+    } catch {
+      setResult("failed");
+    }
+  }
+
+  return (
+    <div className="space-y-2 pt-2">
+      <Button onClick={() => void test()} disabled={result === "checking"}>
+        {result === "checking" ? "Sending test…" : "Send a test notification"}
+      </Button>
+      <p role="status" className="text-xs leading-relaxed text-[var(--text-secondary)]">
+        {result && result !== "checking" ? notificationResultCopy[result] : null}
+        {result && result !== "checking" && result !== "shown" && window.api.platform === "darwin"
+          ? " On macOS, unsigned builds may not show native notifications."
+          : null}
+      </p>
+      <p className="text-xs text-[var(--text-muted)]">
+        Saved weekly WSL reviews are available even without a system notification.
+      </p>
+      <Button variant="ghost" onClick={() => go("storage")}>Open Cleanup</Button>
+    </div>
   );
 }
 
@@ -138,9 +180,7 @@ export function SettingsView() {
               <ToggleRow label={`${host} unreachable`} checked={settings.notifyUnreachable} onChange={(notifyUnreachable) => update({ notifyUnreachable })} />
               <ToggleRow label="Disk almost full" hint={`Daily disk warnings and weekly WSL reviews while Elsewhere is running.`} checked={settings.notifyDisk} onChange={(notifyDisk) => update({ notifyDisk })} />
               <ToggleRow label="Port can't be forwarded" hint="A dev server on the host that this Mac couldn't open" checked={settings.notifyPorts} onChange={(notifyPorts) => update({ notifyPorts })} />
-              <div className="pt-2">
-                <Button onClick={() => void window.api.sendTestNotification()}>Send a test notification</Button>
-              </div>
+              <NotificationTest />
             </div>
           </Tile>
         </TabsContent>

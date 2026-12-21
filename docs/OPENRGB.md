@@ -26,6 +26,11 @@ Elsewhere does not change Tailscale settings. The pairing code must be kept
 private, and **Revoke pairing** immediately invalidates it and stops the listener.
 Remote requests are allowed in confirmed Windows Work Mode only. Both windows
 must run Elsewhere to establish a pairing; they do not need to stay visible.
+Mac pairing is separate from SSH and is held only for the selected Windows PC
+profile. Switching profiles forgets the old Mac pairing and stops its
+heartbeats without reporting a graceful disconnect. The old PC does not gain
+permission to change its lights from a profile switch. An already sent
+lighting request cannot be undone by switching profiles.
 
 Auto-off is a separate opt-in on Windows. It requires Work Mode, confirmed
 idle input for ten minutes on Windows, and an authenticated close of the Mac

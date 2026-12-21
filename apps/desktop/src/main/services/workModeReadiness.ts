@@ -1,13 +1,8 @@
-import type { PcModeSelection, WorkModeReadiness } from "@vmc/shared";
-import { classifyWindowsInput, classifyWslListing } from "./workModeHostDiagnostic";
-import { classifyWindowsPowerRequests } from "./workModePowerRequests";
+import type { WorkModeReadiness } from "@vmc/shared";
+import { readWorkModeObservation, type WorkModeObservationSources } from "./workModeObservation";
 
-interface Sources {
+interface Sources extends WorkModeObservationSources {
   platform: string;
-  readModeSelection(): Promise<PcModeSelection>;
-  readWindowsIdleState(seconds: number): string;
-  listRunningWsl(): Promise<string>;
-  readWindowsPowerRequests(): Promise<string>;
 }
 
 /** Share a single bounded native read while a check is running. Never poll or act on it. */
@@ -16,19 +11,11 @@ export function createWorkModeReadinessCheck(source: Sources): () => Promise<Wor
 
   async function check(): Promise<WorkModeReadiness> {
     if (source.platform !== "win32") return { status: "unsupported" };
-    const input = classifyWindowsInput(source.readWindowsIdleState);
-    const [selection, listing, requests] = await Promise.allSettled([
-      Promise.resolve().then(() => source.readModeSelection()),
-      Promise.resolve().then(() => source.listRunningWsl()),
-      Promise.resolve().then(() => source.readWindowsPowerRequests()),
-    ]);
-    const mode = selection.status === "fulfilled" && selection.value.status === "ready"
-      ? selection.value.record?.mode ?? "unknown" : "unknown";
-    const powerRequests = requests.status === "fulfilled" ? classifyWindowsPowerRequests(requests.value) : "unavailable";
-    const wsl = listing.status === "fulfilled" ? classifyWslListing(listing.value) : "unavailable";
+    const { mode, windowsInput: input, windowsPowerRequests: powerRequests, wslListing: wsl, blockers } =
+      await readWorkModeObservation(source);
     const outcome = mode === "game" ? "game-mode"
       : input === "recent" || powerRequests === "activity-requested" ? "activity-observed" : "coverage-incomplete";
-    return { status: "checked", automaticSleep: "off", input, mode, powerRequests, wsl, outcome };
+    return { status: "checked", automaticSleep: "off", input, mode, powerRequests, wsl, outcome, blockers };
   }
 
   return () => {

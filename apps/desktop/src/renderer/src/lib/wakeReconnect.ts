@@ -1,9 +1,30 @@
-import type { WakeCheckResult } from "@vmc/shared";
+import type { WakeCheckResult, WakeResult } from "@vmc/shared";
 
 export const WAKE_RECONNECT_TIMEOUT_MS = 60_000;
 const WAKE_RETRY_DELAY_MS = 4_000;
 
 type WakeReconnectResult = WakeCheckResult | { status: "cancelled" };
+type LocalWakeResult = WakeReconnectResult | { status: "send-failed" };
+
+/** A clicked LAN request sends once, then uses only fresh read-only SSH checks. */
+export async function wakeThenWaitForConnection(
+  send: () => Promise<WakeResult>,
+  check: () => Promise<WakeCheckResult>,
+  signal: AbortSignal,
+  onPacketSent: () => void,
+): Promise<LocalWakeResult> {
+  if (signal.aborted) return { status: "cancelled" };
+  let packet: WakeResult;
+  try {
+    packet = await send();
+  } catch {
+    return { status: signal.aborted ? "cancelled" : "send-failed" };
+  }
+  if (signal.aborted) return { status: "cancelled" };
+  if (!packet.ok || !(packet.sent > 0)) return { status: "send-failed" };
+  onPacketSent();
+  return waitForWakeConnection(check, signal);
+}
 
 /** Explicit, bounded watch of the caller's selected host. This never sends a wake command. */
 export function waitForWakeConnection(check: () => Promise<WakeCheckResult>, signal: AbortSignal): Promise<WakeReconnectResult> {

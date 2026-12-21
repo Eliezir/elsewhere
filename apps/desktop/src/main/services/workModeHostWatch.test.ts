@@ -24,7 +24,8 @@ it("cannot infer idle from quiet Windows and an empty WSL listing even after fiv
   for (let time = 0; time <= 305_000; time += 5_000) {
     source.time(time);
     expect(await watch.sample()).toEqual({ status: "dry-run", mode: "work", windowsInput: "idle-or-locked",
-      windowsPowerRequests: "no-requests-reported", wslListing: "empty-response", decision: "hold", reason: "windows-unverified" });
+      windowsPowerRequests: "no-requests-reported", wslListing: "empty-response", decision: "hold", reason: "windows-unverified",
+      blockers: ["windows-workload-unverified", "wsl-workload-unverified"] });
   }
 });
 
@@ -45,10 +46,12 @@ it("reflects local mode changes and gives Game precedence over other checks", as
 it("drops an outstanding collection at resume and stops accepting samples", async () => {
   const source = fixture();
   let finish!: (text: string) => void;
-  source.listRunningWsl.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  source.listRunningWsl.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; entered(); }));
   const watch = createWorkModeHostWatch(source);
   const beforeResume = watch.sample();
-  await Promise.resolve();
+  await started;
   watch.reset();
   finish("prior epoch");
   expect(await beforeResume).toBeNull();
@@ -66,7 +69,10 @@ it("does not freshen Windows input evidence after a long inventory read", async 
     return "";
   });
   const watch = createWorkModeHostWatch(source);
-  expect(await watch.sample()).toMatchObject({ decision: "hold", windowsInput: "recent", reason: "windows-unverified" });
+  expect(await watch.sample()).toMatchObject({
+    decision: "hold", windowsInput: "unknown", reason: "work-mode-unverified",
+    blockers: ["mode-unverified", "snapshot-stale", "windows-workload-unverified", "wsl-workload-unverified"],
+  });
 });
 
 it("keeps the PC awake for claimed work even with idle input and no remote client", async () => {
@@ -86,6 +92,7 @@ it("does not treat late power requests as fresh or eligible", async () => {
     return "DISPLAY:\nNone.\nSYSTEM:\n[PROCESS] example\nAWAYMODE:\nNone.";
   });
   expect(await createWorkModeHostWatch(source).sample()).toMatchObject({
-    decision: "hold", windowsPowerRequests: "activity-requested", reason: "windows-unverified",
+    decision: "hold", windowsPowerRequests: "unavailable", reason: "work-mode-unverified",
+    blockers: ["mode-unverified", "snapshot-stale", "windows-workload-unverified", "wsl-workload-unverified"],
   });
 });

@@ -10,8 +10,8 @@ import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiag
 function listRunningWsl(): Promise<string> {
   const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "wsl.exe");
   return new Promise((resolve, reject) => {
-    execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output) => {
-      if (error) reject(error);
+    execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output, stderr) => {
+      if (error || stderr.length) reject(error ?? new Error("WSL inventory unavailable"));
       else resolve(output.includes(0) ? output.toString("utf16le") : output.toString("utf8"));
     });
   });
@@ -32,6 +32,7 @@ export function nativeWorkModeReadiness(userData: string) {
   const mode = createPcModeSelectionStore(process.platform, userData);
   return createWorkModeReadinessCheck({
     platform: process.platform,
+    nowMs: () => Math.floor(performance.now()),
     readModeSelection: mode.get,
     readWindowsIdleState: (seconds) => powerMonitor.getSystemIdleState(seconds),
     listRunningWsl,

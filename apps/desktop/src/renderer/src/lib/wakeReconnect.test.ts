@@ -1,12 +1,77 @@
-import type { WakeCheckResult } from "@vmc/shared";
+import type { WakeCheckResult, WakeResult } from "@vmc/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WAKE_RECONNECT_TIMEOUT_MS, waitForWakeConnection } from "./wakeReconnect";
+import { WAKE_RECONNECT_TIMEOUT_MS, wakeThenWaitForConnection, waitForWakeConnection } from "./wakeReconnect";
 
 type Check = () => Promise<WakeCheckResult>;
+type Send = () => Promise<WakeResult>;
+const packetSent = { ok: true, sent: 1, error: null } as const;
 const unconfirmed = { status: "unconfirmed", message: "Starting", retryable: true } as const;
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
+
+describe("sending a local wake request and checking SSH", () => {
+  it("sends only once, then checks until a fresh SSH response arrives", async () => {
+    const send = vi.fn<Send>().mockResolvedValue(packetSent);
+    const onPacketSent = vi.fn();
+    const check = vi.fn<Check>()
+      .mockImplementationOnce(async () => {
+        expect(onPacketSent).toHaveBeenCalledOnce();
+        return unconfirmed;
+      })
+      .mockResolvedValueOnce({ status: "confirmed" });
+    const result = wakeThenWaitForConnection(send, check, new AbortController().signal, onPacketSent);
+    await vi.advanceTimersByTimeAsync(4_000);
+    await expect(result).resolves.toEqual({ status: "confirmed" });
+    expect(send).toHaveBeenCalledOnce();
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { ok: false, sent: 0, error: "fixture" },
+    { ok: true, sent: 0, error: null },
+  ])("doesn't check SSH when no packet is sent ($ok, $sent)", async (packet) => {
+    const check = vi.fn<Check>();
+    const onPacketSent = vi.fn();
+    await expect(wakeThenWaitForConnection(vi.fn<Send>().mockResolvedValue(packet), check, new AbortController().signal, onPacketSent))
+      .resolves.toEqual({ status: "send-failed" });
+    expect(check).not.toHaveBeenCalled();
+    expect(onPacketSent).not.toHaveBeenCalled();
+  });
+
+  it("returns a recoverable send failure when the operation rejects", async () => {
+    const check = vi.fn<Check>();
+    const onPacketSent = vi.fn();
+    const send = vi.fn<Send>().mockRejectedValue(new Error("fixture"));
+    await expect(wakeThenWaitForConnection(send, check, new AbortController().signal, onPacketSent))
+      .resolves.toEqual({ status: "send-failed" });
+    expect(check).not.toHaveBeenCalled();
+    expect(onPacketSent).not.toHaveBeenCalled();
+  });
+
+  it("discards a packet result after switching away during send", async () => {
+    const controller = new AbortController();
+    let complete!: (result: WakeResult) => void;
+    const send = vi.fn<Send>().mockImplementation(() => new Promise((resolve) => { complete = resolve; }));
+    const check = vi.fn<Check>();
+    const onPacketSent = vi.fn();
+    const result = wakeThenWaitForConnection(send, check, controller.signal, onPacketSent);
+    controller.abort();
+    complete(packetSent);
+    await expect(result).resolves.toEqual({ status: "cancelled" });
+    expect(check).not.toHaveBeenCalled();
+    expect(onPacketSent).not.toHaveBeenCalled();
+  });
+
+  it("doesn't send a packet for an already-disposed view", async () => {
+    const send = vi.fn<Send>();
+    const check = vi.fn<Check>();
+    await expect(wakeThenWaitForConnection(send, check, AbortSignal.abort(), vi.fn()))
+      .resolves.toEqual({ status: "cancelled" });
+    expect(send).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+  });
+});
 
 describe("waiting for the selected host's wake connection", () => {
   it("makes fresh checks in sequence, then stops on confirmed SSH", async () => {

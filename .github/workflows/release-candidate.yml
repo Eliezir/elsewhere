@@ -1,0 +1,145 @@
+name: Test release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the annotated test tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          number='(0|[1-9][0-9]*)'
+          [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v${number}\.${number}\.${number}-rc\.${number}$ ]]
+          ref="refs/tags/$GITHUB_REF_NAME"
+          [[ "$(git cat-file -t "$ref")" == tag ]]
+          [[ "$(git rev-parse --verify "$ref^{commit}")" == "$(git rev-parse --verify HEAD)" ]]
+          [[ -n "$(git for-each-ref --format='%(contents:subject)' "$ref")" ]]
+          printf 'version=%s\n' "${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: validate
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Set the app version from the test tag
+        shell: bash
+        run: npm pkg set version="$VERSION" --prefix apps/desktop
+      - run: pnpm --filter @vmc/desktop package:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-installers
+          path: apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    needs: validate
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - name: Set the app version from the test tag
+        run: npm pkg set version="$VERSION" --prefix apps/desktop
+      - run: pnpm --filter @vmc/desktop package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-installers
+          path: |
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-arm64.dmg
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-arm64.zip
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.dmg
+            apps/desktop/release/Elsewhere-${{ env.VERSION }}-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [validate, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-test-installers
+          path: test-installers/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-test-installers
+          path: test-installers/macos
+      - name: Verify installers and publish a prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          number='(0|[1-9][0-9]*)'
+          [[ "$GITHUB_REF_TYPE" == tag && "$tag" == "$GITHUB_REF_NAME" ]]
+          [[ "$tag" =~ ^v${number}\.${number}\.${number}-rc\.${number}$ ]]
+          ref="refs/tags/$tag"
+          [[ "$(git cat-file -t "$ref")" == tag ]]
+          [[ "$(git rev-parse --verify "$ref^{commit}")" == "$(git rev-parse --verify HEAD)" ]]
+          [[ -n "$(git for-each-ref --format='%(contents:subject)' "$ref")" ]]
+          assets=(
+            "test-installers/windows/Elsewhere-$VERSION-x64.exe"
+            "test-installers/macos/Elsewhere-$VERSION-arm64.dmg"
+            "test-installers/macos/Elsewhere-$VERSION-arm64.zip"
+            "test-installers/macos/Elsewhere-$VERSION-x64.dmg"
+            "test-installers/macos/Elsewhere-$VERSION-x64.zip"
+          )
+          for asset in "${assets[@]}"; do
+            [[ -f "$asset" && ! -L "$asset" && -s "$asset" ]] || { printf 'Missing or invalid installer: %s\n' "$asset" >&2; exit 1; }
+          done
+          notes="$(mktemp)"
+          trap 'rm -f -- "$notes"' EXIT
+          {
+            printf '%s\n\n' 'Test prerelease. Installers are unsigned; passing CI does not verify behavior on your hardware.'
+            git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "$ref"
+          } > "$notes"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "Elsewhere $VERSION (test release)" --notes-file "$notes" "${assets[@]}"

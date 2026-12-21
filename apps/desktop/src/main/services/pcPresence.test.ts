@@ -60,6 +60,31 @@ describe("Windows Home / Away service", () => {
     expect(copy.mock.calls[2]![0]).not.toBe(secondKey);
   });
 
+  it("invalidates a pending copy approval when a key is revoked or the PC sleeps", async () => {
+    const service = fixture().startService();
+    const copy = vi.fn<(key: string) => void>();
+    await service.enable();
+    const preparedBeforeRevoke = service.preparePairingKeyCopy();
+    expect(preparedBeforeRevoke).not.toBeNull();
+    await service.disable();
+    await service.enable();
+    expect(preparedBeforeRevoke?.(copy)).toBe(false);
+    expect(copy).not.toHaveBeenCalled();
+
+    const preparedBeforeSleep = service.preparePairingKeyCopy();
+    service.reset(true);
+    expect(service.status()).toMatchObject({ phoneSignal: "paused", presence: "unknown", suggestedIdleMinutes: null });
+    expect(service.preparePairingKeyCopy()).toBeNull();
+    service.reset(false);
+    expect(preparedBeforeSleep?.(copy)).toBe(false);
+    expect(copy).not.toHaveBeenCalled();
+
+    const current = service.preparePairingKeyCopy();
+    expect(current?.(copy)).toBe(true);
+    expect(current?.(copy)).toBe(false);
+    expect(copy).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels an in-flight enable and never exposes an old key", async () => {
     const service = fixture().startService();
     const enabling = service.enable();

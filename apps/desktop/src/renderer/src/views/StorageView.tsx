@@ -6,8 +6,10 @@ import { Button } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
 import { useHostStorage, useMacStorage } from "@/data/hooks";
 import { formatBytes } from "@/lib/format";
-import { enabledProfiles, hostKind } from "@/lib/hosts";
-import { useSettings } from "@/lib/settings";
+import { activeOf, enabledProfiles, hostKind } from "@/lib/hosts";
+import { splitLines, useSettings } from "@/lib/settings";
+import { ProjectDependencyInventory } from "./ProjectDependencyInventory";
+import { NpmMaintenanceCard } from "./NpmMaintenanceCard";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
 
 import { weeklyCleanupStatus } from "@/lib/weeklyCleanup";
@@ -208,7 +210,7 @@ function LocalAppCacheCard() {
   );
 }
 
-function CleanupPreview({ host, user }: { host: string; user: string }) {
+function CleanupPreview({ host, user, profileId, selected }: { host: string; user: string; profileId: string; selected: boolean }) {
   const target = { host: host.trim(), user: user.trim() };
   const preview = useQuery({
     queryKey: ["cleanup-preview", target.host, target.user],
@@ -264,13 +266,32 @@ function CleanupPreview({ host, user }: { host: string; user: string }) {
           </>
         )}
       </div>
+      <NpmMaintenanceCard
+        key={JSON.stringify([profileId, target.host, target.user, selected])}
+        input={{ target, profileId }}
+        available={available && selected}
+        refresh={checkCaches}
+      />
     </section>
   );
 }
 
-function RemoteCard({ id, name, host, user, index, pc }: { id: string; name: string; host: string; user: string; index: number; pc: boolean }) {
+function RemoteCard({ id, name, host, user, index, pc, selected, repos }: {
+  id: string; name: string; host: string; user: string; index: number; pc: boolean; selected: boolean; repos: string;
+}) {
   const query = useHostStorage(host, user);
-  return <HostCard id={id} name={name} index={index} query={query} cleanup={pc ? <CleanupPreview host={host} user={user} /> : undefined} />;
+  const target = { host: host.trim(), user: user.trim() };
+  return <HostCard id={id} name={name} index={index} query={query} cleanup={pc ? (
+    <>
+      <CleanupPreview host={host} user={user} profileId={id} selected={selected} />
+      <ProjectDependencyInventory
+        target={target}
+        profileId={id}
+        configured={[...new Set(splitLines(repos).map((root) => root.replace(/\/+$/, "")).filter(Boolean))]}
+        available={selected && VmTargetSchema.safeParse(target).success}
+      />
+    </>
+  ) : undefined} />;
 }
 
 export function StorageView() {
@@ -280,7 +301,7 @@ export function StorageView() {
     <div className="grid h-full auto-rows-min grid-cols-1 gap-3 overflow-y-auto pb-1 lg:grid-cols-2">
       {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacCard />}
       {hosts.map((profile, index) => (
-        <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} />
+        <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} selected={activeOf(settings).id === profile.id} repos={profile.vmRepos} />
       ))}
       <CleanupRehearsal />
     </div>

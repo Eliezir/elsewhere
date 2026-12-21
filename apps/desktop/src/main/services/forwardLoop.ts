@@ -17,6 +17,7 @@ let initializing: Promise<void> | null = null;
 let saves = Promise.resolve();
 let configChanges = 0;
 let verifiedSsh = false;
+const profileListeners = new Set<() => void>();
 
 function configFile(): string {
   return join(process.env.VMC_HOME ?? join(homedir(), ".vm-companion"), "forward-config.json");
@@ -24,6 +25,12 @@ function configFile(): string {
 
 export function getForwardConfig(): ForwardConfig {
   return config;
+}
+
+/** Includes profile kind/credentials changes even if the visible SSH link state is unchanged. */
+export function onForwardProfileChange(listener: () => void): () => void {
+  profileListeners.add(listener);
+  return () => { profileListeners.delete(listener); };
 }
 
 export function getForwardRevision(): number {
@@ -57,6 +64,7 @@ function applyConfig(next: ForwardConfig): void {
   if (hostChanged) {
     setForwardTarget(next.target);
     notifier.resetLink();
+    for (const listener of profileListeners) listener();
   }
   if (hostChanged || macChanged) {
     setLinkStatus(selectedLink({ state: "unknown", approvalUrl: null, message: null }));

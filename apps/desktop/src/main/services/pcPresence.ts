@@ -18,6 +18,7 @@ export function createPcPresenceService(
   let terminated = false;
   let paused = false;
   let generation = 0;
+  let pairingEpoch = 0;
   let queue: Promise<unknown> = Promise.resolve();
 
   function serialize<T>(task: () => Promise<T>): Promise<T> {
@@ -31,10 +32,15 @@ export function createPcPresenceService(
     if (terminated) return { status: "off" };
     const now = clock.wall();
     if (manual !== null && (now < manual.startedAtMs || now >= manual.untilWall || clock.monotonic() >= manual.untilMono)) manual = null;
-    const phone = receiver?.read() ?? "unknown";
-    const state = paused ? "unknown" : manual?.state ?? phone;
-    const source = paused ? "none" : manual !== null ? "manual" : phone === "unknown" ? "none" : "phone";
-    return { status: "ready", phoneStatus: unavailable ? "unavailable" : receiver !== null ? "enabled" : "disabled", presence: state, source, suggestedIdleMinutes: previewPresenceIdleMinutes(state) };
+    const phone = receiver?.readStatus() ?? { signal: "not-listening", presence: "unknown" } as const;
+    const state = paused ? "unknown" : manual?.state ?? phone.presence;
+    const source = paused ? "none" : manual !== null ? "manual" : phone.presence === "unknown" ? "none" : "phone";
+    const receiverUnavailable = unavailable || (receiver !== null && phone.signal === "not-listening");
+    return {
+      status: "ready",
+      phoneStatus: receiverUnavailable ? "unavailable" : receiver !== null ? "enabled" : "disabled",
+      phoneSignal: phone.signal, presence: state, source, suggestedIdleMinutes: previewPresenceIdleMinutes(state),
+    };
   }
 
   function enable(): Promise<PcPresenceStatus> {
@@ -64,6 +70,7 @@ export function createPcPresenceService(
 
   function disable(): Promise<PcPresenceStatus> {
     generation++;
+    pairingEpoch++;
     unavailable = false;
     token = null;
     const current = receiver;
@@ -85,13 +92,26 @@ export function createPcPresenceService(
     return status();
   }
 
+  function preparePairingKeyCopy(): ((copy: (secret: string) => void) => boolean) | null {
+    if (terminated || paused || token === null || receiver === null || receiver.readStatus().signal === "not-listening") return null;
+    const epoch = pairingEpoch;
+    let used = false;
+    return (copy) => {
+      if (used) return false;
+      used = true;
+      if (epoch !== pairingEpoch || terminated || paused || token === null || receiver === null ||
+        receiver.readStatus().signal === "not-listening") return false;
+      copy(token);
+      return true;
+    };
+  }
+
   function copyPairingKey(copy: (secret: string) => void): boolean {
-    if (terminated || paused || token === null || receiver === null) return false;
-    copy(token);
-    return true;
+    return preparePairingKeyCopy()?.(copy) ?? false;
   }
 
   function reset(pause: boolean): void {
+    pairingEpoch++;
     paused = pause;
     manual = null;
     receiver?.reset(pause);
@@ -103,5 +123,5 @@ export function createPcPresenceService(
     await disable();
   }
 
-  return { status, enable, disable, setManual, copyPairingKey, reset, stop };
+  return { status, enable, disable, setManual, copyPairingKey, preparePairingKeyCopy, reset, stop };
 }

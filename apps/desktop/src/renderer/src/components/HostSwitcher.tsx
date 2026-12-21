@@ -1,3 +1,4 @@
+import { AlexaWakeSetup } from "@/components/AlexaWakeSetup";
 import { Button, Segmented, TextField, ToggleRow } from "@/components/controls";
 import { WakeButton } from "@/components/WakeButton";
 import { activeOf, addHost, editActive, hostKind, profilesOf, removeActive, selectHost, setHostEnabled } from "@/lib/hosts";
@@ -41,6 +42,7 @@ export function HostSwitcher() {
         <TextField label="Name" value={active.name} onChange={(value) => update(editActive(settings, { name: value }))} />
         {wakeMethod === "lan" && <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
       </div>
+      {hostKind(active) === "pc" && wakeMethod === "alexa" && <AlexaWakeSetup profile={active} />}
       {hostKind(active) === "pc" && <WakeButton profile={active} />}
     </div>
   );

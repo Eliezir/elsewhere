@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createRgbRemoteClient, finishRgbBeforeQuit } from "./rgbRemoteClient";
+import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
 import type { requestRgb } from "./rgbRelay";
 
 const target = { origin: new URL("https://pc.home.ts.net"), code: "x".repeat(43) };
@@ -66,6 +66,68 @@ it("gives disconnect priority over a pending light request and does not assert W
   command.resolve(ok);
   await request;
   expect(client.status()).toMatchObject({ connection: "disconnected", canReconnect: false, reason: expect.stringContaining("did not confirm") });
+});
+
+it("clears the old profile without an authenticated disconnect or a stale light request", async () => {
+  vi.useFakeTimers();
+  const post = vi.fn<typeof requestRgb>().mockResolvedValue(connected);
+  const client = createRgbRemoteClient(post);
+  let profile = "pc-a";
+  const routes = scopeRgbRemoteClient(client, () => profile);
+  await routes.run("pc-a", () => client.connect(target));
+  await routes.run("pc-b", () => client.action("off"));
+  expect(post.mock.calls.map((call) => call[2])).toEqual(["connect"]);
+  profile = "pc-b";
+  routes.syncSelection();
+  expect(routes.status("pc-a")).toMatchObject({ connection: "unverified", canReconnect: false });
+  expect(routes.status("pc-b")).toMatchObject({ connection: "disconnected", canReconnect: false });
+  await routes.run("pc-a", () => client.action("off"));
+  await routes.run("pc-b", () => client.action("restore"));
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(post.mock.calls.map((call) => call[2])).toEqual(["connect"]);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("cannot revive a pairing or send a disconnect when the old handshake arrives after A→B→A", async () => {
+  const handshake = deferred<Awaited<ReturnType<typeof requestRgb>>>();
+  const post = vi.fn<typeof requestRgb>().mockReturnValueOnce(handshake.promise);
+  const client = createRgbRemoteClient(post);
+  let profile = "pc-a";
+  const routes = scopeRgbRemoteClient(client, () => profile);
+  const pairing = routes.run("pc-a", () => client.connect(target));
+  profile = "pc-b";
+  routes.syncSelection();
+  profile = "pc-a";
+  routes.syncSelection();
+  handshake.resolve(connected);
+  expect(await pairing).toMatchObject({ connection: "unverified", canReconnect: false });
+  expect(routes.status("pc-a")).toMatchObject({ connection: "disconnected", canReconnect: false });
+  expect(post.mock.calls.map((call) => call[2])).toEqual(["connect"]);
+});
+
+it("does not re-emit an already-sent light request or display its old result on the new PC", async () => {
+  const reply = deferred<Awaited<ReturnType<typeof requestRgb>>>();
+  const post = vi.fn<typeof requestRgb>().mockResolvedValueOnce(connected).mockReturnValueOnce(reply.promise);
+  const client = createRgbRemoteClient(post);
+  let profile = "pc-a";
+  const routes = scopeRgbRemoteClient(client, () => profile);
+  await routes.run("pc-a", () => client.connect(target));
+  const oldRequest = routes.run("pc-a", () => client.action("off"));
+  profile = "pc-b";
+  routes.syncSelection();
+  reply.resolve(ok);
+  expect(await oldRequest).toMatchObject({ connection: "unverified", canReconnect: false });
+  expect(routes.status("pc-b")).toMatchObject({ connection: "disconnected", canReconnect: false });
+  expect(post.mock.calls.map((call) => call[2])).toEqual(["connect", "off"]);
+});
+
+it("changing the relay address is not recorded as Mac absence at the previous endpoint", async () => {
+  const post = vi.fn<typeof requestRgb>().mockResolvedValue(connected);
+  const client = createRgbRemoteClient(post);
+  await client.connect(target);
+  await client.connect({ ...target, origin: new URL("https://alternate.home.ts.net") });
+  expect(post.mock.calls.map((call) => call[2])).toEqual(["connect", "connect"]);
+  await client.disconnect();
 });
 
 it("never keeps the Mac app open indefinitely to wait for a disconnect", async () => {

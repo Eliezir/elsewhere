@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { performance } from "node:perf_hooks";
-import { PC_PRESENCE_PATH, PRESENCE_LEASE_MS, isPcPresence, type PcPresence } from "@vmc/shared";
+import { PC_PRESENCE_PATH, PRESENCE_LEASE_MS, isPcPresence, type PcPresence, type PcPresencePhoneReading } from "@vmc/shared";
 
 const MAX_BODY_BYTES = 128;
 const MAX_SEND_AGE_MS = 75_000;
@@ -56,6 +56,8 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
   const expected = Buffer.from(token, "hex");
   let stopped = false;
   let suspended = false;
+  let failed = false;
+  let stale = false;
   let resetAtMs = clock.wall();
   let epoch = 0;
   let latest: (PresenceReport & { acceptedAtMs: number; expiresMonotonicMs: number }) | null = null;
@@ -69,7 +71,7 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
     connectionsCheckingInterval: 1_000,
     keepAliveTimeout: 1_000,
   }, (request, response) => {
-    if (stopped || suspended) return finish(response, 503);
+    if (stopped || suspended || failed) return finish(response, 503);
     if (request.url !== PC_PRESENCE_PATH || request.method !== "POST") return finish(response, 404);
     if (!authenticate(request, expected)) return finish(response, 401);
     if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers["content-type"] ?? "")) return finish(response, 415);
@@ -93,7 +95,7 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
     });
     request.on("end", () => {
       if (response.writableEnded || response.destroyed) return;
-      if (stopped || suspended || requestedInEpoch !== epoch) return finish(response, 503);
+      if (stopped || suspended || failed || requestedInEpoch !== epoch) return finish(response, 503);
       const report = size === length ? parseReport(Buffer.concat(chunks, size)) : null;
       const now = clock.wall();
       const currentMono = clock.monotonic();
@@ -104,7 +106,8 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
       if (report.state !== "unknown" && currentMono < nextReportMs) return finish(response, 429);
       newestObservation = report.observedAtMs;
       nextReportMs = currentMono + 1_000;
-      latest = report.state === "unknown" ? null : {
+      stale = false;
+      latest = {
         ...report,
         acceptedAtMs: now,
         expiresMonotonicMs: currentMono + PRESENCE_LEASE_MS - Math.max(0, now - report.observedAtMs),
@@ -116,7 +119,7 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
   server.setTimeout(REQUEST_MS, (socket) => socket.destroy());
   server.maxConnections = 8;
   server.maxRequestsPerSocket = 1;
-  server.on("error", () => { latest = null; });
+  server.on("error", () => { failed = true; latest = null; });
 
   function start(port: number): Promise<number> {
     return new Promise((resolve, reject) => {
@@ -139,20 +142,27 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
   function reset(pause: boolean): void {
     suspended = pause;
     latest = null;
+    stale = false;
     resetAtMs = clock.wall();
     epoch++;
     nextReportMs = Number.NEGATIVE_INFINITY;
     newestObservation = Number.NEGATIVE_INFINITY;
   }
 
-  function read(): PcPresence {
-    if (stopped || suspended || !server.listening || latest === null) return "unknown";
+  function readStatus(): PcPresencePhoneReading {
+    if (stopped || failed || !server.listening) return { signal: "not-listening", presence: "unknown" };
+    if (suspended) return { signal: "paused", presence: "unknown" };
+    if (latest === null) return { signal: stale ? "stale" : "waiting", presence: "unknown" };
     const now = clock.wall();
     if (now < latest.acceptedAtMs || now - latest.observedAtMs >= PRESENCE_LEASE_MS || clock.monotonic() >= latest.expiresMonotonicMs) {
+      // Don't retain the old Home/Away or its timestamp just to explain why status is now Unknown.
       latest = null;
-      return "unknown";
+      stale = true;
+      return { signal: "stale", presence: "unknown" };
     }
-    return latest.state;
+    return latest.state === "unknown"
+      ? { signal: "reported-unknown", presence: "unknown" }
+      : { signal: "fresh", presence: latest.state };
   }
 
   async function close(): Promise<void> {
@@ -166,5 +176,5 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
     });
   }
 
-  return { start, read, reset, close };
+  return { start, read: () => readStatus().presence, readStatus, reset, close };
 }

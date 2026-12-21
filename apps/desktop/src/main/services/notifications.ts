@@ -1,4 +1,4 @@
-import type { WeeklyCleanupReview } from "@vmc/shared";
+import type { NotificationTestResult, WeeklyCleanupReview } from "@vmc/shared";
 import { Notification } from "electron";
 import { createNotifier, type NotifySection } from "./notifier";
 import { getPrefs } from "./prefs";
@@ -8,13 +8,54 @@ type Sink = (title: string, body: string, section: NotifySection) => void;
 let open: (section: string) => void = () => undefined;
 const alive = new Set<Notification>();
 
+const TEST_TIMEOUT_MS = 3_000;
+
+function showNotification(
+  title: string,
+  body: string,
+  section: NotifySection,
+  report?: (result: NotificationTestResult) => void,
+): (() => void) | undefined {
+  let notification: Notification | undefined;
+  try {
+    if (!Notification.isSupported()) {
+      report?.("unsupported");
+      return;
+    }
+    const native = new Notification({ title, body });
+    notification = native;
+    alive.add(native);
+    native.once("show", () => report?.("shown"));
+    native.once("failed", () => {
+      alive.delete(native);
+      report?.("failed");
+    });
+    native.once("click", () => {
+      alive.delete(native);
+      open(section);
+    });
+    native.once("close", () => {
+      alive.delete(native);
+      report?.("unconfirmed");
+    });
+    native.show();
+    return () => {
+      alive.delete(native);
+      native.removeAllListeners();
+      try {
+        native.close();
+      } catch {
+        // The test result already records that delivery could not be confirmed.
+      }
+    };
+  } catch {
+    if (notification) alive.delete(notification);
+    report?.("failed");
+  }
+}
+
 const sink: Sink = (title, body, section) => {
-  if (!Notification.isSupported()) return;
-  const notification = new Notification({ title, body });
-  alive.add(notification);
-  notification.on("click", () => open(section));
-  notification.on("close", () => alive.delete(notification));
-  notification.show();
+  showNotification(title, body, section);
 };
 
 export const notifier = createNotifier({ show: sink, now: () => Date.now(), prefs: getPrefs });
@@ -23,10 +64,18 @@ export function installNotifications(openSection: (section: string) => void): vo
   open = openSection;
 }
 
-export function sendTestNotification(): boolean {
-  if (!Notification.isSupported()) return false;
-  sink("Elsewhere notifications are on", "You'll hear from Elsewhere when a machine goes offline, a disk fills up, or a port can't be forwarded.", "settings");
-  return true;
+export function sendTestNotification(): Promise<NotificationTestResult> {
+  return new Promise((resolve) => {
+    let dispose: (() => void) | undefined;
+    const timeout = setTimeout(() => {
+      dispose?.();
+      resolve("unconfirmed");
+    }, TEST_TIMEOUT_MS);
+    dispose = showNotification("Elsewhere test notification", "This is a test from Settings.", "settings", (result) => {
+      clearTimeout(timeout);
+      resolve(result);
+    });
+  });
 }
 
 export function sendWeeklyCleanupNotification(name: string, review: WeeklyCleanupReview): void {

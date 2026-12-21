@@ -84,6 +84,23 @@ describe("phone presence reports over the loopback HTTP entry point", () => {
     expect(f.read()).toBe("unknown");
   });
 
+  it("separates waiting, uncertainty and expiry without retaining a location state", async () => {
+    const f = await fixture();
+    expect(f.readStatus()).toEqual({ signal: "waiting", presence: "unknown" });
+    expect(await f.report("away")).toBe(204);
+    expect(f.readStatus()).toEqual({ signal: "fresh", presence: "away" });
+    f.advance(1_000);
+    expect(await f.report("unknown")).toBe(204);
+    expect(f.readStatus()).toEqual({ signal: "reported-unknown", presence: "unknown" });
+    f.advanceMono(PRESENCE_LEASE_MS);
+    expect(f.readStatus()).toEqual({ signal: "stale", presence: "unknown" });
+    expect(f.readStatus()).toEqual({ signal: "stale", presence: "unknown" });
+    f.reset(true);
+    expect(f.readStatus()).toEqual({ signal: "paused", presence: "unknown" });
+    f.reset(false);
+    expect(f.readStatus()).toEqual({ signal: "waiting", presence: "unknown" });
+  });
+
   it("bounces fast repeated reports without revealing the last state", async () => {
     const f = await fixture();
     expect(await f.report("home")).toBe(204);
