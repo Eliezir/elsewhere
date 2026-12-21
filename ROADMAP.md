@@ -1,14 +1,14 @@
 # Elsewhere feature roadmap
 
-Status snapshot: 2026-12-21. This is a handoff and acceptance checklist, not a list of shipped features.
+Status snapshot: 2026-12-21, after PRs #20, #21 and #23 merged. This is a handoff and acceptance checklist, not a list of shipped features.
 
 Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev Preview and Cleanup are the primary surfaces**; keep connection status and quick actions easy to reach from the Home screen and menu bar. Follow the [Elsewhere by Done. design](https://www.figma.com/design/iVFLNZMZn6eLWirFnrXpST?node-id=64-2) and use beUI components. Keep Worktrees out of navigation without removing or modifying users' Git worktrees. The standalone Done. app is out of scope.
 
 ## Where to start
 
-- **Released:** [v0.4.2](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.2) is the last verified public release. Start from current `main` and inspect the [candidate draft PR #20](https://github.com/Eliezir/elsewhere/pull/20) before duplicating work.
-- **Candidate:** `0.4.3-rc.0`, commit `bed311e86a3954b4898ba51e8e7d8a4148fb36b3`. [CI](https://github.com/Eliezir/elsewhere/actions/runs/50708866293) and [packaging](https://github.com/Eliezir/elsewhere/actions/runs/50708866351) passed for that commit. These are CI artifacts, not a published prerelease.
-- **Live blocker:** The isolated Apple silicon test copy did not launch; native validation reported “code has no resources but signature indicates they must be present,” and macOS displayed a security prompt. A matching file checksum did not verify the app signature. Fix packaging integrity and verify signing/notarization and normal launch on a clean Mac before relying on the installer. Do not strip quarantine or change macOS security settings to pass QA.
+- **Released:** [v0.4.2](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.2) is the last verified public release. Start from current `main`: the candidate feature batch [#20](https://github.com/Eliezir/elsewhere/pull/20), the Mac bundle and other fixes [#21](https://github.com/Eliezir/elsewhere/pull/21), and the distinct loading, failed, empty and ready project states [#23](https://github.com/Eliezir/elsewhere/pull/23) are merged. [PR CI passed](https://github.com/Eliezir/elsewhere/actions/runs/50811445763); this is not packaged-app validation.
+- **Superseded artifact:** The `0.4.3-rc.0` CI download at `bed311e` failed native Mac signature verification. Do not use it for the retest.
+- **Current release gate:** #21 reports that a local ad-hoc-signed arm64 app directory passed strict signature verification and launched with separate user data. No corrected downloaded DMG and normal launch on a clean Mac have been verified. Ad-hoc signing is not Developer ID signing or notarization. Build a fresh candidate from an exact post-fix SHA, verify the mounted app bundle and normal quarantined launch separately, and do not strip quarantine or change macOS security settings to pass QA.
 - **Live evidence:** The Mac reached WSL over Tailscale and SSH. Apresenta.AI and ADT Studio each served their dev UI, and the WSL disk/cache inventory returned results. That did not retest the candidate's in-app discovery, hot reload, notifications, or Windows hardware actions. The Tailscale endpoint is inside WSL, not native Windows.
 
 ## Feature checklist
@@ -41,7 +41,7 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 
 ## Handoff and release gates
 
-1. Fix the Mac launch blocker first; test a side-by-side installation without overwriting the stable profile. Record the candidate SHA, installer verification and actual launch results.
+1. Package the merged Mac bundle fix first; test a side-by-side installation without overwriting the stable profile. Record the candidate SHA, installer verification and actual launch results.
 2. Read `.nvmrc` and `package.json`; use the pinned pnpm and frozen lockfile. Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and the desktop builds; run native packaging checks on macOS and Windows where applicable.
 3. Validate SSH, two independent previews, disk inventory and notification behavior first. Keep real file deletion, sleep, and unattended automations disabled during the read-only pass. Use fixtures for risky paths, then do a coordinated hardware pass for Windows/OpenRGB, wake and phone presence when authorized.
 4. For each row, record **pass**, **fail**, **blocked** or **not run**, with build SHA, platform, and whether the result was simulated, CI, or live. One combined test report is preferred over asking the user to validate each feature separately. Do not call a feature ready merely because CI is green.
