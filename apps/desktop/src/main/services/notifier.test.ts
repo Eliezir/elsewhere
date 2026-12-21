@@ -17,6 +17,14 @@ function setup(prefs: AppPrefs = ON) {
 const port = (number: number, state: VmPort["state"], kind: VmPort["kind"] = "project"): VmPort => ({ port: number, process: "node", pid: 1, cwd: null, branch: null, kind, state, localPort: null, busyBy: null, pinKey: `p${number}`, pinnedLocal: null });
 
 describe("unreachable", () => {
+  it("says asleep instead of unreachable, then awake", () => {
+    const { notifier, shown } = setup();
+    const asleep: LinkStatus = { ...OFFLINE, sleep: { state: "asleep", at: 1 } };
+    for (let i = 0; i < 5; i++) notifier.handleLink(asleep, "WSL PC");
+    notifier.handleLink(OK, "WSL PC");
+    expect(shown).toEqual(["WSL PC is asleep", "WSL PC is awake"]);
+  });
+
   it("waits for three bad checks in a row, says it once, then says it is back", () => {
     const { notifier, shown } = setup();
     notifier.handleLink(OFFLINE, "WSL PC");

@@ -1,5 +1,6 @@
 import type { KillPortResult, VmPorts, VmTarget } from "@vmc/shared";
 import { forwardState, pinKeyFor, pinnedFor, reconcileForwards } from "./forwards";
+import { HOST_SLEEP_SCRIPT, parseHostSleep, type HostSleepReport } from "./hostSleep";
 import { describeSshFailure, runSsh } from "./ssh";
 
 export interface Listener {
@@ -27,7 +28,7 @@ for pid in $pids; do
   b=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
   [ -n "$b" ] && echo "$pid $b"
 done
-exit 0
+${HOST_SLEEP_SCRIPT}exit 0
 `;
 
 function portOf(address: string): number | null {
@@ -63,14 +64,14 @@ export function parseListeners(output: string): Listener[] {
   return [...found.values()].sort((a, b) => a.port - b.port);
 }
 
-export async function getVmPorts(target: VmTarget, autoForward: boolean, isCurrent: () => boolean = () => true): Promise<VmPorts> {
+export async function getVmPorts(target: VmTarget, autoForward: boolean, isCurrent: () => boolean = () => true): Promise<VmPorts & { sleep?: HostSleepReport | null }> {
   const result = await runSsh(target, PORTS_SCRIPT, { timeout: 20000, strictHostKey: true });
   if (result.code !== 0) return { reachable: false, error: describeSshFailure(result), approvalUrl: result.approvalUrl ?? null, ports: [] };
   const listeners = parseListeners(result.stdout);
   if (!isCurrent()) return { reachable: false, error: null, approvalUrl: null, ports: [] };
   await reconcileForwards(target, listeners.filter((listener) => listener.kind === "project").map((listener) => ({ port: listener.port, key: pinKeyFor(listener.cwd, listener.port) })), autoForward, isCurrent);
   if (!isCurrent()) return { reachable: false, error: null, approvalUrl: null, ports: [] };
-  return { reachable: true, error: null, approvalUrl: null, ports: listeners.map((listener) => ({ ...listener, ...forwardState(listener.port), pinKey: pinKeyFor(listener.cwd, listener.port), pinnedLocal: pinnedFor(listener.port) })) };
+  return { reachable: true, error: null, approvalUrl: null, sleep: parseHostSleep(result.stdout), ports: listeners.map((listener) => ({ ...listener, ...forwardState(listener.port), pinKey: pinKeyFor(listener.cwd, listener.port), pinnedLocal: pinnedFor(listener.port) })) };
 }
 
 export function pickKillable(listeners: readonly Listener[], port: number): { pid: number } | { error: string } {
