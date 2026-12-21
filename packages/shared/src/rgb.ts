@@ -23,14 +23,34 @@ export type RgbRemoteClientRequest =
 export function rgbPcProfileKey(id: string, host: string, user: string): string {
   return JSON.stringify([id, host.trim(), user.trim()]);
 }
-export type RgbRelayRequest = "start" | "stop" | "auto-on" | "auto-off" | "release";
+export type RgbRelayRequest = "start" | "stop";
 export interface RgbRelayStatus {
   running: boolean;
   code: string | null;
   presence: RgbPresence;
-  automation: boolean;
+  reason: string;
+}
+
+/** Whether the owner's Mac answers on the home network, by its Bonjour (.local) name. */
+export type MacHomePresence = "home" | "away" | "unknown";
+export type RgbAwayRequest = { type: "enable" | "disable" | "release" } | { type: "set-mac"; name: string };
+export interface RgbAwayStatus {
+  supported: boolean;
+  enabled: boolean;
+  /** The Mac's local hostname without ".local", or "" when not set. */
+  macName: string;
+  home: MacHomePresence;
+  /** Whole minutes since the Mac last answered, or null if it has not answered since Elsewhere started. */
+  lastSeenMinutes: number | null;
   manualOverride: boolean;
   reason: string;
+}
+const MAC_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+/** Accepts "Name" or "Name.local"; returns the bare local hostname, or null if it is not one. */
+export function normalizeMacName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim().replace(/\.local\.?$/i, "");
+  return MAC_NAME.test(name) ? name : null;
 }
 export interface RgbRemoteClientStatus {
   connection: "disconnected" | "connected" | "unverified";

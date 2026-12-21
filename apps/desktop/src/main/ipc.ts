@@ -175,8 +175,8 @@ export function registerIpc(actions: IpcActions) {
   });
   ipcMain.handle(IPC.macStorage, () => getMacStorage());
   const pcMode = createPcModeSelectionStore(process.platform, app.getPath("userData"));
-  const rgb = createNativeOpenRgbControl(process.platform);
-  const rgbRelay = registerNativeRgbRelay(rgb, pcMode);
+  const rgb = createNativeOpenRgbControl(process.platform, app.getPath("userData"));
+  const rgbRelay = registerNativeRgbRelay(rgb, pcMode, app.getPath("userData"));
   const beforeRgbQuit = registerNativeRgbClient();
   ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.get() : { supported: false });
   ipcMain.handle(IPC.rgbChoose, (event, kind: unknown) => {

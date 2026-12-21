@@ -11,7 +11,6 @@ import { app, BrowserWindow, Menu, nativeImage, nativeTheme, powerMonitor, Tray 
 import { IPC } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
-import { registerPcPresence } from "./services/pcPresenceNative";
 import { createMainWindow, createPopover, togglePopover } from "./windows";
 
 
@@ -114,7 +113,6 @@ void app.whenReady().then(async () => {
   await loadPrefs();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
   beforeRgbQuit = registerIpc({ openMainWindow: showMainWindow });
-  registerPcPresence();
   installNotifications((section) => showMainWindow(section));
   startForwardLoop();
   startDiskWatch();

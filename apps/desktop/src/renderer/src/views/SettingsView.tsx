@@ -8,7 +8,6 @@ import { HostAppsCard } from "@/components/HostAppsCard";
 import { RgbRelayCard, RgbRemoteCard } from "@/components/RgbRemoteCards";
 import { RgbCard } from "@/components/RgbCard";
 import { PcModeSelectionCard } from "@/components/PcModeSelectionCard";
-import { PcPresenceCard } from "@/components/PcPresenceCard";
 import { ShutdownCard } from "@/components/ShutdownCard";
 import { VmTerminalButton } from "@/components/TerminalButtons";
 import { Pill, Tile } from "@/components/Tile";
@@ -166,7 +165,7 @@ export function SettingsView() {
         <TabsContent value="PC & Peripherals" className="settings-grid">
             <HostAppsCard index={2} />
             <ShutdownCard index={2} />
-            {window.api.platform === "win32" && <><PcModeSelectionCard index={3} /><RgbCard index={4} /><RgbRelayCard index={5} /><PcPresenceCard index={6} /></>}
+            {window.api.platform === "win32" && <><PcModeSelectionCard index={3} /><RgbCard index={4} /><RgbRelayCard index={5} /></>}
             {window.api.platform === "darwin" && <RgbRemoteCard index={4} />}
         </TabsContent>
         <TabsContent value="Notifications" className="settings-grid">

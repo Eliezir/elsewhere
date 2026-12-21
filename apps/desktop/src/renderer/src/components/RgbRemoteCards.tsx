@@ -30,14 +30,6 @@ export function RgbRelayCard({ index }: { index: number }) {
         {relay?.running && <Button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>{showCode ? "Hide pairing code" : "Show pairing code"}</Button>}
       </div>
       {relay?.running && showCode && <p className="mt-2 break-all font-mono text-xs select-all">{relay.code}</p>}
-      {relay?.running && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button aria-pressed={relay.automation} disabled={update.isPending} onClick={() => update.mutate(relay.automation ? "auto-off" : "auto-on")}>
-            {relay.automation ? "Disable auto-off" : "Enable Work Mode auto-off"}
-          </Button>
-          {relay.manualOverride && <Button disabled={update.isPending} onClick={() => update.mutate("release")}>Release manual override</Button>}
-        </div>
-      )}
       <p className="mt-3 text-xs" role="status">{query.isError || update.isError ? "Lighting pairing is unavailable." : relay?.reason}</p>
     </Tile>
   );
