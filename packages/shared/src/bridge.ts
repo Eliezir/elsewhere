@@ -1,7 +1,7 @@
 import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance";
 import type { ProjectDependencyScanInput, ProjectDependencyScanResult } from "./projectDependencies";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
-import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
+import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { CacheCleanResult, CleanupCacheId, CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { WorkModeReadiness } from "./workModeReadiness";
@@ -144,7 +144,7 @@ export interface Api {
   getRgbRemoteStatus(profileKey: string): Promise<RgbRemoteClientStatus>;
   controlRgbRemote(profileKey: string, input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus>;
   getRgbStatus(): Promise<RgbStatus>;
-  chooseRgbFile(input: RgbPickTarget): Promise<RgbResult>;
+  chooseRgbProfile(role: RgbAction, name: string): Promise<RgbResult>;
   applyRgb(input: RgbAction): Promise<RgbResult>;
   clearRgb(): Promise<RgbResult>;
   getPcModeSelection(): Promise<PcModeSelection>;

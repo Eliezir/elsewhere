@@ -103,7 +103,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     };
   }
   const automation = createRgbAutomation((guard) => rgb.apply("off", guard), observe);
-  const configured = () => { const c = rgb.get().configured; return c.executable && c.off && c.restore; };
+  const configured = () => rgb.get().configured;
 
   async function probe(): Promise<void> {
     const name = settings.macName;
@@ -205,17 +205,15 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     if (!isTrustedAppMainFrame(event) || process.platform !== "win32") return { running: false };
     if (input === "start") {
       if (relay.getCode()) return relayState();
-      const { executable, off, restore } = rgb.get().configured;
       const focus = BrowserWindow.fromWebContents(event.sender);
-      if (!focus || !executable || !off || !restore) { relayReason = "Choose the local profiles before enabling remote control."; return relayState(); }
+      if (!focus || !rgb.get().configured) { relayReason = "Choose the local profiles before enabling remote control."; return relayState(); }
       const confirmedConfiguration = configurationGeneration;
       const consent = await dialog.showMessageBox(focus, {
         type: "question", title: "Allow private lighting control?",
-        message: "Allow a paired Mac to request Lights Off and Restore over your private Tailscale network for this Elsewhere session?",
+        message: "Allow your paired Mac to request Lights Off and Restore for this Elsewhere session?",
         buttons: ["Allow", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
       });
-      const config = rgb.get().configured;
-      if (consent.response !== 0 || !isTrustedAppMainFrame(event) || confirmedConfiguration !== configurationGeneration || !config.executable || !config.off || !config.restore) return relayState();
+      if (consent.response !== 0 || !isTrustedAppMainFrame(event) || confirmedConfiguration !== configurationGeneration || !rgb.get().configured) return relayState();
       relayReason = (await relay.start()) ? "" : "The local relay port is unavailable.";
     } else if (input === "stop") {
       stopRelay();

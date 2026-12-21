@@ -1,129 +1,107 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RgbPickTarget } from "@vmc/shared/rgb";
 import { createOpenRgbControl } from "./openRgb";
+import { OpenRgbServerFailure } from "./openRgbServer";
 
-const PATH = {
-  executable: String.raw`C:\Program Files\OpenRGB\OpenRGB.exe`,
-  off: String.raw`C:\User Folder\lights off.orp`,
-  restore: String.raw`C:\User Folder\Work & Play.orp`,
-};
-
-function fixture(platform = "win32") {
-  const pick = vi.fn(async (kind: RgbPickTarget) => PATH[kind] as string | null);
-  const inspect = vi.fn<(path: string) => Promise<{ isFile(): boolean; isSymbolicLink(): boolean }>>(async () => ({ isFile: () => true, isSymbolicLink: () => false }));
-  const canonical = vi.fn(async (path: string) => path);
-  const run = vi.fn<(exe: string, args: readonly string[]) => Promise<void>>(async () => undefined);
-  const rgb = createOpenRgbControl({ platform, pick, inspect, canonical, run });
-  return { rgb, pick, inspect, canonical, run, async configure() {
-    for (const kind of ["executable", "off", "restore"] as const) expect((await rgb.choose(kind)).status).toBe("updated");
+function fixture(platform = "win32", names = ["Boot", "off", "warm orange"]) {
+  const list = vi.fn(async () => [...names]);
+  const load = vi.fn(async (name: string) => names.includes(name));
+  const rgb = createOpenRgbControl({ platform, list, load });
+  return { rgb, list, load, names, async configure() {
+    expect((await rgb.choose("off", "off")).status).toBe("updated");
+    expect((await rgb.choose("restore", "warm orange")).status).toBe("updated");
   } };
 }
 
-describe("local OpenRGB settings control", () => {
-  it("launches no executable before choosing both profiles and pressing a valid action", async () => {
+describe("local OpenRGB control", () => {
+  it("lists the profiles saved in OpenRGB and loads nothing before both are picked", async () => {
     const f = fixture();
-    await f.rgb.choose("executable");
-    await f.rgb.choose("off");
+    expect(await f.rgb.refresh()).toMatchObject({ server: "ready", profiles: ["Boot", "off", "warm orange"], configured: false });
+    await f.rgb.choose("off", "off");
     expect((await f.rgb.apply("off")).status).toBe("not-configured");
-    await f.rgb.choose("restore");
-    expect(f.run).not.toHaveBeenCalled();
     expect((await f.rgb.apply("--save-profile")).status).toBe("invalid-selection");
-    expect(f.run).not.toHaveBeenCalled();
+    expect(f.load).not.toHaveBeenCalled();
   });
 
-  it("requests the user-picked profiles as literal arguments and reports what was requested", async () => {
+  it("loads the picked profile by name for each action", async () => {
     const f = fixture();
     await f.configure();
     expect(await f.rgb.apply("off")).toMatchObject({ status: "requested", state: { lastRequest: "off" } });
     expect(await f.rgb.apply("restore")).toMatchObject({ status: "requested", state: { lastRequest: "restore" } });
-    expect(f.run.mock.calls).toEqual([
-      [PATH.executable, ["--profile", PATH.off]], [PATH.executable, ["--profile", PATH.restore]],
-    ]);
+    expect(f.load.mock.calls).toEqual([["off"], ["warm orange"]]);
   });
 
-  it("refuses remote, alternate-data or renamed applications and reparse redirects", async () => {
+  it("only accepts names OpenRGB has, and never the same profile for both actions", async () => {
     const f = fixture();
-    for (const input of [String.raw`\\server\share\OpenRGB.exe`, PATH.executable + ":data", String.raw`C:\tools\other.exe`]) {
-      f.pick.mockResolvedValueOnce(input);
-      expect((await f.rgb.choose("executable")).status).toBe("invalid-selection");
-    }
-    f.canonical.mockResolvedValueOnce(String.raw`C:\redirect\OpenRGB.exe`);
-    expect((await f.rgb.choose("executable")).status).toBe("invalid-selection");
-    f.inspect.mockResolvedValueOnce({ isFile: () => true, isSymbolicLink: () => true });
-    expect((await f.rgb.choose("executable")).status).toBe("invalid-selection");
-    expect(f.run).not.toHaveBeenCalled();
+    expect((await f.rgb.choose("off", "made up")).status).toBe("invalid-selection");
+    expect((await f.rgb.choose("off", "bad\nname")).status).toBe("invalid-selection");
+    expect((await f.rgb.choose("executable", "off")).status).toBe("invalid-selection");
+    await f.rgb.choose("off", "off");
+    expect((await f.rgb.choose("restore", "off")).status).toBe("invalid-selection");
+    expect(f.rgb.get().selected).toEqual({ off: "off", restore: null });
   });
 
-  it("does not replace a selection on cancellation or accept one profile for both actions", async () => {
-    const f = fixture();
-    await f.rgb.choose("off");
-    f.pick.mockResolvedValueOnce(null);
-    expect((await f.rgb.choose("off")).status).toBe("cancelled");
-    expect(f.rgb.get().configured.off).toBe(true);
-    f.pick.mockResolvedValueOnce(PATH.off.toUpperCase());
-    expect((await f.rgb.choose("restore")).status).toBe("invalid-selection");
-    expect(f.rgb.get().configured.restore).toBe(false);
-  });
-
-  it("does not dispatch a second request or advance remembered status on failure", async () => {
+  it("reports a renamed profile instead of loading something else", async () => {
     const f = fixture();
     await f.configure();
-    f.run.mockRejectedValueOnce(new Error("driver or command failure"));
+    f.load.mockResolvedValueOnce(false);
+    expect(await f.rgb.apply("off")).toMatchObject({ status: "invalid-selection", state: { lastRequest: null } });
+  });
+
+  it("reports OpenRGB being closed or too old", async () => {
+    const f = fixture();
+    await f.configure();
+    f.load.mockRejectedValueOnce(new OpenRgbServerFailure("unreachable"));
+    expect(await f.rgb.apply("off")).toMatchObject({ status: "server-unavailable", state: { server: "unreachable" } });
+    f.list.mockRejectedValueOnce(new OpenRgbServerFailure("unsupported"));
+    expect(await f.rgb.refresh()).toMatchObject({ server: "unsupported", profiles: [] });
+    f.list.mockRejectedValueOnce(new OpenRgbServerFailure("unreachable"));
+    expect((await f.rgb.choose("off", "Boot")).status).toBe("server-unavailable");
+    expect(f.rgb.get().selected.off).toBe("off");
+  });
+
+  it("runs one action at a time and lets Clear cancel an action in flight", async () => {
+    const f = fixture();
+    await f.configure();
+    let finish!: (value: boolean) => void;
+    f.load.mockImplementationOnce(() => new Promise<boolean>((resolve) => { finish = resolve; }));
     const off = f.rgb.apply("off");
     expect((await f.rgb.apply("restore")).status).toBe("busy");
-    expect(await off).toMatchObject({ status: "command-failed", state: { lastRequest: null } });
-  });
-
-  it("clearing during validation invalidates a request before it reaches OpenRGB", async () => {
-    const f = fixture();
-    await f.configure();
-    const pending = f.rgb.apply("off");
     f.rgb.clear();
-    expect((await pending).status).toBe("cancelled");
-    expect(f.run).not.toHaveBeenCalled();
+    finish(true);
+    expect(await off).toMatchObject({ status: "cancelled", state: { lastRequest: null, configured: false } });
   });
 
-  it("can veto right at dispatch and never runs on non-Windows", async () => {
+  it("does nothing when the caller is no longer allowed", async () => {
     const f = fixture();
     await f.configure();
     expect((await f.rgb.apply("off", () => false)).status).toBe("cancelled");
+    expect(f.load).not.toHaveBeenCalled();
+  });
+
+  it("is unavailable away from Windows", async () => {
     const mac = fixture("darwin");
-    expect((await mac.rgb.choose("executable")).status).toBe("unsupported");
+    expect((await mac.rgb.choose("off", "off")).status).toBe("unsupported");
     expect((await mac.rgb.apply("off")).status).toBe("unsupported");
-    expect(f.run).not.toHaveBeenCalled();
-    expect(mac.pick).not.toHaveBeenCalled();
-    expect(mac.run).not.toHaveBeenCalled();
+    expect(mac.list).not.toHaveBeenCalled();
   });
 
-  it("remembers chosen files and validates them again after a restart", async () => {
-    let saved: unknown = null;
-    const store = { load: async () => saved, save: vi.fn(async (selection: unknown) => { saved = selection; }) };
-    const deps = {
-      platform: "win32", pick: async (kind: RgbPickTarget) => PATH[kind] as string | null, store,
-      inspect: async () => ({ isFile: () => true, isSymbolicLink: () => false }),
-      canonical: async (path: string) => path, run: vi.fn(async () => undefined),
-    };
-    const first = createOpenRgbControl(deps);
-    for (const kind of ["executable", "off", "restore"] as const) await first.choose(kind);
-    expect(saved).toEqual(PATH);
+  it("saves the picked names and restores only well-formed version 2 setups", async () => {
+    const save = vi.fn<(selection: unknown) => Promise<void>>(async () => undefined);
+    const names = ["off", "warm orange"];
+    const first = createOpenRgbControl({ platform: "win32", list: async () => names, load: async () => true, store: { load: async () => null, save } });
+    await first.choose("off", "off");
+    await first.choose("restore", "warm orange");
+    expect(save).toHaveBeenLastCalledWith({ off: "off", restore: "warm orange" });
 
-    const restarted = createOpenRgbControl(deps);
-    expect(restarted.get().configured).toEqual({ executable: false, off: false, restore: false });
-    await restarted.restoreSaved();
-    expect(restarted.get().configured).toEqual({ executable: true, off: true, restore: true });
-    expect((await restarted.apply("off")).status).toBe("requested");
+    const second = createOpenRgbControl({ platform: "win32", list: async () => names, load: async () => true,
+      store: { load: async () => ({ version: 2, off: "off", restore: "warm orange" }), save } });
+    await second.restoreSaved();
+    expect(second.get()).toMatchObject({ configured: true, selected: { off: "off", restore: "warm orange" } });
 
-    first.clear();
-    await vi.waitFor(() => expect(saved).toEqual({}));
-  });
-
-  it("drops saved files that moved, became links or are not OpenRGB files", async () => {
-    const store = { load: async () => ({ executable: String.raw`C:\Tools\other.exe`, off: PATH.off, restore: PATH.restore }), save: async () => undefined };
-    const rgb = createOpenRgbControl({
-      platform: "win32", store, run: async () => undefined, canonical: async (path: string) => path,
-      inspect: async (path: string) => ({ isFile: () => true, isSymbolicLink: () => path === PATH.restore }),
-    });
-    await rgb.restoreSaved();
-    expect(rgb.get().configured).toEqual({ executable: false, off: true, restore: false });
+    for (const saved of [{ version: 1, off: "C:\\a.orp", restore: "C:\\b.orp" }, { version: 2, off: "same", restore: "same" }, { version: 2, off: "x\u0000" }]) {
+      const old = createOpenRgbControl({ platform: "win32", list: async () => names, load: async () => true, store: { load: async () => saved, save } });
+      await old.restoreSaved();
+      expect(old.get().configured).toBe(false);
+    }
   });
 });

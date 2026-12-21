@@ -184,23 +184,12 @@ export function registerIpc(actions: IpcActions) {
   const rgb = createNativeOpenRgbControl(process.platform, app.getPath("userData"));
   const rgbRelay = registerNativeRgbRelay(rgb, pcMode, app.getPath("userData"));
   const beforeRgbQuit = registerNativeRgbClient();
-  ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.get() : { supported: false });
-  ipcMain.handle(IPC.rgbChoose, (event, kind: unknown) => {
+  ipcMain.handle(IPC.rgbStatus, (event) => isTrustedAppMainFrame(event) ? rgb.refresh() : { supported: false });
+  ipcMain.handle(IPC.rgbChoose, async (event, role: unknown, name: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
-    const parent = BrowserWindow.fromWebContents(event.sender);
-    if (!parent) return { status: "unsupported" };
-    return rgb.choose(kind, async (target) => {
-      const executable = target === "executable";
-      const result = await dialog.showOpenDialog(parent, {
-        title: executable ? "Choose your installed OpenRGB.exe" : `Choose your OpenRGB ${target} profile`,
-        properties: ["openFile", "dontAddToRecent"],
-        filters: [{ name: executable ? "OpenRGB application" : "OpenRGB profile", extensions: [executable ? "exe" : "orp"] }],
-      });
-      return result.canceled || !isTrustedAppMainFrame(event) ? null : result.filePaths[0] ?? null;
-    }).then((result) => {
-      if (result.status === "updated") rgbRelay.stop();
-      return result;
-    });
+    const result = await rgb.choose(role, name);
+    if (result.status === "updated") rgbRelay.stop();
+    return result;
   });
   ipcMain.handle(IPC.rgbApply, (event, action: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };

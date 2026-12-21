@@ -4,7 +4,7 @@ import type { RgbAction, RgbResult } from "@vmc/shared/rgb";
 import { createRgbRelay, createRgbSession, rgbOrigin } from "./rgbRelay";
 import { createRgbRemoteClient, finishRgbBeforeQuit } from "./rgbRemoteClient";
 
-const state = { supported: true, configured: { executable: true, off: true, restore: true }, lastRequest: null };
+const state = { supported: true, server: "ready" as const, profiles: ["off", "on"], selected: { off: "off", restore: "on" }, configured: true, lastRequest: null };
 const makeApply = () => vi.fn<(action: RgbAction, allow: () => boolean) => Promise<RgbResult>>(async (...[, allow]) => ({ status: allow() ? "requested" : "cancelled", state }));
 
 function post(port: number, action: string, code: string, session = "", origin?: string) {
