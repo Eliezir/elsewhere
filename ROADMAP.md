@@ -1,0 +1,48 @@
+# Elsewhere feature roadmap
+
+Status snapshot: 2026-12-21. This is a handoff and acceptance checklist, not a list of shipped features.
+
+Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev Preview and Cleanup are the primary surfaces**; keep connection status and quick actions easy to reach from the Home screen and menu bar. Follow the [Elsewhere by Done. design](https://www.figma.com/design/iVFLNZMZn6eLWirFnrXpST?node-id=64-2) and use beUI components. Keep Worktrees out of navigation without removing or modifying users' Git worktrees. The standalone Done. app is out of scope.
+
+## Where to start
+
+- **Released:** [v0.4.2](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.2) is the last verified public release. Start from current `main` and inspect the [candidate draft PR #20](https://github.com/Eliezir/elsewhere/pull/20) before duplicating work.
+- **Candidate:** `0.4.3-rc.0`, commit `bed311e86a3954b4898ba51e8e7d8a4148fb36b3`. [CI](https://github.com/Eliezir/elsewhere/actions/runs/50708866293) and [packaging](https://github.com/Eliezir/elsewhere/actions/runs/50708866351) passed for that commit. These are CI artifacts, not a published prerelease.
+- **Live blocker:** The isolated Apple silicon test copy did not launch; native validation reported “code has no resources but signature indicates they must be present,” and macOS displayed a security prompt. A matching file checksum did not verify the app signature. Fix packaging integrity and verify signing/notarization and normal launch on a clean Mac before relying on the installer. Do not strip quarantine or change macOS security settings to pass QA.
+- **Live evidence:** The Mac reached WSL over Tailscale and SSH. Apresenta.AI and ADT Studio each served their dev UI, and the WSL disk/cache inventory returned results. That did not retest the candidate's in-app discovery, hot reload, notifications, or Windows hardware actions. The Tailscale endpoint is inside WSL, not native Windows.
+
+## Feature checklist
+
+### 1. Dev Preview
+- **Available:** Discover supported Electron renderers in WSL (including opt-in headless projects), show project icon/name, Git branch or detached state, and port. Keep the project list inside Elsewhere; open each preview in a separate Mac window through SSH. This is renderer-only, not the project's Electron main process or preload.
+- **Accept:** Open Apresenta.AI and ADT Studio together, edit each UI in turn and verify only its own window hot-reloads. An ordinary Vite server must not appear. Verify stale results and tunnels are cleared on disconnect or host switch. See [renderer setup](docs/DEV-PREVIEW.md).
+
+### 2. Weekly cleanup and user-approved maintenance
+- **Available:** Read-only WSL capacity and estimates for npm, pip and node-gyp. Weekly notification/review is intended to open Cleanup; validate native delivery and the in-app fallback. The candidate adds bounded read-only `node_modules` inventory for explicitly configured project roots.
+- **Pending:** Safe project dependency cleanup from the app. Report candidate size, age, lockfile and eligibility; age alone does not prove disuse. Do not delete whole project/worktree directories, Downloads, user data, or unverified paths.
+- **Accept:** Show last scan and free space; clicking an alert opens the selected host's Cleanup view. Nothing is deleted on a schedule. Before any future live cleanup, show exact targets, require explicit confirmation, and skip active, stale, ambiguous or unsafe paths. Test cancel, host switching and concurrent work using disposable fixtures.
+- **Separate experiment:** Candidate npm maintenance is off by default. `npm cache verify` can garbage-collect data and is not a read-only check. Keep it out of the live inventory pass. Report inventory, simulated confirmation and any independently authorized cache mutation separately. The last combined cache estimate was not a savings estimate.
+
+### 3. OpenRGB
+- **Available for validation:** Local Windows controls and an optional paired Mac control path; OpenRGB was exercised with mocks, not verified on the PC. Existing profiles must not be overwritten. Durable pairing and the automatic session detection still need validation.
+- **Accept:** Test Off and Restore against the configured profiles locally and from the paired Mac; reject unpaired, stale or wrong-host requests. For automatic off, opt in and let **Windows** decide: Work Mode, no confirmed Mac session, and about ten minutes without local interaction. Game Mode and manual overrides win; unknown session state makes no change. RGB never interrupts a build or changes power. See [OpenRGB setup](docs/OPENRGB.md).
+
+### 4. Wake
+- **Available for validation:** Local Wake-on-LAN and separate SSH reconnection status. Alexa is the existing user-triggered path away from home; there is no verified always-on home relay.
+- **Accept:** Distinguish “packet sent” from “PC reachable”; verify fresh SSH after wake, and clear state when switching hosts. Test Alexa separately from outside the home network. Do not claim unattended remote wake until an authorized relay works in practice. See [Wake setup](docs/wol/README.md).
+
+### 5. Work Mode idle sleep
+- **Available:** Windows-side dry run, persistent Work/Game mode and a final recheck. The Work Mode policy does not sleep the PC today. Do not confuse it with the separate legacy idle/power controls that can take real actions.
+- **Accept:** No per-job arming and no dependence on the Mac staying online. Windows and WSL work must keep the PC awake after the Mac disconnects. Pending or unknown activity blocks sleep; any resumed work resets the timer. Recommend sleep only after five continuous minutes of confirmed idle in Work Mode, with a fresh local recheck. Game Mode never auto-sleeps. Keep automation disabled until real Windows/WSL workload coverage and wake-from-sleep are validated. See [idle policy](docs/WORK-MODE-IDLE-SLEEP.md).
+
+### 6. Home/Away
+- **Available for validation:** Advisory/manual state and an optional Android presence sender; not a standalone mobile app or a validated automatic presence-to-power rule.
+- **Accept:** On Windows validate Home, Away, stale/unknown, and revocation. Tailscale connectivity alone is not evidence of being at home. Do not store location history or let missing signals trigger any power change. See [phone presence setup](docs/PHONE-PRESENCE.md).
+
+## Handoff and release gates
+
+1. Fix the Mac launch blocker first; test a side-by-side installation without overwriting the stable profile. Record the candidate SHA, installer verification and actual launch results.
+2. Read `.nvmrc` and `package.json`; use the pinned pnpm and frozen lockfile. Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and the desktop builds; run native packaging checks on macOS and Windows where applicable.
+3. Validate SSH, two independent previews, disk inventory and notification behavior first. Keep real file deletion, sleep, and unattended automations disabled during the read-only pass. Use fixtures for risky paths, then do a coordinated hardware pass for Windows/OpenRGB, wake and phone presence when authorized.
+4. For each row, record **pass**, **fail**, **blocked** or **not run**, with build SHA, platform, and whether the result was simulated, CI, or live. One combined test report is preferred over asking the user to validate each feature separately. Do not call a feature ready merely because CI is green.
+5. Use focused PRs, update this checklist as evidence changes, and cut a test release only after the install/launch gate passes. Do not publish or activate anything as part of a docs-only change.
