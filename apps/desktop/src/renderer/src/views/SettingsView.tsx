@@ -40,7 +40,7 @@ import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
 import { messageFor, type TailscaleAction } from "@/lib/tailscale";
 import { useTailscaleStatus } from "@/lib/queries";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
-import { connectionLabels, connectionState, selectedLink } from "@/lib/connection";
+import { connectionLabel, connectionState, selectedLink } from "@/lib/connection";
 import { activeOf, hostKind, profilesOf } from "@/lib/hosts";
 import { useNavigate } from "@/lib/nav-context";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
@@ -118,7 +118,9 @@ function ConnectionTab() {
         ? ["neutral", "Checking"]
         : state === "empty"
           ? ["neutral", "Not set up"]
-          : ["error", "No response"];
+          : state === "asleep"
+            ? ["neutral", "Asleep"]
+            : ["error", "No response"];
 
   const test = useAction(
     async () => {
@@ -172,6 +174,8 @@ function ConnectionTab() {
         ? "Checking SSH…"
         : state === "approval"
           ? "This Mac needs approval before SSH connects."
+          : state === "asleep"
+            ? `${connectionLabel(state, activeLink)}. SSH reconnects on its own once it wakes.`
           : state === "offline"
             ? (activeLink.message ?? `No response from ${host}.`)
             : `Connected as ${settings.user.trim()}@${settings.host.trim()}.`;
@@ -202,7 +206,7 @@ function ConnectionTab() {
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Connection status">
               <StatusItem
                 label="SSH"
-                value={snapshot ? (snapshot.reachable ? `connected · ${snapshot.latencyMs ?? "–"} ms` : (snapshot.error ?? "unreachable")) : connectionLabels[state]}
+                value={snapshot ? (snapshot.reachable ? `connected · ${snapshot.latencyMs ?? "–"} ms` : (snapshot.error ?? "unreachable")) : connectionLabel(state, activeLink)}
                 tone={snapshot?.reachable ? "ok" : "warn"}
               />
               <StatusItem label="Tailscale" value={tailscaleLabel} tone={tsConnected ? "ok" : "warn"} />
@@ -249,7 +253,7 @@ function ConnectionTab() {
         icon={<ShieldCheck />}
         title="SSH access"
         description={sshDescription}
-        control={<StatusBadge tone={state === "ok" ? "positive" : state === "approval" ? "warning" : state === "offline" ? "error" : "neutral"}>{connectionLabels[state]}</StatusBadge>}
+        control={<StatusBadge tone={state === "ok" ? "positive" : state === "approval" ? "warning" : state === "offline" ? "error" : "neutral"}>{connectionLabel(state, activeLink)}</StatusBadge>}
       >
         {link.state === "approval" && link.approvalUrl ? <ApproveSshButton key={link.approvalUrl} url={link.approvalUrl} /> : null}
       </SettingsRow>

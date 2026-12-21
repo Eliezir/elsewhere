@@ -5,7 +5,7 @@ import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
 import { formatDiskGb } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { activeOf, hostKind } from "@/lib/hosts";
-import { connectionLabels, connectionState, lastReading, profileKey } from "@/lib/connection";
+import { connectionLabel, connectionState, lastReading, profileKey } from "@/lib/connection";
 import { useMotionPreset } from "@/lib/motion";
 import { Button } from "@/components/motion/button/base";
 import { ResultLine, SkeletonBar, useAction } from "@/components/ui";
@@ -52,7 +52,9 @@ function TraySkeleton() {
 export function PopoverView() {
   const [settings] = useSettings();
   const profile = activeOf(settings);
-  const state = connectionState(profile, useLinkStatus());
+  const link = useLinkStatus();
+  const state = connectionState(profile, link);
+  const down = state === "offline" || state === "asleep";
   const snapshot = useVmSnapshot(state === "ok");
   const count = useSyncExternalStore(subscribe, readCount);
   const preset = useMotionPreset();
@@ -71,7 +73,7 @@ export function PopoverView() {
   return <main className="tray">
     <header><img src={mark} alt="" /><div className="min-w-0">
       <h1 className="truncate">Elsewhere{state !== "empty" && " / " + profile.name}</h1>
-      <span role="status"><span className={"dot " + state} /><SwapText value={connectionLabels[state]} /></span>
+      <span role="status"><span className={"dot " + state} /><SwapText value={connectionLabel(state, link)} /></span>
     </div></header>
     <section aria-busy={loading || undefined}>
       <AnimatePresence mode="popLayout" initial={false}>
@@ -85,8 +87,8 @@ export function PopoverView() {
               <small>Last reading {lastReading(snapshot.dataUpdatedAt)}</small>
             </> : <p>Disk reading unavailable</p>}
           </>}
-          {state === "offline" && <><strong>Current status unknown</strong>
-            {hasDisk ? <p><Clock3 size={14} /> Last reading {lastReading(snapshot.dataUpdatedAt)} · {free}</p> : <p>No current reading. Check your private connection.</p>}</>}
+          {down && <><strong>{state === "asleep" ? profile.name + " is " + (link.sleep?.state === "probably" ? "probably asleep" : "asleep") : "Current status unknown"}</strong>
+            {hasDisk ? <p><Clock3 size={14} /> Last reading {lastReading(snapshot.dataUpdatedAt)} · {free}</p> : <p>{state === "asleep" ? "Wake it when you need it." : "No current reading. Check your private connection."}</p>}</>}
           {state === "empty" && <><strong>Add your first computer</strong><p>Set the host address and SSH user in Settings.</p></>}
           {state === "approval" && <><strong>SSH needs a new session</strong><p>Review the selected computer in Connection settings before approving.</p></>}
         </motion.div>
@@ -95,8 +97,9 @@ export function PopoverView() {
     <div className="tray-actions">
       {online && pc && <Button variant="secondary" onClick={() => open("devPreview")}>Dev Preview</Button>}
       {online && <Button onClick={() => open("storage")}>Review storage</Button>}
-      {state === "offline" && <Button variant="secondary" disabled={recheck.busy} aria-busy={recheck.busy || undefined} onClick={() => void recheck.run()}>{recheck.busy ? "Checking…" : "Check again"}</Button>}
-      {!online && state !== "checking" && <Button onClick={() => open("settings")}>{state === "empty" ? "Add computer" : "Connection settings"}</Button>}
+      {down && <Button variant="secondary" disabled={recheck.busy} aria-busy={recheck.busy || undefined} onClick={() => void recheck.run()}>{recheck.busy ? "Checking…" : "Check again"}</Button>}
+      {state === "asleep" && <Button onClick={() => open("overview")}>Wake options</Button>}
+      {!online && state !== "checking" && state !== "asleep" && <Button onClick={() => open("settings")}>{state === "empty" ? "Add computer" : "Connection settings"}</Button>}
     </div>
     <ResultLine variant="filled" className="empty:hidden" state={recheck.state === "loading" ? "idle" : recheck.state} message={recheck.message} />
     <footer><button className="ui-pressable" onClick={() => open("overview")}><MonitorCheck size={15} /> Open Elsewhere</button><span>by Done.</span></footer>

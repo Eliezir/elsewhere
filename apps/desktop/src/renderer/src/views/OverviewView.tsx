@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Gauge, HardDrive, Monitor, Mouse, Power, Rainbow, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Gauge, HardDrive, Monitor, Moon, Mouse, Power, Rainbow, ShieldCheck } from "lucide-react";
 import { Projects } from "@/components/Projects";
 import { useLanMouse, useLinkStatus, useVmSnapshot } from "@/data/hooks";
 import { formatDiskGb } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { activeOf, hostKind } from "@/lib/hosts";
-import { connectionLabels, connectionState, lastReading } from "@/lib/connection";
+import { clockTime, connectionLabels, connectionState, lastReading } from "@/lib/connection";
 import { useNavigate } from "@/lib/nav-context";
 import { Button } from "@/components/controls";
 import { SkeletonBar, useToast } from "@/components/ui";
@@ -93,9 +93,10 @@ export function OverviewView() {
     else if (step.kind === "error" && panel !== "PC mode") toast.error("Gaming mode didn't start", { description: step.message, action: { label: "Open PC mode", onClick: () => setPanel("PC mode") } });
   }, [step, stopping, gaming, host.name, panel, toast]);
 
-  const modeLabel = stopping ? "Stopping…" : gaming ? "Gaming" : online ? "Dev mode" : "Unknown";
-  const sshValue = state === "ok" ? "Connected" : state === "empty" ? "Not set up" : state === "approval" ? "Needs approval" : state === "offline" ? "No response" : connectionLabels[state];
-  const sshDetail = state === "empty" ? "Add a PC in Settings" : data?.latencyMs != null ? `${host.name} · ${data.latencyMs} ms` : host.name;
+  const modeLabel = stopping ? "Stopping…" : gaming ? "Gaming" : state === "asleep" ? "Asleep" : online ? "Dev mode" : "Unknown";
+  const sshValue = state === "ok" ? "Connected" : state === "empty" ? "Not set up" : state === "approval" ? "Needs approval" : state === "asleep" ? (link.sleep?.state === "probably" ? "Probably asleep" : "Asleep") : state === "offline" ? "No response" : connectionLabels[state];
+  const sleepAt = link.sleep?.at ?? null;
+  const sshDetail = state === "empty" ? "Add a PC in Settings" : state === "asleep" ? (sleepAt === null ? "Wake it to connect" : "Since " + clockTime(sleepAt)) : online && link.sleep?.state === "soon" ? "Going to sleep in under a minute" : data?.latencyMs != null ? `${host.name} · ${data.latencyMs} ms` : host.name;
   const lanHint = lanMouse.data?.active ? "Keyboard and mouse on the PC" : lanMouse.data?.running ? "Session inactive" : "Closed on this Mac";
 
   // Keep the last panel's content while the panel animates out.
@@ -156,13 +157,13 @@ export function OverviewView() {
 
       <div className="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
         <StatusTile
-          icon={<ShieldCheck aria-hidden />}
+          icon={state === "asleep" ? <Moon aria-hidden /> : <ShieldCheck aria-hidden />}
           label="SSH connection"
           value={sshValue}
           detail={sshDetail}
           loading={state === "checking"}
-          title={state === "empty" ? "Open Settings" : "Connection details"}
-          onClick={() => (state === "empty" ? go("settings") : setPanel("Connection"))}
+          title={state === "empty" ? "Open Settings" : state === "asleep" ? "Wake options" : "Connection details"}
+          onClick={() => (state === "empty" ? go("settings") : setPanel(state === "asleep" ? "Power" : "Connection"))}
         />
         <StatusTile
           icon={<HardDrive aria-hidden />}
@@ -178,7 +179,7 @@ export function OverviewView() {
             icon={<Monitor aria-hidden />}
             label="PC mode"
             value={modeLabel}
-            detail={gaming ? "SSH is off until the PC restarts" : stopping ? "The PC goes offline shortly" : "Gaming mode frees memory"}
+            detail={gaming ? "SSH is off until the PC restarts" : stopping ? "The PC goes offline shortly" : state === "asleep" ? "Wake it to change the mode" : "Gaming mode frees memory"}
             loading={state === "checking"}
             title="PC mode"
             onClick={() => setPanel("PC mode")}

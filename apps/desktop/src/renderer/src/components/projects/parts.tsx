@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ExternalLink, GitBranch, MonitorDot, PlugZap, Radar, RefreshCw, ServerOff } from "lucide-react";
+import { AlertTriangle, ExternalLink, GitBranch, MonitorDot, Moon, PlugZap, Radar, RefreshCw, ServerOff } from "lucide-react";
 import type { DevPreviewCandidate } from "@vmc/shared";
 import { projectIdentity } from "@/lib/preview";
 import { useMotionPreset } from "@/lib/motion";
@@ -139,6 +139,7 @@ export function statusText(model: ProjectsModel): string {
       "not-pc": "The selected host is not a Windows PC.",
       approval: "SSH needs your approval.",
       offline: model.hostName + " is not responding.",
+      asleep: model.hostName + " is asleep.",
     }[phase.reason];
     case "checking": return "Checking the SSH connection to " + model.hostName + ".";
     case "scanning": return "Looking for Electron renderers in WSL.";
@@ -165,6 +166,7 @@ export function stateCopy(model: ProjectsModel): StateCopy | null {
       "not-pc": { tone: "setup", title: "Pick a Windows PC", body: "Dev Preview looks for Electron renderers in WSL. Switch computers or change this host's type in Settings.", action: settings("Connection settings") },
       approval: { tone: "setup", title: "Approve SSH first", body: "Review " + hostName + " in Settings → Connection, then approve it in the browser.", action: settings("Review and approve") },
       offline: { tone: "rest", title: hostName + " isn't answering", body: "It may be asleep or off Tailscale. Wake it from Home → Power, or check the connection.", action: settings("Check connection") },
+      asleep: { tone: "rest", title: hostName + " is asleep", body: "Wake it from Home → Power or with your Alexa routine. Projects show up again once it answers." },
     }[phase.reason] as StateCopy;
     case "checking": return { tone: "wait", title: "Checking SSH", body: "Reaching " + hostName + " over Tailscale." };
     case "scanning": return { tone: "wait", title: "Scanning WSL", body: "Looking for Electron Vite renderers on loopback ports." };
@@ -208,7 +210,7 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
     );
   }
   const Icon = copy.tone === "error" ? AlertTriangle
-    : phase.kind === "blocked" ? (phase.reason === "offline" ? ServerOff : phase.reason === "not-pc" ? MonitorDot : PlugZap)
+    : phase.kind === "blocked" ? (phase.reason === "asleep" ? Moon : phase.reason === "offline" ? ServerOff : phase.reason === "not-pc" ? MonitorDot : PlugZap)
     : Radar;
   const home = variant === "home";
   return (

@@ -3,12 +3,11 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { powerMonitor } from "electron";
 import { createWorkModeHostWatch } from "./workModeHostWatch";
-import { createWorkModeReadinessCheck } from "./workModeReadiness";
 import { createPcModeSelectionStore, readBoundedModeRecord } from "./pcModeSelection";
 import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiagnostic";
 import { decodeWslListing } from "./wslListing";
 
-function listRunningWsl(): Promise<string> {
+export function listRunningWsl(): Promise<string> {
   const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "wsl.exe");
   return new Promise((resolve, reject) => {
     execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output) => {
@@ -25,18 +24,6 @@ function readWindowsPowerRequests(): Promise<string> {
       if (error || stderr.length) reject(error ?? new Error("Power request diagnostic unavailable"));
       else resolve(output.includes(0) ? output.toString("utf16le") : output.toString("utf8"));
     });
-  });
-}
-
-export function nativeWorkModeReadiness(userData: string) {
-  const mode = createPcModeSelectionStore(process.platform, userData);
-  return createWorkModeReadinessCheck({
-    platform: process.platform,
-    nowMs: () => Math.floor(performance.now()),
-    readModeSelection: mode.get,
-    readWindowsIdleState: (seconds) => powerMonitor.getSystemIdleState(seconds),
-    listRunningWsl,
-    readWindowsPowerRequests,
   });
 }
 

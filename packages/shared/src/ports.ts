@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LinkSleepSchema } from "./hostSleep";
 import { VmTargetSchema } from "./worktree";
 
 const PortNumber = z.number().int().min(1).max(65535);
@@ -73,6 +74,7 @@ export const LinkStatusSchema = z.object({
   target: VmTargetSchema.nullable().optional(),
   profileId: z.string().min(1).max(200).optional(),
   canWake: z.boolean().optional(),
+  sleep: LinkSleepSchema.nullable().optional(),
   approvalUrl: z.string().nullable(),
   message: z.string().nullable(),
 });

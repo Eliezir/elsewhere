@@ -1,13 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { IdleSleepPreview, ShutdownStatus } from "@vmc/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ShutdownStatus } from "@vmc/shared";
 import { Power } from "lucide-react";
-import { Button, Segmented, SliderRow, SwitchControl } from "@/components/controls";
+import { Segmented, SliderRow, SwitchControl } from "@/components/controls";
+import { HostSleepInfo, hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { ExpandableRow, PanelHeading, useBackgroundAction } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar } from "@/components/ui/Skeleton";
 import { useShutdownStatus } from "@/data/hooks";
 import { activeOf } from "@/lib/hosts";
-import { useAction } from "@/lib/useAction";
 import { useSettings } from "@/lib/settings";
 
 const MODES = [
@@ -36,10 +36,13 @@ function useShutdown() {
 export function ShutdownRow() {
   const { profile, target, status, state, sleeping, settings } = useShutdown();
   const verb = sleeping ? "sleep" : "shut down";
+  const windows = useHostSleep().data;
   const description = !target.host || !target.user ? (
     "Add this host's address in Connection first."
   ) : status.isPending ? (
     <SkeletonBar width={240} height={9} className="mt-1" />
+  ) : state === "off" && (sleeping || (windows && windows.mode !== "off")) ? (
+    hostSleepText(windows ?? null, profile.name || "The PC")
   ) : status.data?.reachable === false ? (
     `${profile.name || "The host"} isn't reachable right now.`
   ) : state === "counting-down" ? (
@@ -59,23 +62,10 @@ export function ShutdownRow() {
 function ShutdownPanel() {
   const { settings, update, profile, target, status, state, armed, sleeping } = useShutdown();
   const queryClient = useQueryClient();
-  const preview = useQuery({
-    queryKey: ["idle-sleep-preview", target.host, target.user],
-    queryFn: () => window.api.getIdleSleepPreview({ target }),
-    enabled: false,
-    retry: false,
-  });
   const canWake = MAC_PATTERN.test(profile.mac.trim());
   const name = profile.name || "the host";
-
-  const check = useAction(
-    async () => {
-      const result = await preview.refetch();
-      if (result.isError) throw result.error;
-      return result.data as IdleSleepPreview;
-    },
-    { loadingMessage: "Reading activity on the host…", reject: () => "Couldn't check activity. No sleep decision." },
-  );
+  // Only Windows can tell whether someone is using the PC, so sleep is decided there. The old WSL watcher can still be turned off.
+  const fromWindows = sleeping && !armed;
 
   const toggle = useBackgroundAction(
     async (enable: boolean) => {
@@ -101,43 +91,12 @@ function ShutdownPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2 text-xs" aria-label="Idle sleep preview">
-        <PanelHeading
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              state={check.buttonState}
-              loadingLabel="Checking…"
-              successLabel="Checked"
-              disabled={!target.host || !target.user}
-              onClick={() => void check.run()}
-            >
-              Check now
-            </Button>
-          }
-        >
-          Idle sleep preview
-        </PanelHeading>
-        <p className="text-[var(--text-secondary)]">Read-only snapshot. It never arms or triggers a power action.</p>
-        <ResultLine state={check.state === "success" ? "idle" : check.state} message={check.message} />
-        {preview.data && !check.busy && check.state !== "error" && (
-          <div className="rounded-[10px] bg-[var(--inset)] px-3 py-2.5" aria-live="polite">
-            <strong>{preview.data.decision === "stay-awake" ? "Would stay awake" : "Not enough information to recommend sleep"}</strong>
-            <p className="mt-1 text-[var(--text-secondary)]">Checked at {new Date(preview.dataUpdatedAt).toLocaleTimeString()}</p>
-            <ul className="mt-1 list-disc space-y-1 pl-4">
-              {preview.data.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2 border-t border-[var(--hairline)] pt-3.5" aria-label="When idle">
+      <section className="flex flex-col gap-2" aria-label="When idle">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PanelHeading>When idle</PanelHeading>
           <Segmented id="idle-mode" label="When idle" options={MODES} value={settings.shutdownMode} onChange={(value) => update({ shutdownMode: value })} />
         </div>
-        <div className="flex items-center justify-between gap-4 py-1">
+        {fromWindows ? <HostSleepInfo name={name} /> : <div className="flex items-center justify-between gap-4 py-1">
           <div className="min-w-0">
             <div className="text-sm">{sleeping ? "Sleep when nothing is running" : "Shut down when nothing is running"}</div>
             <div className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -154,7 +113,7 @@ function ShutdownPanel() {
             disabled={toggle.busy || (!canWake && !armed) || status.data?.reachable === false}
             onChange={(checked) => void toggle.run(checked)}
           />
-        </div>
+        </div>}
         <ResultLine state={toggle.state} message={toggle.message} />
         {state === "counting-down" && (
           <p className="text-xs text-[var(--status-warning-text)]">
@@ -164,7 +123,7 @@ function ShutdownPanel() {
         {pendingError && <ResultLine state="error" message={pendingError} />}
       </section>
 
-      <section className="flex flex-col border-t border-[var(--hairline)] pt-2" aria-label="Timing">
+      {!fromWindows && <section className="flex flex-col border-t border-[var(--hairline)] pt-2" aria-label="Timing">
         <SliderRow label="Idle for" hint="How long with no agent activity, no build and low load" value={settings.shutdownIdle} min={5} max={120} unit=" min" onChange={(value) => update({ shutdownIdle: value })} />
         <SliderRow
           label={sleeping ? "Warning before sleep" : "Warning before power off"}
@@ -176,7 +135,7 @@ function ShutdownPanel() {
           onChange={(value) => update({ shutdownGrace: value })}
         />
         {armed && <p className="mt-2 text-xs text-[var(--text-secondary)]">Changes to the sliders apply the next time you turn this on.</p>}
-      </section>
+      </section>}
     </div>
   );
 }

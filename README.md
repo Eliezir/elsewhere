@@ -77,7 +77,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 | Control lighting | Configure two [OpenRGB profiles](docs/OPENRGB.md) on Windows. Pair the Mac for remote control in Work Mode. |
 | Lights off when you leave | On Windows, enter your Mac's local name under **PC lighting** and turn on **Turn lights off when I'm away**. The PC watches for the Mac on the home network; see [OpenRGB](docs/OPENRGB.md#lights-off-when-you-leave). |
 
-The [Windows Work Mode idle check](docs/WORK-MODE-IDLE-SLEEP.md) runs in dry-run mode. It cannot put the PC to sleep. The separate idle shutdown or sleep watcher in **Settings → PC & Peripherals** can take real power actions when enabled.
+[Automatic sleep](docs/WORK-MODE-IDLE-SLEEP.md) runs in the Windows app and is off by default. Start with **Only log** to see when it would sleep. The separate idle shutdown in **Settings → PC & Peripherals** on the Mac only looks at WSL and can turn the PC off while someone is using Windows.
 
 ## Troubleshooting
 

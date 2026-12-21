@@ -58,6 +58,10 @@ const sink: Sink = (title, body, section) => {
   showNotification(title, body, section);
 };
 
+export function notifySleepWarning(): void {
+  sink("This PC sleeps in 1 minute", "Nothing is running. Move the mouse or press a key to keep it awake.", "settings");
+}
+
 export const notifier = createNotifier({ show: sink, now: () => Date.now(), prefs: getPrefs });
 
 export function installNotifications(openSection: (section: string) => void): void {

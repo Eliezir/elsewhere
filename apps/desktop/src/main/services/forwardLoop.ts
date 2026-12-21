@@ -3,8 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { ForwardConfigSchema, WakeInputSchema, type ForwardConfig, type LinkStatus } from "@vmc/shared";
 import { setForwardTarget, stopStaleForwards } from "./forwards";
+import { createHostSleepTracker } from "./hostSleep";
 import { getLinkStatus, setLinkStatus } from "./link";
 import { notifier } from "./notifications";
+import { getTailscaleStatus } from "./tailscale";
 import { getVmPorts } from "./vmPorts";
 
 const POLL_MS = 6000;
@@ -17,6 +19,7 @@ let initializing: Promise<void> | null = null;
 let saves = Promise.resolve();
 let configChanges = 0;
 let verifiedSsh = false;
+const hostSleep = createHostSleepTracker();
 const profileListeners = new Set<() => void>();
 
 function configFile(): string {
@@ -32,6 +35,11 @@ export function onForwardProfileChange(listener: () => void): () => void {
   profileListeners.add(listener);
   return () => { profileListeners.delete(listener); };
 }
+
+/** The last sleep report from the Windows app on the selected PC. */
+export const getHostSleep = () => hostSleep.current();
+/** This Mac asked the selected PC to sleep. */
+export const noteSleepRequest = () => hostSleep.requested(Date.now());
 
 export function getForwardRevision(): number {
   return revision;
@@ -62,6 +70,7 @@ function applyConfig(next: ForwardConfig): void {
   revision += 1;
   if (hostChanged || macChanged) verifiedSsh = false;
   if (hostChanged) {
+    hostSleep.clear();
     setForwardTarget(next.target);
     notifier.resetLink();
     for (const listener of profileListeners) listener();
@@ -103,6 +112,7 @@ export function linkFromPorts(result: { reachable: boolean; error: string | null
 function forcedLink(): LinkStatus | null {
   const forced = process.env.VMC_DEBUG_LINK;
   if (forced === "approval") return { state: "approval", approvalUrl: "https://login.tailscale.com/a/example", message: "Tailscale SSH needs your approval before it lets this Mac in." };
+  if (forced === "asleep") return { state: "offline", approvalUrl: null, message: null, sleep: { state: "asleep", at: new Date().setHours(9, 40, 0, 0) } };
   if (forced === "offline") return { state: "offline", approvalUrl: null, message: "Can't reach the VM. Is Tailscale connected?" };
   return null;
 }
@@ -126,6 +136,11 @@ async function tick(): Promise<void> {
   if (running?.promise === promise) running = null;
 }
 
+async function peerOffline(host: string): Promise<boolean> {
+  const status = await getTailscaleStatus(host);
+  return status.state === "connected" && status.vm?.online === false;
+}
+
 async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForward: boolean, captured: number): Promise<void> {
   const isCurrent = () => captured === revision;
   try {
@@ -133,7 +148,12 @@ async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForw
     if (!isCurrent()) return;
     if (result.reachable) verifiedSsh = true;
     else if (/host key|identification has changed|permission denied|refused the SSH login/i.test(result.error ?? "")) verifiedSsh = false;
-    const link = selectedLink(linkFromPorts(result));
+    const answer = linkFromPorts(result);
+    const sleep = answer.state === "ok"
+      ? hostSleep.answered(result.sleep ?? null, Date.now())
+      : answer.state === "offline" ? await hostSleep.silent(Date.now(), () => peerOffline(target.host)) : null;
+    if (!isCurrent()) return;
+    const link = selectedLink({ ...answer, sleep });
     setLinkStatus(link);
     const name = config.name ?? "The host";
     notifier.handleLink(link, name);

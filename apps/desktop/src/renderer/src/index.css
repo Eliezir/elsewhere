@@ -128,6 +128,7 @@ button:enabled, select { cursor: pointer; }
 .dot.ok { background:#aae9ba; }
 .dot.approval { background:#ffbd3a; }
 .dot.offline { background:#ff8f77; }
+.dot.asleep { background:#a9b8f5; }
 .app-rail { border:none; background:transparent; padding:28px 16px 14px; height:100%; color:#fffefa; gap:24px; }
 .app-rail small, .rail-signature { color:#b8d4c7; font-size:12px; }
 .app-rail > small { text-transform:uppercase; font-size:11px; letter-spacing:.13em; font-weight:700; padding-left:14px; }

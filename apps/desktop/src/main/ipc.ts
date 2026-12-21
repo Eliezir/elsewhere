@@ -10,7 +10,7 @@ import { connectTailscale, disconnectTailscale } from "./services/tailscaleContr
 import { openMacTerminal, openVmTerminal } from "./services/terminal";
 import { getVmSnapshot } from "./services/vm";
 import { compareTwins } from "./services/move/twin";
-import { canWakeCurrentHost, getForwardRevision, getForwardConfig, refreshLink, setForwardConfig } from "./services/forwardLoop";
+import { canWakeCurrentHost, getForwardRevision, getForwardConfig, getHostSleep, noteSleepRequest, refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
 import { weeklyCleanup } from "./services/weeklyCleanup";
@@ -27,8 +27,7 @@ import { createNativeOpenRgbControl } from "./services/openRgb";
 import { isTrustedAppMainFrame } from "./trustedAppFrame";
 import { cleanWslCaches } from "./services/cacheCleanup";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
-import { nativeWorkModeReadiness } from "./services/workModeHostNative";
-import { getIdleSleepPreview } from "./services/idleSleepPreview";
+import { registerAutoSleep } from "./services/autoSleepNative";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
 import { deleteWorktree, prune } from "./services/cleanup";
 import { clearCustomIcon, getProjectIcons, saveCustomIcon } from "./services/projectIcon";
@@ -165,9 +164,13 @@ export function registerIpc(actions: IpcActions) {
     }, authorized);
   });
   ipcMain.handle(IPC.vmStorage, (_event, input: unknown) => getVmStorage(VmStorageInputSchema.parse(input).target));
-  ipcMain.handle(IPC.power, (_event, input: unknown) => {
+  ipcMain.handle(IPC.hostSleep, () => getHostSleep());
+  ipcMain.handle(IPC.power, async (_event, input: unknown) => {
     const parsed = PowerInputSchema.parse(input);
-    return powerAction(parsed.target, parsed.action, parsed.force === true);
+    const result = await powerAction(parsed.target, parsed.action, parsed.force === true);
+    const selected = getForwardConfig().target;
+    if (result.ok && parsed.action === "sleep" && selected?.host === parsed.target.host && selected.user === parsed.target.user) noteSleepRequest();
+    return result;
   });
   ipcMain.handle(IPC.gamingMode, (_event, input: unknown) => {
     const parsed = GamingInputSchema.parse(input);
@@ -202,15 +205,12 @@ export function registerIpc(actions: IpcActions) {
     return rgb.clear();
   });
   ipcMain.handle(IPC.getPcModeSelection, () => pcMode.get());
-  const checkWorkModeReadiness = nativeWorkModeReadiness(app.getPath("userData"));
-  ipcMain.handle(IPC.checkWorkModeReadiness, (event) => isTrustedAppMainFrame(event)
-    ? checkWorkModeReadiness() : { status: "unavailable" });
+  registerAutoSleep(pcMode, app.getPath("userData"));
   ipcMain.handle(IPC.setPcModeSelection, (event, mode: unknown) => {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
     rgbRelay.modeChanged();
     return pcMode.set(mode).finally(rgbRelay.modeChanged);
   });
-  ipcMain.handle(IPC.idleSleepPreview, (_event, input: unknown) => getIdleSleepPreview(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownStatus, (_event, input: unknown) => getShutdownStatus(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownArm, (_event, input: unknown) => {
     const parsed = ShutdownArmSchema.parse(input);

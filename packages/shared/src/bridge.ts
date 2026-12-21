@@ -4,14 +4,14 @@ import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPre
 import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { CacheCleanResult, CleanupCacheId, CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
-import type { WorkModeReadiness } from "./workModeReadiness";
+import type { AutoSleepSettings, AutoSleepStatus, PublishedSleep } from "./hostSleep";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
 import type { MoveProgress, MoveRequest, MoveResult, TwinSyncInput, TwinSyncResult } from "./move";
 import type { HostAppInput, HostAppResult } from "./hostApp";
 import type { LanMouseInput, LanMouseStatus } from "./lanMouse";
 import type { GamingInput, GamingResult, PowerInput } from "./pcMode";
-import type { IdleSleepPreview, ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
+import type { ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
 import type { AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeCheckResult, WakeInput, WakeResult } from "./ports";
 import type { T3Threads, ToolOpenInput, ToolOpenResult, RemoteT3Input, RemoteT3Result, ToolsInfo, DeleteRequest, DeleteResult, IconChoiceResult, IconInput, ProjectIcons, PruneInput, PruneResult, SizeInput, SizeResult, VmInput, VmSnapshot, Worktree, TerminalInput, VmTarget } from "./worktree";
 
@@ -72,9 +72,10 @@ export const IPC = {
   rgbApply: "local:rgb:apply",
   rgbClear: "local:rgb:clear",
   getPcModeSelection: "local:pc-mode:read",
-  checkWorkModeReadiness: "local:work-mode:readiness",
+  autoSleepStatus: "local:auto-sleep:status",
+  autoSleepSet: "local:auto-sleep:set",
+  hostSleep: "host-sleep:status",
   setPcModeSelection: "local:pc-mode:set",
-  idleSleepPreview: "shutdown:preview",
   shutdownStatus: "shutdown:status",
   hostApp: "host:app",
   notifyTest: "app:notify-test",
@@ -148,9 +149,12 @@ export interface Api {
   applyRgb(input: RgbAction): Promise<RgbResult>;
   clearRgb(): Promise<RgbResult>;
   getPcModeSelection(): Promise<PcModeSelection>;
-  checkWorkModeReadiness(): Promise<WorkModeReadiness>;
+  /** Automatic sleep of this Windows PC. */
+  getAutoSleep(): Promise<AutoSleepStatus>;
+  setAutoSleep(settings: AutoSleepSettings): Promise<AutoSleepStatus>;
+  /** What the selected PC last said about its automatic sleep, or null without a recent report. */
+  getHostSleep(): Promise<PublishedSleep | null>;
   setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
-  getIdleSleepPreview(input: ShutdownTarget): Promise<IdleSleepPreview>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;
   disarmShutdown(input: ShutdownTarget): Promise<ShutdownStatus>;

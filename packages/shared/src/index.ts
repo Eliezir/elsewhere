@@ -6,14 +6,15 @@ export * from "./move-plan";
 export * from "./bridge";
 export * from "./ports";
 export * from "./shutdown";
+export * from "./hostSleep";
 export * from "./hostApp";
 export * from "./lanMouse";
 export * from "./pcMode";
 export * from "./cleanup";
+export * from "./workModeBlocker";
 export * from "./workModeIdle";
 export * from "./workModeIdleDryRun";
 export * from "./pcModeSelection";
-export * from "./workModeReadiness";
 export * from "./workModeSuspend";
 
 export * from "./devPreview";

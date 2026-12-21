@@ -2,6 +2,7 @@ import type { PowerAction } from "@vmc/shared";
 import type { ReactNode } from "react";
 import { HoldButton } from "@/components/HoldButton";
 import { WakeButton } from "@/components/WakeButton";
+import { clockTime } from "@/lib/connection";
 import { POWER_LABEL, usePower } from "@/lib/usePower";
 import { ResultLine } from "@/components/ui";
 
@@ -36,12 +37,16 @@ function Icon({ action }: { action: PowerAction }) {
  * error show as a result line under the buttons, so a press never just flashes and resets.
  */
 export function PowerControls({ compact = false }: { compact?: boolean }) {
-  const { profile, reachable, step, setStep, run, going, away } = usePower();
+  const { profile, reachable, sleep, step, setStep, run, going, away } = usePower();
   const wake = <WakeButton profile={profile} primary showWhileIdle={!reachable} />;
   const note = "text-xs leading-snug text-[var(--text-secondary)]";
 
   const render = (content: ReactNode) => <div className="flex flex-col gap-3">{content}{wake}</div>;
   if (!reachable) {
+    if (sleep) {
+      const since = sleep.at === null ? "" : ` since ${clockTime(sleep.at)}`;
+      return render(<ResultLine variant="filled" state="success" message={sleep.state === "probably" ? `${profile.name} is probably asleep. Automatic sleep was on and it left the network.` : since ? `${profile.name} has been asleep${since}.` : `${profile.name} is asleep.`} />);
+    }
     return render(<ResultLine variant="filled" state={away ? "success" : "warning"} message={
       away ? `${profile.name} is ${away === "sleep" ? "asleep" : away === "restart" ? "restarting" : "off"}.` : `${profile.name} isn't reachable.`
     } />);

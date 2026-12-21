@@ -1,6 +1,7 @@
 import type { PowerAction } from "@vmc/shared";
 import { useEffect, useState } from "react";
 import { useLinkStatus } from "@/data/hooks";
+import { selectedLink } from "./connection";
 import { activeOf } from "./hosts";
 import { useSettings } from "./settings";
 
@@ -18,7 +19,7 @@ export const POWER_LABEL: Record<PowerAction, { verb: string; ing: string }> = {
 export function usePower() {
   const [settings] = useSettings();
   const profile = activeOf(settings);
-  const link = useLinkStatus();
+  const link = selectedLink(profile, useLinkStatus());
   const reachable = link.state === "ok";
   const [step, setStep] = useState<PowerStep>({ kind: "idle" });
   const [pending, setPending] = useState<{ action: PowerAction; at: number } | null>(null);
@@ -53,5 +54,7 @@ export function usePower() {
   const going = pending !== null && reachable ? pending.action : null;
   const away = !reachable && pending !== null ? pending.action : null;
 
-  return { profile, reachable, step, setStep, run, going, away };
+  const sleep = link.state === "offline" ? link.sleep ?? null : null;
+
+  return { profile, reachable, sleep, step, setStep, run, going, away };
 }

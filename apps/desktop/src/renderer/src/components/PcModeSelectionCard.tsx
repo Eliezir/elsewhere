@@ -1,35 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PcModeSelection, PcOperatingMode, WorkModeBlocker, WorkModeReadiness } from "@vmc/shared";
+import type { PcModeSelection, PcOperatingMode } from "@vmc/shared";
 import { Laptop } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/controls";
-import { ExpandableRow, PanelHeading, useBackgroundAction } from "@/components/ExpandableRow";
+import { AutoSleepPanel, useAutoSleep } from "@/components/AutoSleep";
+import { ExpandableRow, useBackgroundAction } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar } from "@/components/ui/Skeleton";
-import { useAction } from "@/lib/useAction";
 
 const KEY = ["local-pc-operating-mode"];
 const LABELS: Record<PcOperatingMode, string> = { unknown: "Unknown", work: "Work", game: "Game" };
 const CHOICES = ["work", "game", "unknown"] as const;
-const SLEEP_OUTCOMES = {
-  "game-mode": "Game Mode keeps this PC awake.",
-  "activity-observed": "Windows reported activity. Keep this PC awake.",
-  "coverage-incomplete": "Not enough information to say this PC is idle. Keep it awake.",
-} as const;
-const BLOCKERS: Record<WorkModeBlocker, string> = {
-  "game-mode": "Game Mode is selected.",
-  "mode-unverified": "No current Work Mode selection could be verified.",
-  "mode-changed": "The operating mode changed during this check. Run it again for the new mode.",
-  "windows-input-recent": "Windows reported recent input in this session.",
-  "windows-power-request": "Windows reported an active request to stay awake.",
-  "snapshot-stale": "Part of this check took too long and could not be used.",
-  "windows-workload-unverified": "Background Windows work cannot be ruled out.",
-  "wsl-workload-unverified": "The WSL list cannot tell whether a detached Linux job is still running.",
-};
-const INPUT = { recent: "Recent input", "idle-or-locked": "Idle or locked", unknown: "Unavailable" } as const;
-const REQUESTS = { "activity-requested": "An app requested to stay awake", "no-requests-reported": "None reported", unavailable: "Unavailable. Windows usually shares this only with administrators" } as const;
-const WSL = { "empty-response": "No running distributions reported", "reported-entries": "Running distributions reported", unavailable: "Unavailable. Windows usually shares this only with administrators" } as const;
-
 const SAVE_FAILED = "Couldn't save this choice. The previous saved mode may still be in effect.";
 
 function usePcMode() {
@@ -40,21 +21,23 @@ function savedMode(data: PcModeSelection | undefined): PcOperatingMode | null {
   return data?.status === "ready" ? (data.record?.mode ?? "unknown") : null;
 }
 
-/** Settings row: the operating mode of this Windows PC, expanding to the mode picker and sleep check. */
+/** Settings row: the operating mode of this Windows PC, expanding to the mode picker and automatic sleep. */
 export function PcModeRow() {
   const query = usePcMode();
   const mode = query.isError ? null : savedMode(query.data);
+  const auto = useAutoSleep().data;
+  const sleep = !auto?.supported || auto.mode === "off" ? "Automatic sleep is off." : auto.mode === "log" ? "Automatic sleep is only logging." : `Sleeps after ${auto.idleMinutes} min idle.`;
   const description = query.isPending ? (
     <SkeletonBar width={220} height={9} className="mt-1" />
   ) : mode === null ? (
-    "The saved mode couldn't be verified. Automatic sleep is off."
+    "The saved mode couldn't be verified."
   ) : mode === "unknown" ? (
-    "No mode selected. Automatic sleep is off."
+    "No mode selected. The PC stays awake."
   ) : (
-    `${LABELS[mode]} mode on. Automatic sleep is off.`
+    `${LABELS[mode]} mode. ${sleep}`
   );
   return (
-    <ExpandableRow icon={<Laptop />} title="PC mode" description={description} actionLabel="View modes">
+    <ExpandableRow icon={<Laptop />} title="PC mode and sleep" description={description} actionLabel="View modes">
       <PcModePanel />
     </ExpandableRow>
   );
@@ -80,20 +63,11 @@ function PcModePanel() {
       reject: () => SAVE_FAILED,
     },
   );
-  const check = useAction(() => window.api.checkWorkModeReadiness(), {
-    loadingMessage: "Reading activity signals on this PC…",
-    resolve: (result: WorkModeReadiness) =>
-      result.status === "checked" ? undefined : { state: "error", message: "Couldn't check this PC. Automatic sleep is still off." },
-    reject: () => "Couldn't check this PC. Automatic sleep is still off.",
-  });
-
   const failedSave = save.state === "error";
   const failedRead = query.isError || query.data?.status === "unavailable" || query.data?.status === "unsupported";
   const selected = !failedSave && !failedRead && !query.isFetching ? savedMode(query.data) : null;
-  const report = !check.busy && check.value?.status === "checked" ? check.value : null;
 
   const choose = (mode: PcOperatingMode) => {
-    check.reset();
     setChoosing(mode);
     void save.run(mode);
   };
@@ -107,7 +81,7 @@ function PcModePanel() {
       <div className="flex flex-col gap-2">
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
           Set the mode for this Windows PC, not a remote host. Elsewhere saves your choice across restarts.
-          This setting does not start or stop WSL, change power, or sync the Mac Gaming Mode button.
+          Automatic sleep only works in Work mode. It does not start or stop WSL, or sync the Mac Gaming Mode button.
         </p>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose operating mode">
           {CHOICES.map((mode) => (
@@ -118,7 +92,7 @@ function PcModePanel() {
               state={choosing === mode ? save.buttonState : "idle"}
               loadingLabel="Saving…"
               successLabel="Saved"
-              disabled={query.isPending || check.busy || (save.busy && choosing !== mode)}
+              disabled={query.isPending || (save.busy && choosing !== mode)}
               aria-pressed={mode === selected}
               onClick={() => choose(mode)}
             >
@@ -144,39 +118,7 @@ function PcModePanel() {
           </Button>
         )}
       </div>
-      <section className="flex flex-col gap-2 border-t border-[var(--hairline)] pt-3.5" aria-label="Automatic sleep">
-        <PanelHeading>Automatic sleep is off</PanelHeading>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-          This check only reads activity signals on this PC. It does not change power, start WSL, or check whether Alexa can wake the PC.
-        </p>
-        <Button
-          size="sm"
-          variant="outline"
-          className="self-start"
-          state={check.buttonState}
-          loadingLabel="Checking activity…"
-          successLabel="Checked"
-          disabled={save.busy}
-          onClick={() => void check.run()}
-        >
-          Check sleep blockers
-        </Button>
-        <ResultLine state={check.state} message={check.message} />
-        {report && (
-          <div className="space-y-2 rounded-[10px] bg-[var(--inset)] px-3 py-2.5 text-xs leading-relaxed" aria-live="polite">
-            <p className="font-semibold">{SLEEP_OUTCOMES[report.outcome]}</p>
-            <dl className="space-y-1 text-[var(--text-secondary)]">
-              <div><dt className="inline font-semibold">Mode at check: </dt><dd className="inline">{LABELS[report.mode]}</dd></div>
-              <div><dt className="inline font-semibold">Windows input: </dt><dd className="inline">{INPUT[report.input]}</dd></div>
-              <div><dt className="inline font-semibold">Windows power requests: </dt><dd className="inline">{REQUESTS[report.powerRequests]}</dd></div>
-              <div><dt className="inline font-semibold">WSL inventory: </dt><dd className="inline">{WSL[report.wsl]}</dd></div>
-            </dl>
-            <ul className="list-disc space-y-1 ps-4 text-[var(--text-secondary)]" aria-label="Reasons to keep this PC awake">
-              {report.blockers.map((blocker) => <li key={blocker}>{BLOCKERS[blocker]}</li>)}
-            </ul>
-          </div>
-        )}
-      </section>
+      <AutoSleepPanel />
     </div>
   );
 }

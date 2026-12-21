@@ -15,6 +15,7 @@ const DISK_RESET_MARGIN = 3;
 export function createNotifier(deps: NotifierDeps) {
   let offlineTicks = 0;
   let linkAlerted = false;
+  let slept = false;
   let failedPorts = new Set<string>();
   const disks = new Map<string, { above: boolean; at: number }>();
 
@@ -22,15 +23,17 @@ export function createNotifier(deps: NotifierDeps) {
     resetLink(): void {
       offlineTicks = 0;
       linkAlerted = false;
+      slept = false;
       failedPorts.clear();
     },
 
     handleLink(status: LinkStatus, host: string): void {
       const prefs = deps.prefs();
       if (status.state === "ok") {
-        if (linkAlerted && prefs.notifyUnreachable) deps.show(`${host} is back`, "The connection is working again.", "overview");
+        if (linkAlerted && prefs.notifyUnreachable) deps.show(slept ? `${host} is awake` : `${host} is back`, "The connection is working again.", "overview");
         offlineTicks = 0;
         linkAlerted = false;
+        slept = false;
         return;
       }
       if (status.state === "unknown") return;
@@ -38,6 +41,11 @@ export function createNotifier(deps: NotifierDeps) {
       const approval = status.state === "approval";
       if (linkAlerted || offlineTicks < (approval ? 1 : OFFLINE_TICKS) || !prefs.notifyUnreachable) return;
       linkAlerted = true;
+      slept = status.sleep?.state === "asleep" || status.sleep?.state === "probably";
+      if (slept) {
+        deps.show(`${host} is ${status.sleep?.state === "probably" ? "probably asleep" : "asleep"}`, "Wake it when you need it.", "overview");
+        return;
+      }
       deps.show(approval ? `${host} needs your approval` : `${host} isn't reachable`, status.message ?? (approval ? "Tailscale SSH needs your approval." : "Check that it's on and that Tailscale is connected."), "overview");
     },
 
