@@ -24,20 +24,20 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
-| Computer | Download v0.4.2 |
+| Computer | Download v0.4.6 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.2/Elsewhere-0.4.2-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.6/Elsewhere-0.4.6-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.2). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.6). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Version 0.4.2 brings the rounded dinosaur icon to the app and installers. It includes the dependency updates from 0.4.1. Your existing Git worktrees stay on disk even though the Worktrees tab is gone.
+Version 0.4.6 brings simpler screens, smoother transitions, and a lighting pairing that survives restarts on both computers. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
 1. Connect the Mac and PC to the same [Tailscale](https://tailscale.com) network. From Terminal on the Mac, run `ssh <user>@<host> uname -s` with your SSH user and host. The command should print `Linux`. Verify the host identity and complete any SSH approval before continuing.
-2. Open **Settings → Connection**. Choose **PC**, enter the host address and SSH user, then select **Test connection**. You can add more computers here and switch between them in the top bar.
+2. Open **Settings → Connection**. Choose **PC**, enter the host address and SSH user, then select **Test connection**. You can add more computers and switch between them in the same place.
 3. In a Git checkout in WSL, start the project's Electron Vite development server. For a headless renderer, follow the [opt-in instructions](docs/DEV-PREVIEW.md). Give each project its own IPv4 loopback port.
 4. Open **Dev Preview → Scan WSL** on your Mac. Check the branch and port, then select **Open preview**. Open a second project and edit a renderer file in the first. Only the first window should update.
 
@@ -63,7 +63,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.
 
 - **Check caches** estimates the size of npm, pip and node-gyp cache folders. Dates show when each folder itself changed. The estimates do not guarantee how much space you could recover.
-- **WSL cleanup is read-only.** The confirmation rehearsal uses sample folders. On Windows, the separate **Clear app cache** action requires confirmation and only clears Elsewhere’s own HTTP cache.
+- **WSL cleanup asks first.** The scan only reads. Elsewhere empties the npm, pip and node-gyp download caches you tick, after you confirm. On Windows, the separate **Clear app cache** action also asks first and only clears Elsewhere’s own HTTP cache.
 - With disk notifications enabled, Elsewhere checks the active Windows profile weekly while the app is running. Click the reminder to open Cleanup. Manage disk, connection and forwarding alerts in **Settings → Notifications**.
 
 ### Control the PC
