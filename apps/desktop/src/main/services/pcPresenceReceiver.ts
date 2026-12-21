@@ -119,7 +119,11 @@ export function createPcPresenceReceiver(token: string, clock = { wall: Date.now
   server.setTimeout(REQUEST_MS, (socket) => socket.destroy());
   server.maxConnections = 8;
   server.maxRequestsPerSocket = 1;
-  server.on("error", () => { failed = true; latest = null; });
+  server.on("error", () => {
+    latest = null;
+    // Only a failed bind is permanent; an error on a listening server (e.g. EMFILE on accept) is transient.
+    if (!server.listening) failed = true;
+  });
 
   function start(port: number): Promise<number> {
     return new Promise((resolve, reject) => {
