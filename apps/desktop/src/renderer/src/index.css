@@ -117,7 +117,8 @@ button:enabled, select { cursor: pointer; }
 [data-state=collapsed] > .app-rail { padding:26px 11px; }
 [data-state=collapsed] .rail-status { justify-content:center; }
 .inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; }
-.inset-content > .h-full { padding:22px; }
+.page-motion { height:100%; }
+.inset-content > .page-motion > .h-full { padding:22px; }
 .inset-content [role=switch]:not([data-checked]) { background:#697f76; }
 .inset-content [role=switch][data-checked] { box-shadow:none; }
 .inset-content [role=radiogroup] { flex-wrap:wrap; }
@@ -127,7 +128,9 @@ button:enabled, select { cursor: pointer; }
 .panel-head, .project-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .panel-head h2 { font:normal 23px/1.2 Caprasimo,Georgia,serif; }
 .projects { min-width:0; display:flex; flex-direction:column; gap:14px; }
-.projects > p, .projects small, .quick small, .inspector p { color:var(--text-secondary); }
+.projects > p, .projects small, .quick small, .inspector p, .page-intro { color:var(--text-secondary); }
+.cleanup-page { display:flex; flex-direction:column; gap:14px; }
+.page-intro { margin-bottom:6px; }
 .project-list { display:grid; gap:10px; }
 .project-list li, .home-metrics button, .home-actions button {
   display:flex; align-items:center; padding:14px; background:var(--glass); border:1px solid var(--hairline); border-radius:14px; gap:12px; min-width:0;
@@ -152,6 +155,9 @@ button:enabled, select { cursor: pointer; }
 .cleanup-review { display:grid; gap:5px; margin-block:auto; padding:10px 0; }
 .cleanup-card button { color:var(--forest); }
 meter { width:100%; height:13px; }
+.meter-ghost { position:relative; overflow:hidden; height:13px; border-radius:7px; background:#ffffff1f; border:1px dashed #ffffff40; }
+.meter-ghost-busy span { position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg,transparent,#ffffff33,transparent); animation:ghost-sweep 1.5s cubic-bezier(0.4,0,0.2,1) infinite; }
+@keyframes ghost-sweep { to { transform:translateX(100%); } }
 meter::-webkit-meter-bar { background:#ffffff47; border:none; }
 meter::-webkit-meter-optimum-value { background:#aae9ba; }
 .home-metrics,.home-actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }

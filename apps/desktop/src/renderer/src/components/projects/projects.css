@@ -4,44 +4,14 @@
 .state-layer { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .state-layer > * { flex: 1; }
 .state-layer > .project-list { flex: 0 0 auto; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@keyframes sk-sweep { to { transform: translateX(100%); } }
-
-/* Ghost rows */
-.ghosts { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 240px; }
+/* Placeholder project rows behind a state card */
 .ghost-list { display: grid; gap: 10px; }
 .ghost-list li { display: grid; grid-template-columns: 46px minmax(0, 1fr) 44px 108px; align-items: center; gap: 12px; min-height: 78px; padding: 14px; border: 1px dashed #c3d4c9; border-radius: 14px; }
-.ghost-list span { display: block; background: #e6ede4; border-radius: 6px; }
-.ghost-list .g-mono { height: 46px; border-radius: 11px; }
 .ghost-list div { display: grid; gap: 8px; }
-.ghost-list div span { height: 11px; }
-.ghost-list .g-port { height: 11px; }
-.ghost-list .g-btn { height: 34px; border-radius: 10px; background: transparent; border: 1px dashed #c3d4c9; }
-.ghosts-busy .ghost-list span:not(.g-btn) { position: relative; overflow: hidden; }
-.ghosts-busy .ghost-list span:not(.g-btn)::after {
-  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, #f6f9f3cc, transparent);
-  animation: sk-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-.ghosts-error .ghost-list li { border-color: #e7b9ad; }
-.ghosts-error .ghost-list span { background: #f6e3dd; }
-.ghost-card {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px));
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
-  padding: 16px 18px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--hairline);
-  box-shadow: 0 18px 40px -22px #10392f80;
-}
-.ghost-card strong { display: block; font: 18px/1.2 Caprasimo, Georgia, serif; color: var(--forest); }
-.ghost-card p { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
-.ghost-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--color-muted); color: var(--accent); }
-.ghosts-error .ghost-card { border-color: #e7b9ad; }
-.ghosts-error .ghost-card strong { color: var(--down); }
-.ghosts-error .ghost-icon { background: #fbe7e1; color: var(--down); }
-.ghosts-rest .ghost-icon { background: #ffedc3; color: #79500a; }
-.ghost-spin { animation: spin 1.6s linear infinite; }
-.projects-compact .ghost-card { grid-template-columns: auto minmax(0, 1fr); }
-.projects-compact .ghost-card > button { grid-column: 1 / -1; justify-self: start; }
+.ghost-list .g-mono { height: 46px; border-radius: 11px; }
+.ghost-list .g-btn { display: block; height: 34px; border-radius: 10px; border: 1px dashed #c3d4c9; }
+.ghosts-error .ghost-list li, .ghosts-error .ghost-list .g-btn { border-color: #e7b9ad; }
 
 @media (max-width: 1050px) {
   .ghost-list li { grid-template-columns: 38px minmax(0, 1fr) 36px 84px; }

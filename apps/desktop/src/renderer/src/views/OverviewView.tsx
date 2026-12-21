@@ -74,10 +74,10 @@ export function OverviewView() {
     { icon: Mouse, name: "Lan Mouse", hint: "Keyboard and mouse" },
   ];
   const metrics = [
-    { icon: ShieldCheck, name: "SSH", value: data?.latencyMs != null ? data.latencyMs + " ms" : connectionLabels[state], onClick: () => state === "ok" ? setPanel("Connection") : go("settings") },
+    { icon: ShieldCheck, name: "SSH", value: state === "empty" ? "Not set up" : data?.latencyMs != null ? data.latencyMs + " ms" : connectionLabels[state], onClick: () => state === "ok" ? setPanel("Connection") : go("settings") },
     { icon: Cpu, name: "CPU", value: vm ? vm.cpu + "%" : "—", onClick: () => setPanel("Activity") },
     { icon: HardDrive, name: pc ? "WSL disk" : "Disk", value: disk ? Math.round(disk.diskUsedGb / disk.diskTotalGb * 100) + "%" : "—", onClick: () => go("storage") },
-    { icon: Monitor, name: pc ? "PC mode" : "Host", value: pc ? mode : host.name, onClick: () => pc ? setPanel("PC mode") : go("settings") },
+    { icon: Monitor, name: pc ? "PC mode" : "Host", value: state === "empty" ? "Add a host" : pc ? mode : host.name, onClick: () => pc ? setPanel("PC mode") : go("settings") },
   ];
   return <div className="page-scroll home">
     <div className="home-first">
@@ -88,7 +88,10 @@ export function OverviewView() {
         {disk ? <>
           <p>{formatDiskGb(disk.diskTotalGb)} total {pc ? "in WSL" : ""}</p>
           <meter aria-label="Disk used or reserved" value={disk.diskUsedGb} max={disk.diskTotalGb} />
-        </> : <p>{online ? "Waiting for a disk reading." : "Open storage to review available disks."}</p>}
+        </> : <>
+          <p>{online ? "Waiting for a disk reading." : state === "empty" ? "Free space in WSL shows here once your PC is added." : "Open storage to review available disks."}</p>
+          <div className={"meter-ghost" + (online ? " meter-ghost-busy" : "")} aria-hidden><span /></div>
+        </>}
         <div className="cleanup-review">
           <span>{review && pc ? candidates + " caches to review" : pc ? "Review WSL caches" : "Review disk usage"}</span>
           <small>{review && pc ? "Last review " + lastReading(review.at) : "Nothing is deleted automatically."}</small>

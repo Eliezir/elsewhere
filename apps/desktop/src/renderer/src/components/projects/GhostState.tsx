@@ -1,7 +1,18 @@
 import { AlertTriangle, MonitorDot, PlugZap, Radar, ServerOff } from "lucide-react";
-import { Button } from "../motion/button/base";
+import { StateCard } from "../StateCard";
 import type { ProjectsModel } from "./model";
 import { stateCopy } from "./parts";
+
+function ProjectGhosts({ rows }: { rows: number }) {
+  return <ul className="ghost-list">
+    {Array.from({ length: rows }, (_, i) => <li key={i} style={{ opacity: Math.max(0.18, 0.9 - i * 0.17) }}>
+      <span className="ghost-bar g-mono" />
+      <div><span className="ghost-bar" style={{ width: `${42 - (i % 3) * 7}%` }} /><span className="ghost-bar" style={{ width: `${26 + (i % 2) * 9}%` }} /></div>
+      <span className="ghost-bar" />
+      <span className="g-btn" />
+    </li>)}
+  </ul>;
+}
 
 /**
  * Every state except a list: the panel keeps the shape of the list with placeholder rows behind a
@@ -11,27 +22,9 @@ export function GhostState({ model, compact }: { model: ProjectsModel; compact: 
   const { phase } = model;
   const copy = stateCopy(model);
   if (!copy) return null;
-  const busy = phase.kind === "scanning" || phase.kind === "checking";
-  const Icon = copy.tone === "error" ? AlertTriangle
+  const icon = copy.tone === "error" ? AlertTriangle
     : phase.kind === "blocked" ? (phase.reason === "offline" ? ServerOff : phase.reason === "not-pc" ? MonitorDot : PlugZap)
     : Radar;
-  const rows = compact ? 3 : 5;
-  return <div className={"ghosts ghosts-" + copy.tone + (busy ? " ghosts-busy" : "")}>
-    <ul className="ghost-list" aria-hidden>
-      {Array.from({ length: rows }, (_, i) => <li key={i} style={{ opacity: Math.max(0.18, 0.9 - i * 0.17) }}>
-        <span className="g-mono" />
-        <div><span style={{ width: `${42 - (i % 3) * 7}%` }} /><span style={{ width: `${26 + (i % 2) * 9}%` }} /></div>
-        <span className="g-port" />
-        <span className="g-btn" />
-      </li>)}
-    </ul>
-    <div className="ghost-card">
-      <span className="ghost-icon" aria-hidden><Icon size={18} className={busy ? "ghost-spin" : undefined} /></span>
-      <div>
-        <strong>{copy.title}</strong>
-        <p>{copy.body}</p>
-      </div>
-      {copy.action && <Button size="sm" variant={copy.tone === "error" ? "secondary" : "primary"} onClick={copy.action.run}>{copy.action.label}</Button>}
-    </div>
-  </div>;
+  return <StateCard icon={icon} title={copy.title} body={copy.body} tone={copy.tone} action={copy.action}
+    narrow={compact} ghosts={<ProjectGhosts rows={compact ? 3 : 5} />} />;
 }
