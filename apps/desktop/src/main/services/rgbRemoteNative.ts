@@ -10,8 +10,9 @@ import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
 import { createRgbAutomation, type RgbEligibility, type RgbObservation } from "./rgbAutomation";
 import { MAC_PROBE_MS, createMacHomeDetector, probeMacName } from "./macHome";
-import { createRgbRelay, rgbOrigin } from "./rgbRelay";
+import { createRgbRelay, requestRgb, rgbOrigin } from "./rgbRelay";
 import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
+import { requestRgbOverSsh, sshRoute } from "./rgbSshRoute";
 import { getForwardConfig, onForwardProfileChange } from "./forwardLoop";
 
 const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | "no-mac" | "no-setup", string> = {
@@ -238,12 +239,17 @@ function validRequest(value: unknown): RgbRemoteClientRequest | null {
       "code" in value && typeof value.code === "string" && CODE.test(value.code) && rgbOrigin(value.host)) {
     return { type: "connect", host: value.host, code: value.code };
   }
+  if (value.type === "connect-ssh" && "code" in value && typeof value.code === "string" && CODE.test(value.code)) {
+    return { type: "connect-ssh", code: value.code };
+  }
   if (value.type === "reconnect" || value.type === "disconnect" || value.type === "off" || value.type === "restore") return { type: value.type };
   return null;
 }
 
 export function registerNativeRgbClient() {
-  const client = createRgbRemoteClient();
+  // ssh:// routes go through the selected PC's SSH connection; everything else is the Tailscale HTTPS relay.
+  const client = createRgbRemoteClient((origin, token, operation, session) =>
+    origin.protocol === "ssh:" ? requestRgbOverSsh(origin, token, operation, session) : requestRgb(origin, token, operation, session));
   const scoped = scopeRgbRemoteClient(client, () => {
     const { kind, profileId, target } = getForwardConfig();
     return kind === "pc" && profileId && target ? rgbPcProfileKey(profileId, target.host, target.user) : null;
@@ -257,6 +263,11 @@ export function registerNativeRgbClient() {
     return scoped.run(profileKey, async () => {
       if (input.type === "connect") {
         const origin = rgbOrigin(input.host);
+        return origin ? client.connect({ origin, code: input.code }) : client.status();
+      }
+      if (input.type === "connect-ssh") {
+        const { target } = getForwardConfig();
+        const origin = target ? sshRoute(target) : null;
         return origin ? client.connect({ origin, code: input.code }) : client.status();
       }
       if (input.type === "reconnect") return client.reconnect();
