@@ -40,7 +40,8 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 - **Accept:** Distinguish “packet sent” from “PC reachable”; verify fresh SSH after wake, and clear state when switching hosts. Test Alexa separately from outside the home network. Do not claim unattended remote wake until an authorized relay works in practice. See [Wake setup](docs/wol/README.md).
 
 ### 5. Work Mode idle sleep
-- **Available:** The Windows app sleeps the PC after 20 idle minutes in Work Mode, or only logs it. Off by default. The Mac shows when it is asleep. [Details](docs/WORK-MODE-IDLE-SLEEP.md). A real sleep and wake on the PC still has to be tested.
+- **Available:** Windows Work Mode offers **Off** (default), **Only log**, and **Sleep**. The idle interval is configurable from 5 to 120 minutes (20 by default); Sleep adds a one-minute warning and a fresh final check. Legacy idle shutdown is separate. A Mac status of “Probably asleep” is inferred, not proof of suspension.
+- **QA:** Keep the live pass on **Only log** and confirm legacy shutdown is off. Only log stops at the idle threshold; it does not exercise the warning, input cancellation, final check, real suspend, or wake. Cover those paths with fixtures first. The activity heuristic can miss quiet downloads, so leave actual sleep off until separately authorized and validated. See [idle policy](docs/WORK-MODE-IDLE-SLEEP.md).
 - **Accept:** No per-job arming and no dependence on the Mac staying online. Windows and WSL work must keep the PC awake after the Mac disconnects. Pending or unknown activity blocks sleep; any resumed work resets the timer. Sleep only after the chosen idle time, 20 minutes by default, of confirmed idle in Work Mode, with a fresh local recheck. Game Mode never auto-sleeps. Keep automation disabled until real Windows/WSL workload coverage and wake-from-sleep are validated. See [idle policy](docs/WORK-MODE-IDLE-SLEEP.md).
 
 ### 6. Home/Away (Mac on the home network)
