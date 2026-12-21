@@ -32,6 +32,11 @@ function shortDate(at: number): string {
 
 /* ---------- Free-space hero (Figma 03) ---------- */
 
+/** The storage query is disabled (no valid SSH target), so it will never load on its own. */
+function notStarted(query: UseQueryResult<VmStorage>): boolean {
+  return query.isPending && query.fetchStatus === "idle";
+}
+
 function useStorageHistory(id: string, data: VmStorage | undefined) {
   const [samples, setSamples] = useState<StorageSample[]>(() => loadHistory()[id] ?? []);
   const total = data?.diskTotalBytes ?? 0;
@@ -62,6 +67,14 @@ function FreeSpaceHero({ id, query, pc }: { id: string; query: UseQueryResult<Vm
   const [settings] = useSettings();
   const data = query.data;
   const day = useStorageHistory(id, data);
+  if (notStarted(query)) {
+    return (
+      <div className={cn(ROW_CLASS, "flex items-center gap-3 px-4 py-3.5")}>
+        <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-[var(--inset)] text-[var(--accent)]"><PlugZap size={17} /></span>
+        <p className="text-[13px] text-[var(--text-secondary)]">Set a valid SSH host and user for this computer in Settings to measure its disk.</p>
+      </div>
+    );
+  }
   if (query.isPending) return <HeroSkeleton />;
   if (query.isError || !data || !data.reachable) {
     return (
@@ -104,8 +117,8 @@ function FreeSpaceHero({ id, query, pc }: { id: string; query: UseQueryResult<Vm
 /* ---------- Largest folders ---------- */
 
 function LargestFolders({ query }: { query: UseQueryResult<VmStorage> }) {
-  const first = useFirstLoad();
-  if (query.isPending) {
+  const first = useFirstLoad(!query.isPending);
+  if (query.isPending && !notStarted(query)) {
     return (
       <SkeletonGroup label="Measuring folders">
         {[0, 1, 2].map((i) => <SkeletonRow key={i} icon={false} control="none" />)}
@@ -291,7 +304,7 @@ function CandidateFolders({ host, user, profileId, selected: hostSelected, check
   };
 
   const loading = review.isLoading && !result && !preview.isFetching;
-  const first = useFirstLoad();
+  const first = useFirstLoad(result?.status === "ready");
 
   return (
     <Section
@@ -438,7 +451,7 @@ function HostSection({ id, title, name, query, pc, extra }: {
         description={pc ? "Check the folders before you decide what to keep." : "The largest folders, measured on demand."}
         action={
           <Button variant="primary" size="sm" state={check.buttonState !== "idle" ? check.buttonState : query.isFetching ? "loading" : "idle"} loadingLabel="Checking…" successLabel="Checked"
-            icon={<RefreshCw size={13} aria-hidden />} disabled={query.isFetching && !check.busy} onClick={() => void check.run()}>
+            icon={<RefreshCw size={13} aria-hidden />} disabled={(query.isFetching && !check.busy) || notStarted(query)} onClick={() => void check.run()}>
             Check space
           </Button>
         }

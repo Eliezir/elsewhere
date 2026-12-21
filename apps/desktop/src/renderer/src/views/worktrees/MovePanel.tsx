@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { MoveRequestSchema, planMove, type MoveDirection, type MoveProgress, type MoveRequest, type MoveResult } from "@vmc/shared";
 import { Button, ToggleRow } from "@/components/controls";
+import { ResultLine } from "@/components/ui";
+import { useMotionPreset } from "@/lib/motion";
 import { OpenInRemoteT3Button } from "@/components/OpenInRemoteT3Button";
 import type { VmSnapshot, Worktree } from "@/data/types";
 import { counterpartOf } from "@/lib/worktrees";
@@ -27,7 +29,7 @@ function StepMark({ status }: { status: MoveProgress["status"] | undefined }) {
     ) : status === "running" ? (
       <span className="size-2 animate-pulse rounded-full bg-[var(--accent)]" />
     ) : (
-      <span className="size-1.5 rounded-full bg-white/20" />
+      <span className="size-1.5 rounded-full bg-[var(--hairline)]" />
     );
   return <span className="flex h-4 w-4 shrink-0 items-center justify-center">{mark}</span>;
 }
@@ -65,10 +67,10 @@ export function HostActions({ tree, all, vm }: Omit<MovePanelProps, "onMoved">) 
       {reachable && (
         <>
           <div className="flex gap-2">
-            <Button onClick={() => openTerminal("shell")} className="flex-1 !py-1.5">
+            <Button size="sm" variant="outline" onClick={() => openTerminal("shell")} className="flex-1">
               {`Open on ${host}`}
             </Button>
-            <Button onClick={() => openTerminal("claude")} disabled={claudeMissing} title={claudeMissing ? `Claude Code isn't installed on ${host}` : undefined} className="flex-1 !py-1.5">
+            <Button size="sm" variant="outline" onClick={() => openTerminal("claude")} disabled={claudeMissing} title={claudeMissing ? `Claude Code isn't installed on ${host}` : undefined} className="flex-1">
               Continue Claude there
             </Button>
           </div>
@@ -120,6 +122,7 @@ export function MoveFooter({ tree, all, vm, onMoved }: MovePanelProps) {
   const destination = direction === "to-vm" ? host : "Mac";
   const actionLabel = direction === "to-vm" ? `Send to ${host}` : "Bring back to the Mac";
   const showSteps = open || running || result !== null;
+  const preset = useMotionPreset();
 
   const run = async () => {
     if (!request) return;
@@ -143,7 +146,7 @@ export function MoveFooter({ tree, all, vm, onMoved }: MovePanelProps) {
     <div className="shrink-0 border-t border-[var(--hairline)] pt-3">
       <AnimatePresence initial={false}>
         {showSteps && (
-          <motion.div key="details" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="max-h-[38vh] overflow-y-auto">
+          <motion.div key="details" initial={preset.reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={preset.reduce ? { opacity: 1 } : { height: "auto", opacity: 1 }} exit={preset.reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} transition={preset.panel} className="max-h-[38vh] overflow-y-auto">
             <p className="mb-1 text-xs leading-relaxed text-[var(--text-muted)]">{`This copies it. The original stays on the ${origin} unless you choose to remove it.`}</p>
             {direction === "to-vm" && projectRepo !== null && (
               <ToggleRow label="Make a separate worktree instead" hint={`By default only the branch goes into the project on ${host} and T3 makes the worktree. A separate worktree keeps your sessions and .env, but T3 won't know about it.`} checked={separate} onChange={setSeparate} disabled={running} />
@@ -167,15 +170,14 @@ export function MoveFooter({ tree, all, vm, onMoved }: MovePanelProps) {
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence>
-        {result && (
-          <motion.p initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`mb-3 rounded-xl bg-[var(--inset)] px-3 py-2 text-xs leading-relaxed ${result.ok ? "text-[var(--ok)]" : "text-[var(--down)]"}`}>
-            {result.ok ? `Done.${result.note ? ` ${result.note}` : ""}${result.vmPath && direction === "to-vm" ? ` It lives at ${result.vmPath} on ${host}.` : ""}` : (result.error ?? "The move failed.")}
-          </motion.p>
-        )}
-      </AnimatePresence>
-      <Button variant="primary" disabled={request === null || running} onClick={() => void run()} className="w-full">
-        {running ? (direction === "to-vm" ? "Sending…" : "Bringing back…") : removeSource ? `${actionLabel}, then remove the ${origin} copy` : actionLabel}
+      <ResultLine
+        className="mb-3 empty:hidden"
+        variant="filled"
+        state={running ? "loading" : result ? (result.ok ? "success" : "error") : "idle"}
+        message={running ? (direction === "to-vm" ? `Sending to ${host}…` : "Bringing it back to the Mac…") : result ? (result.ok ? `Done.${result.note ? ` ${result.note}` : ""}${result.vmPath && direction === "to-vm" ? ` It lives at ${result.vmPath} on ${host}.` : ""}` : (result.error ?? "The move failed.")) : undefined}
+      />
+      <Button variant="primary" state={running ? "loading" : "idle"} loadingLabel={direction === "to-vm" ? "Sending…" : "Bringing back…"} disabled={request === null} onClick={() => void run()} className="w-full">
+        {removeSource ? `${actionLabel}, then remove the ${origin} copy` : actionLabel}
       </Button>
       <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-[var(--text-muted)]">
         <span className="min-w-0 flex-1 truncate">{reason ?? `${tree.branch ?? ""} → ${destination}`}</span>

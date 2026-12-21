@@ -49,7 +49,7 @@ export function ProjectIconEditor({ repo, info }: { repo: string; info: ProjectI
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={8} align="start" className="z-50">
-          <Popover.Popup className="w-64 rounded-2xl border border-[var(--hairline)] bg-[oklch(0.15_0.05_285)] p-3 shadow-2xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0">
+          <Popover.Popup className="w-64 rounded-2xl border border-[var(--hairline)] bg-[var(--glass-strong)] p-3 shadow-2xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0">
             <div className="mb-2.5 flex items-center gap-2.5">
               <ProjectIcon repo={repo} icon={info?.icon} size="md" />
               <div className="min-w-0">

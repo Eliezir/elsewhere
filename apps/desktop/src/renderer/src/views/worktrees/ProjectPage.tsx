@@ -40,7 +40,7 @@ const HEADERS: { label: string; sort?: SortKey; right?: boolean }[] = [
 
 function TerminalHeader({ sort, onSort }: { sort: SortKey; onSort: (sort: SortKey) => void }) {
   return (
-    <div className={`sticky top-0 z-10 grid shrink-0 gap-3 border-b border-[var(--hairline)] bg-[oklch(0.13_0.04_285/0.9)] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] backdrop-blur ${TERMINAL_COLUMNS}`}>
+    <div className={`sticky top-0 z-10 grid shrink-0 gap-3 border-b border-[var(--hairline)] bg-[var(--color-background)]/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] backdrop-blur ${TERMINAL_COLUMNS}`}>
       {HEADERS.map((header, index) => {
         const target = header.label === "age" && sort === "recent" ? "oldest" : header.sort;
         const active = header.sort !== undefined && (sort === header.sort || (header.label === "age" && sort === "oldest"));
@@ -124,19 +124,19 @@ export function ProjectPage({ repo, trees, all, icons, tools, t3Threads, originF
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onBack} className="no-drag flex cursor-default items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-white/5 px-3.5 py-1.5 text-sm outline-none transition-colors duration-200 hover:bg-white/10">
+          <button type="button" onClick={onBack} className="ui-pressable no-drag flex cursor-default items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3.5 py-1.5 text-sm outline-none hover:bg-[var(--state-subtle-hover)]">
             <span aria-hidden="true">‹</span>
             Projects
           </button>
           <ProjectMark repo={repo} icon={icons[repo]?.icon} size="lg" />
           <div>
-            <div className="text-xl font-medium tracking-tight">{repo}</div>
+            <h1 className="page-title">{repo}</h1>
             <div className="text-xs text-[var(--text-secondary)]">{`${trees.length} worktrees · ${pending === trees.length ? "…" : `${formatBytes(bytes)}${pending > 0 ? "+" : ""}`}`}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <Segmented id="worktree-place" label="Location" options={places} value={place} onChange={setPlace} />
-          <Button variant="primary" disabled={stale.length === 0} onClick={() => onCleanup(stale)} className="!px-4 !py-1.5 text-xs">
+          <Button variant="primary" size="sm" disabled={stale.length === 0} onClick={() => onCleanup(stale)}>
             {stale.length === 0 ? "Nothing to clean" : pending > 0 ? `Clean up ${stale.length}` : `Clean up ${stale.length} · ${formatBytes(staleBytes)}`}
           </Button>
         </div>
@@ -149,7 +149,7 @@ export function ProjectPage({ repo, trees, all, icons, tools, t3Threads, originF
       </div>
       {problem}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_400px] gap-3">
-        <div className={`min-h-0 overflow-y-auto pr-1 ${rowStyle === "cards" ? "grid auto-rows-min grid-cols-2 content-start gap-3" : `flex flex-col ${rowStyle === "terminal" ? "gap-0.5" : "gap-2.5"}`}`}>
+        <div className={`min-h-0 overflow-y-auto pr-1 ${`flex flex-col ${rowStyle === "terminal" ? "gap-0.5" : "gap-2"}`}`}>
           {rowStyle === "terminal" && shown.length > 0 && <TerminalHeader sort={sort} onSort={setSort} />}
           {shown.map((tree, index) => (
             <WorktreeRow
@@ -170,7 +170,7 @@ export function ProjectPage({ repo, trees, all, icons, tools, t3Threads, originF
               onAlias={(label) => onAlias(tree.path, label)}
             />
           ))}
-          {shown.length === 0 && <p className="rounded-2xl border border-dashed border-[var(--hairline)] p-8 text-center text-xs text-[var(--text-muted)]">{trees.length === 0 ? "No worktrees found." : "Nothing matches this filter."}</p>}
+          {shown.length === 0 && <p className="rounded-[14px] border border-dashed border-[var(--hairline)] px-4 py-5 text-center text-[13px] text-[var(--text-secondary)]">{trees.length === 0 ? "No worktrees found." : "Nothing matches this filter."}</p>}
         </div>
         <WorktreeDetail
           selected={selected}

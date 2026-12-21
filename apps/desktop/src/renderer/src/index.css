@@ -279,3 +279,6 @@ meter::-webkit-meter-optimum-value { background:#aae9ba; }
 .storage-hero strong { font: 26px/1.15 Caprasimo,Georgia,serif; }
 .storage-hero small, .storage-hero p { color: #d8f1e0; font-size: 12px; }
 .tray .tray-meter { margin-top: 4px; }
+/* Switches inside portalled dialogs (CleanupDialog, Home panels) get the same unchecked track as in the page. */
+[role=dialog] [role=switch]:not([data-checked]) { background:#697f76; }
+[role=dialog] [role=switch][data-checked] { box-shadow:none; }

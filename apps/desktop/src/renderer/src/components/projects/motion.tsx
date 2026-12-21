@@ -8,15 +8,16 @@ export const ROW_CLASS =
   "ui-row rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] hover:border-[var(--state-row-border-hover)] hover:bg-[var(--state-row-hover)]";
 
 /**
- * True only during the first render pass of the component that calls it. Lists use it so rows
- * stagger in on first load and stay put when a background refresh adds or reorders rows.
+ * True until the first committed render in which `ready` was true (default: the first render).
+ * Lists use it so rows stagger in on first load and stay put when a background refresh adds or
+ * reorders rows. Pass `ready = false` while the list shows a skeleton instead of rows.
  */
-export function useFirstLoad(): boolean {
-  const first = useRef(true);
+export function useFirstLoad(ready = true): boolean {
+  const done = useRef(false);
   useEffect(() => {
-    first.current = false;
-  }, []);
-  return first.current;
+    if (ready) done.current = true;
+  }, [ready]);
+  return !done.current;
 }
 
 /**

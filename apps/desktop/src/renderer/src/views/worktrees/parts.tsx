@@ -43,7 +43,7 @@ export function StateChip({ state }: { state: TreeState }) {
 export function SizeBar({ value, max, color }: { value: number; max: number; color: string }) {
   const percent = max <= 0 ? 0 : Math.max(2, Math.min(100, (value / max) * 100));
   return (
-    <div className="h-1 overflow-hidden rounded-full bg-white/10">
+    <div className="h-1 overflow-hidden rounded-full bg-[var(--inset)]">
       <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${percent}%`, background: color }} />
     </div>
   );
@@ -51,10 +51,10 @@ export function SizeBar({ value, max, color }: { value: number; max: number; col
 
 export function StateBar({ states }: { states: Record<TreeState, number> }) {
   const total = Object.values(states).reduce((sum, value) => sum + value, 0);
-  if (total === 0) return <div className="h-1.5 rounded-full bg-white/10" />;
+  if (total === 0) return <div className="h-1.5 rounded-full bg-[var(--inset)]" />;
   const order: TreeState[] = ["active", "idle", "merged", "stale", "both"];
   return (
-    <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-white/10">
+    <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-[var(--inset)]">
       {order.map((state) =>
         states[state] > 0 ? <div key={state} title={`${STATE_META[state].label}: ${states[state]}`} className="h-full transition-[flex-grow] duration-500" style={{ flexGrow: states[state], background: STATE_META[state].color }} /> : null,
       )}
@@ -125,9 +125,9 @@ export const SORTS: { value: SortKey; label: string; hint: string }[] = [
 
 const STALE_RULES = MODES.filter((entry) => entry.value !== "all");
 
-const POPUP = "z-50 rounded-2xl border border-[var(--hairline)] bg-[oklch(0.15_0.05_285)] p-2 shadow-2xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+const POPUP = "z-50 rounded-2xl border border-[var(--hairline)] bg-[var(--glass-strong)] p-2 shadow-2xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 
-const TRIGGER = "no-drag flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1.5 text-xs outline-none transition-colors duration-200 hover:bg-white/10 data-[popup-open]:bg-white/10";
+const TRIGGER = "no-drag flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1.5 text-xs outline-none transition-colors duration-200 hover:bg-[var(--state-subtle-hover)] data-[popup-open]:bg-[var(--state-subtle-hover)]";
 
 function Option({ active, label, hint, onClick }: { active: boolean; label: string; hint?: string; onClick: () => void }) {
   return (
@@ -136,9 +136,9 @@ function Option({ active, label, hint, onClick }: { active: boolean; label: stri
       role="radio"
       aria-checked={active}
       onClick={onClick}
-      className={`no-drag flex w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-150 ${active ? "bg-[var(--accent)]/30" : "hover:bg-white/8"}`}
+      className={`no-drag flex w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-150 ${active ? "bg-[var(--status-positive-fill)]" : "hover:bg-[var(--state-subtle-hover)]"}`}
     >
-      <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${active ? "border-[var(--accent)]" : "border-white/25"}`}>
+      <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${active ? "border-[var(--accent)]" : "border-[var(--hairline)]"}`}>
         <span className={`size-1.5 rounded-full bg-[var(--accent)] transition-transform duration-150 ${active ? "scale-100" : "scale-0"}`} />
       </span>
       <span className="min-w-0">
@@ -168,11 +168,11 @@ export function FilterBar({ mode, days, query, sort, counts, onMode, onDays, onQ
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <div className="flex gap-1 rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] p-1" role="radiogroup" aria-label="Show">
-        <button type="button" role="radio" aria-checked={!staleOn} onClick={() => onMode("all")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${!staleOn ? "bg-[var(--accent)]/45" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+        <button type="button" role="radio" aria-checked={!staleOn} onClick={() => onMode("all")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${!staleOn ? "bg-[var(--accent)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
           All
           <span className="text-[10px] tabular-nums opacity-70">{counts.all}</span>
         </button>
-        <button type="button" role="radio" aria-checked={staleOn} onClick={() => onMode(staleOn ? mode : "either")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${staleOn ? "bg-[var(--accent)]/45" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+        <button type="button" role="radio" aria-checked={staleOn} onClick={() => onMode(staleOn ? mode : "either")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${staleOn ? "bg-[var(--accent)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
           Stale
           <span className="text-[10px] tabular-nums opacity-70">{counts[staleOn ? mode : "either"]}</span>
         </button>
@@ -199,7 +199,7 @@ export function FilterBar({ mode, days, query, sort, counts, onMode, onDays, onQ
                     <div className="px-2.5 pb-1.5 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Old after</div>
                     <div className="flex gap-1 px-1.5 pb-1" role="radiogroup" aria-label="Old after">
                       {DAY_OPTIONS.map((option) => (
-                        <button key={option} type="button" role="radio" aria-checked={days === option} onClick={() => onDays(option)} className={`no-drag flex-1 cursor-default rounded-full py-1 text-xs tabular-nums outline-none transition-colors duration-200 ${days === option ? "bg-[var(--accent)]/45" : "bg-white/5 text-[var(--text-secondary)] hover:bg-white/10"}`}>
+                        <button key={option} type="button" role="radio" aria-checked={days === option} onClick={() => onDays(option)} className={`no-drag flex-1 cursor-default rounded-full py-1 text-xs tabular-nums outline-none transition-colors duration-200 ${days === option ? "bg-[var(--accent)] text-white" : "bg-[var(--inset)] text-[var(--text-secondary)] hover:bg-[var(--state-subtle-press)]"}`}>
                           {`${option} d`}
                         </button>
                       ))}

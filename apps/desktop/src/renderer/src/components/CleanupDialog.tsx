@@ -1,7 +1,11 @@
-import { Checkbox } from "@base-ui/react/checkbox";
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { LoaderCircle } from "lucide-react";
+import { Checkbox, ResultLine, SkeletonBar, useAction } from "@/components/ui";
+import { ROW_CLASS, StaggerItem, useFirstLoad } from "@/components/projects/motion";
+import { useMotionPreset } from "@/lib/motion";
 import { splitLines, useSettings } from "@/lib/settings";
 import { Button, ToggleRow } from "@/components/controls";
 import { Pill } from "@/components/Tile";
@@ -39,7 +43,6 @@ export function CleanupDialog({ open, onOpenChange, entries, sizes, icons, vmRea
   const [running, setRunning] = useState(false);
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [summary, setSummary] = useState<string | null>(null);
-  const [pruning, setPruning] = useState(false);
 
   const target = { host: settings.host.trim(), user: settings.user.trim() };
   const pruneInput = { repos: splitLines(settings.macRepos), vm: vmReachable ? { target, repos: splitLines(settings.vmRepos) } : null };
@@ -79,16 +82,17 @@ export function CleanupDialog({ open, onOpenChange, entries, sizes, icons, vmRea
     setSelected(selected.size === selectable.length ? new Set() : new Set(selectable.map((entry) => entry.tree.id)));
   };
 
-  const runPrune = async () => {
-    setPruning(true);
-    try {
-      await window.api.runPrune(pruneInput);
+  const prune = useAction(
+    async () => {
+      const result = await window.api.runPrune(pruneInput);
       await preview.refetch();
       onChanged();
-    } finally {
-      setPruning(false);
-    }
-  };
+      return result;
+    },
+    { loadingMessage: "Pruning leftover records…", resolve: (result) => (result.error ? { state: "error", message: result.error } : "Leftover records pruned.") },
+  );
+  const first = useFirstLoad(open);
+  const preset = useMotionPreset();
 
   const runDelete = async () => {
     setConfirming(false);
@@ -126,97 +130,119 @@ export function CleanupDialog({ open, onOpenChange, entries, sizes, icons, vmRea
     void queryClient.invalidateQueries({ queryKey: ["worktree-sizes"] });
   };
 
+  const summaryState = summary === null ? "idle" : Object.values(states).some((state) => state.status === "skipped") ? "warning" : "success";
+
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !running && onOpenChange(next)}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/65 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
-        <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 flex max-h-[84vh] w-[760px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl border border-[var(--hairline)] bg-[oklch(0.13_0.05_285)] p-5 shadow-2xl outline-none transition-[opacity,transform] duration-200 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0">
-          <div className="mb-1 flex items-center justify-between gap-3">
-            <Dialog.Title className="text-xl font-medium">Clean up worktrees</Dialog.Title>
-            <Dialog.Close className="no-drag cursor-default rounded-full px-3 py-1 text-xs text-[var(--text-secondary)] outline-none transition-colors duration-200 hover:bg-white/10" disabled={running}>
-              Close
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="mb-4 text-xs text-[var(--text-secondary)]">
-            {entries.length === 0 ? "Nothing looks stale right now." : `${entries.length} ${entries.length === 1 ? "worktree looks" : "worktrees look"} stale. Pick the ones to delete. Worktrees with uncommitted changes are never deleted from here.`}
-          </Dialog.Description>
+      <AnimatePresence>
+        {open && (
+          <Dialog.Portal keepMounted>
+            <Dialog.Backdrop
+              className="fixed inset-0 z-40 bg-[#0b2b2466]"
+              render={<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: preset.standard }} exit={{ opacity: 0, transition: preset.fast }} />}
+            />
+            <Dialog.Popup
+              className="fixed inset-0 z-50 m-auto flex h-fit max-h-[84vh] w-[760px] max-w-[94vw] flex-col rounded-[20px] border border-[var(--hairline)] bg-[var(--color-background)] p-6 text-[var(--text-primary)] shadow-[0_30px_70px_-30px_#10392f99] outline-none"
+              render={<motion.div {...preset.panelEnter} />}
+            >
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <Dialog.Title className="font-normal text-[var(--forest)]" style={{ font: "20px/1.2 Caprasimo, Georgia, serif" }}>Clean up worktrees</Dialog.Title>
+                <Dialog.Close
+                  disabled={running}
+                  className="ui-pressable no-drag rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--state-subtle-hover)] disabled:opacity-50"
+                >
+                  Close
+                </Dialog.Close>
+              </div>
+              <Dialog.Description className="mb-4 text-[13px] text-[var(--text-secondary)]">
+                {entries.length === 0 ? "Nothing looks stale right now." : `${entries.length} ${entries.length === 1 ? "worktree looks" : "worktrees look"} stale. Pick the ones to delete. Worktrees with uncommitted changes are never deleted from here.`}
+              </Dialog.Description>
 
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--inset)] px-3.5 py-2.5">
-            <span className="text-xs text-[var(--text-secondary)]">
-              {preview.isPending ? "Checking for leftover records…" : leftoverCount > 0 ? `${leftoverCount} leftover ${leftoverCount === 1 ? "record" : "records"} of worktrees whose folders are gone (${leftovers.map((entry) => `${entry.repo} on the ${entry.location === "vm" ? "VM" : "Mac"}`).join(", ")}).` : "No leftover records to prune."}
-            </span>
-            {leftoverCount > 0 && (
-              <Button onClick={() => void runPrune()} disabled={pruning} className="!px-3 !py-1 text-xs">
-                {pruning ? "Pruning…" : "Prune"}
-              </Button>
-            )}
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {sorted.map((entry) => {
-              const blocked = blockedReason(entry);
-              const state = states[entry.tree.id];
-              const size = sizes[entry.tree.id];
-              return (
-                <div key={entry.tree.id} className={`flex items-center gap-3 rounded-2xl border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-2.5 transition-opacity duration-200 ${blocked ? "opacity-60" : ""}`}>
-                  <Checkbox.Root
-                    checked={selected.has(entry.tree.id)}
-                    onCheckedChange={(checked) => toggle(entry.tree.id, checked)}
-                    disabled={blocked !== null || running}
-                    aria-label={`Select ${entry.tree.name}`}
-                    className="flex size-5 shrink-0 cursor-default items-center justify-center rounded-md border border-white/25 outline-none transition-colors duration-200 data-[checked]:border-[var(--accent)] data-[checked]:bg-[var(--accent)] data-[disabled]:opacity-40"
-                  >
-                    <Checkbox.Indicator className="text-[11px] leading-none text-white">✓</Checkbox.Indicator>
-                  </Checkbox.Root>
-                  <ProjectIcon repo={entry.tree.repo} icon={icons[entry.tree.repo]?.icon} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate">{entry.tree.name}</span>
-                      <Pill tone={entry.tree.location === "vm" ? "ok" : "neutral"}>{entry.tree.location === "vm" ? "VM" : "Mac"}</Pill>
-                    </div>
-                    <div className="truncate text-[11px] text-[var(--text-secondary)]">{blocked ?? entry.info.reasons.join(" · ")}</div>
-                  </div>
-                  <span className="shrink-0 text-xs tabular-nums text-[var(--text-secondary)]">
-                    {state?.status === "running" ? "deleting…" : state?.status === "done" ? "deleted" : state?.status === "skipped" ? "skipped" : typeof size === "number" ? formatBytes(size) : "…"}
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-[14px] bg-[var(--inset)] px-4 py-2.5">
+                {preview.isPending ? (
+                  <SkeletonBar width="55%" height={10} />
+                ) : (
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    {leftoverCount > 0 ? `${leftoverCount} leftover ${leftoverCount === 1 ? "record" : "records"} of worktrees whose folders are gone (${leftovers.map((entry) => `${entry.repo} on the ${entry.location === "vm" ? "VM" : "Mac"}`).join(", ")}).` : "No leftover records to prune."}
                   </span>
-                  {state?.status === "skipped" && <span className="max-w-[160px] truncate text-[11px] text-[var(--warn)]" title={state.reason}>{state.reason}</span>}
-                </div>
-              );
-            })}
-          </div>
-
-          {entries.length > 0 && (
-            <div className="mt-3 border-t border-[var(--hairline)] pt-3">
-              <div className="grid grid-cols-2 gap-x-6">
-                <ToggleRow label="Also delete merged branches" hint="Only branches that are fully merged." checked={deleteBranches} onChange={setDeleteBranches} disabled={running} />
-                <ToggleRow label="Also delete Claude sessions" hint="Their transcripts. This can't be undone." checked={deleteSessions} onChange={setDeleteSessions} disabled={running} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="min-w-0 text-xs text-[var(--text-secondary)]">{summary ?? (chosen.length > 0 ? `${chosen.length} selected · about ${formatBytes(chosenBytes)}` : "Nothing selected")}</div>
-                <div className="flex shrink-0 gap-2">
-                  <Button onClick={selectAll} disabled={running || selectable.length === 0} className="!px-3 !py-1.5 text-xs">
-                    {selected.size === selectable.length && selectable.length > 0 ? "Clear selection" : `Select all (${selectable.length})`}
+                )}
+                {(leftoverCount > 0 || prune.state !== "idle") && (
+                  <Button size="sm" variant="outline" state={prune.buttonState} loadingLabel="Pruning…" successLabel="Pruned" disabled={leftoverCount === 0 && prune.state !== "loading"} onClick={() => void prune.run()}>
+                    Prune
                   </Button>
-                  {confirming ? (
-                    <>
-                      <Button onClick={() => setConfirming(false)} className="!px-3 !py-1.5 text-xs">
-                        Cancel
-                      </Button>
-                      <Button variant="danger" onClick={() => void runDelete()} className="!px-3 !py-1.5 text-xs">
-                        {`Yes, delete ${chosen.length}`}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button variant="danger" disabled={chosen.length === 0 || running} onClick={() => setConfirming(true)} className="!px-3 !py-1.5 text-xs">
-                      {running ? "Deleting…" : `Delete ${chosen.length > 0 ? chosen.length : ""} selected`}
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
-            </div>
-          )}
-        </Dialog.Popup>
-      </Dialog.Portal>
+              <ResultLine className="mb-2 empty:hidden" state={prune.state === "loading" ? "idle" : prune.state} message={prune.message} />
+
+              <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+                {sorted.map((entry, index) => {
+                  const blocked = blockedReason(entry);
+                  const state = states[entry.tree.id];
+                  const size = sizes[entry.tree.id];
+                  return (
+                    <StaggerItem key={entry.tree.id} index={index} first={first}>
+                      <div className={`${ROW_CLASS} flex items-center gap-3 px-3.5 py-2 ${blocked ? "opacity-60" : ""}`}>
+                        <Checkbox
+                          className="min-w-0 flex-1"
+                          checked={selected.has(entry.tree.id)}
+                          onCheckedChange={(checked) => toggle(entry.tree.id, checked)}
+                          disabled={blocked !== null || running}
+                          label={
+                            <span className="flex min-w-0 items-center gap-2">
+                              <ProjectIcon repo={entry.tree.repo} icon={icons[entry.tree.repo]?.icon} size="sm" />
+                              <span className="truncate font-medium">{entry.tree.name}</span>
+                              <Pill tone={entry.tree.location === "vm" ? "ok" : "neutral"}>{entry.tree.location === "vm" ? "VM" : "Mac"}</Pill>
+                            </span>
+                          }
+                          hint={<span className="block truncate">{blocked ?? entry.info.reasons.join(" · ")}</span>}
+                        />
+                        <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-[var(--text-secondary)]">
+                          {state?.status === "running" && <LoaderCircle size={13} aria-hidden className="animate-spin" />}
+                          {state?.status === "running" ? "Deleting…" : state?.status === "done" ? <Pill tone="ok">Deleted</Pill> : state?.status === "skipped" ? <Pill tone="warn">Skipped</Pill> : typeof size === "number" ? formatBytes(size) : <SkeletonBar width={44} height={10} />}
+                        </span>
+                        {state?.status === "skipped" && <span className="max-w-[160px] truncate text-[11px] text-[var(--status-warning-text)]" title={state.reason}>{state.reason}</span>}
+                      </div>
+                    </StaggerItem>
+                  );
+                })}
+              </ul>
+
+              {entries.length > 0 && (
+                <div className="mt-3 border-t border-[var(--hairline)] pt-3">
+                  <div className="grid grid-cols-2 gap-x-6">
+                    <ToggleRow label="Also delete merged branches" hint="Only branches that are fully merged." checked={deleteBranches} onChange={setDeleteBranches} disabled={running} />
+                    <ToggleRow label="Also delete Claude sessions" hint="Their transcripts. This can't be undone." checked={deleteSessions} onChange={setDeleteSessions} disabled={running} />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0 text-xs text-[var(--text-secondary)]">
+                      {summary ? <ResultLine state={summaryState} message={summary} /> : running ? <ResultLine state="loading" message="Deleting the selected worktrees one at a time…" /> : chosen.length > 0 ? `${chosen.length} selected · about ${formatBytes(chosenBytes)}` : "Nothing selected"}
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <Button size="sm" variant="outline" onClick={selectAll} disabled={running || selectable.length === 0}>
+                        {selected.size === selectable.length && selectable.length > 0 ? "Clear selection" : `Select all (${selectable.length})`}
+                      </Button>
+                      {confirming ? (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>
+                            Cancel
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => void runDelete()}>
+                            {`Yes, delete ${chosen.length}`}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button size="sm" variant="danger" state={running ? "loading" : "idle"} loadingLabel="Deleting…" disabled={chosen.length === 0 && !running} onClick={() => setConfirming(true)}>
+                          {`Delete ${chosen.length > 0 ? chosen.length : ""} selected`}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </Dialog.Popup>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
     </Dialog.Root>
   );
 }

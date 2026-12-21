@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { Button } from "@/components/controls";
+import { ResultLine, useAction } from "@/components/ui";
 import { useTools } from "@/data/hooks";
 import type { Worktree } from "@/data/types";
 import { useSettings } from "@/lib/settings";
@@ -9,34 +9,39 @@ export function OpenInRemoteT3Button({ tree, reachable }: { tree: Worktree; reac
   const [settings] = useSettings();
   const host = useHostName();
   const info = useTools().data?.t3code;
-  const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const installed = info?.installed ?? false;
-
-  const open = async () => {
-    setBusy(true);
-    setMessage(`Contacting ${host}…`);
-    try {
-      const result = await window.api.openInRemoteT3({ target: { host: settings.host.trim(), user: settings.user.trim() }, path: tree.path, branch: tree.branch });
-      if (!result.ok) setMessage(result.error ?? "T3 Code couldn't be opened.");
-      else if (result.opened === "thread") setMessage(`Opened its thread${result.title ? `: ${result.title}` : ""}.`);
-      else if (result.copied === "branch") setMessage(`T3 Code is open and the branch name “${tree.branch}” is copied. In the ${host} project, start a thread and paste it as the branch. Next time this button opens that thread.`);
-      else setMessage(`T3 Code is open and the path is copied. In the ${host} environment, add it as a project and start a thread. Next time this button opens that thread.`);
-    } catch {
-      setMessage("T3 Code couldn't be opened.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const open = useAction(
+    () => window.api.openInRemoteT3({ target: { host: settings.host.trim(), user: settings.user.trim() }, path: tree.path, branch: tree.branch }),
+    {
+      loadingMessage: `Contacting ${host}…`,
+      resolve: (result) => {
+        if (!result.ok) return { state: "error", message: result.error ?? "T3 Code couldn't be opened." };
+        if (result.opened === "thread") return `Opened its thread${result.title ? `: ${result.title}` : ""}.`;
+        if (result.copied === "branch") return `T3 Code is open and the branch name “${tree.branch}” is copied. In the ${host} project, start a thread and paste it as the branch. Next time this button opens that thread.`;
+        return `T3 Code is open and the path is copied. In the ${host} environment, add it as a project and start a thread. Next time this button opens that thread.`;
+      },
+      reject: () => ({ state: "error", message: "T3 Code couldn't be opened." }),
+      resultSuccessMs: null,
+    },
+  );
 
   return (
-    <div className="mb-2 min-w-0">
-      <Button onClick={() => void open()} disabled={busy || !installed || !reachable} className="flex w-full items-center justify-center gap-2 whitespace-nowrap !py-1.5">
-        {info?.icon && <img src={info.icon} alt="" draggable={false} className="size-4 rounded-[4px]" />}
+    <div className="mb-2 flex min-w-0 flex-col gap-1.5">
+      <Button
+        variant="outline"
+        size="sm"
+        state={open.buttonState}
+        loadingLabel="Opening…"
+        successLabel="Opened"
+        icon={info?.icon ? <img src={info.icon} alt="" draggable={false} className="size-4 rounded-[4px]" /> : undefined}
+        onClick={() => void open.run()}
+        disabled={!installed || !reachable}
+        className="w-full"
+      >
         {installed ? `Open in T3 Code on ${host}` : "T3 Code isn't installed"}
       </Button>
-      {!reachable && <p className="mt-1.5 text-[11px] leading-snug text-[var(--warn)]">{`Can't reach ${host} right now, so there's nothing to open yet.`}</p>}
-      {message && reachable && <p className="mt-1.5 rounded-xl bg-[var(--inset)] px-3 py-2 text-xs leading-relaxed text-[var(--text-primary)]">{message}</p>}
+      {!reachable && <ResultLine state="warning" message={`Can't reach ${host} right now, so there's nothing to open yet.`} />}
+      {reachable && <ResultLine className="empty:hidden" variant="filled" state={open.state} message={open.message} />}
     </div>
   );
 }

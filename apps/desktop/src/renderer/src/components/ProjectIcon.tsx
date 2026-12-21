@@ -12,7 +12,7 @@ export function hueFor(name: string): number {
 
 export function ProjectIcon({ repo, icon, size = "md" }: { repo: string; icon: string | null | undefined; size?: keyof typeof SIZES }) {
   if (icon) {
-    return <img src={icon} alt="" draggable={false} className={`${SIZES[size]} shrink-0 bg-white/5 object-contain p-[3px]`} />;
+    return <img src={icon} alt="" draggable={false} className={`${SIZES[size]} shrink-0 bg-[var(--inset)] object-contain p-[3px]`} />;
   }
   const hue = hueFor(repo);
   return (
