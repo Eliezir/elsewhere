@@ -20,6 +20,7 @@ const api: Api = {
   npmMaintenanceEnabled: () => ipcRenderer.invoke(IPC.npmMaintenanceEnabled),
   confirmNpmMaintenance: (input) => ipcRenderer.invoke(IPC.confirmNpmMaintenance, input),
   getCleanupPreview: (input) => ipcRenderer.invoke(IPC.cleanupPreview, input),
+  cleanWslCaches: (input) => ipcRenderer.invoke(IPC.cleanupCaches, input),
   getWeeklyCleanupReview: (input) => ipcRenderer.invoke(IPC.weeklyCleanupReview, input),
   getLocalAppCacheSize: () => ipcRenderer.invoke(IPC.localAppCacheSize),
   clearLocalAppCache: () => ipcRenderer.invoke(IPC.clearLocalAppCache),

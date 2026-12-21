@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { CLEANUP_CACHES, VmTargetSchema, type CleanupCacheEstimate, type VmStorage } from "@vmc/shared";
+import { CLEANUP_CACHES, VmTargetSchema, type CacheCleanResult, type CleanupCacheEstimate, type CleanupCacheId, type VmStorage } from "@vmc/shared";
 import { useEffect, useState } from "react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
@@ -110,20 +110,25 @@ function cacheBytes(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : formatBytes(bytes);
 }
 
-function CacheReviewRows({ caches }: { caches: CleanupCacheEstimate[] }) {
+function CacheReviewRows({ caches, selected, onToggle }: { caches: CleanupCacheEstimate[]; selected?: ReadonlySet<CleanupCacheId>; onToggle?: (id: CleanupCacheId) => void }) {
   return (
     <ul className="mt-2 divide-y divide-[var(--hairline)]">
       {caches.map((cache) => {
         const modifiedAt = cache.state === "measured" && typeof cache.modifiedAtMs === "number" && Number.isFinite(new Date(cache.modifiedAtMs).getTime())
           ? new Date(cache.modifiedAtMs) : null;
+        const choosable = onToggle !== undefined && cache.state === "measured" && cache.bytes > 0;
         return (
           <li key={cache.id} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p>{CLEANUP_CACHES[cache.id].label}</p>
-              <code className="break-all text-[var(--text-secondary)]">{CLEANUP_CACHES[cache.id].path}</code>
-              <p className="mt-1 text-[var(--text-secondary)]">
-                Last modified: {modifiedAt ? <time dateTime={modifiedAt.toISOString()}>{modifiedAt.toLocaleString()}</time> : "Unknown"}
-              </p>
+            <div className="flex min-w-0 items-start gap-2">
+              {choosable && <input type="checkbox" className="mt-0.5 size-4 accent-[var(--forest)]" checked={selected?.has(cache.id) ?? false}
+                onChange={() => onToggle(cache.id)} aria-label={`Clean ${CLEANUP_CACHES[cache.id].label}`} />}
+              <div className="min-w-0">
+                <p>{CLEANUP_CACHES[cache.id].label}</p>
+                <code className="break-all text-[var(--text-secondary)]">{CLEANUP_CACHES[cache.id].path}</code>
+                <p className="mt-1 text-[var(--text-secondary)]">
+                  Last modified: {modifiedAt ? <time dateTime={modifiedAt.toISOString()}>{modifiedAt.toLocaleString()}</time> : "Unknown"}
+                </p>
+              </div>
             </div>
             <span className="shrink-0 tabular-nums">
               {cache.state === "measured" ? cacheBytes(cache.bytes) : cache.state === "missing" ? "Not found" : "Not measured"}
@@ -135,47 +140,48 @@ function CacheReviewRows({ caches }: { caches: CleanupCacheEstimate[] }) {
   );
 }
 
-const REHEARSAL_CACHES: CleanupCacheEstimate[] = [
-  { id: "npm", state: "measured", bytes: 1536 * 1024 ** 2, modifiedAtMs: Date.UTC(2026, 10, 12, 9) },
-  { id: "pip", state: "measured", bytes: 256 * 1024 ** 2, modifiedAtMs: Date.UTC(2026, 11, 2, 14) },
-  { id: "nodeGyp", state: "missing" },
-];
+const CLEAN_STATES = { busy: "skipped because it's in use right now", missing: "not found", skipped: "skipped by a safety check", failed: "couldn't be fully cleaned" } as const;
 
-function CleanupRehearsal() {
-  const [step, setStep] = useState<"closed" | "review" | "confirm" | "cancelled" | "confirmed">("closed");
+function cleanSummary(result: CacheCleanResult): string {
+  if (result.status === "unavailable") return result.reason;
+  const freed = result.results.reduce((total, r) => total + (r.state === "cleaned" ? r.freedBytes : 0), 0);
+  const notes = result.results.filter((r) => r.state !== "cleaned").map((r) => `${CLEANUP_CACHES[r.id].label} ${CLEAN_STATES[r.state as keyof typeof CLEAN_STATES]}`);
+  return [`Freed ${formatBytes(freed)}.`, ...notes.map((n) => n.charAt(0).toUpperCase() + n.slice(1) + ".")].join(" ");
+}
 
+/** Review, confirm, then delete the chosen download caches. Nothing runs without the second click. */
+function CacheCleanup({ caches, target, onDone }: { caches: CleanupCacheEstimate[]; target: { host: string; user: string }; onDone: () => Promise<void> }) {
+  const [selected, setSelected] = useState<Set<CleanupCacheId>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const clean = useMutation({
+    mutationFn: () => window.api.cleanWslCaches({ target, ids: [...selected] }),
+    onSettled: async () => { setConfirming(false); setSelected(new Set()); await onDone(); },
+  });
+  const chosen = caches.filter((cache): cache is Extract<CleanupCacheEstimate, { state: "measured" }> => cache.state === "measured" && selected.has(cache.id));
+  const total = chosen.reduce((sum, cache) => sum + cache.bytes, 0);
+  const toggle = (id: CleanupCacheId) => { clean.reset(); setConfirming(false); setSelected((now) => { const next = new Set(now); if (next.has(id)) next.delete(id); else next.add(id); return next; }); };
   return (
-    <Tile title="Cleanup confirmation rehearsal" index={1} action={<Pill>Simulation</Pill>}>
-      <div className="space-y-3 text-xs">
-        <p className="text-[var(--text-secondary)]">Practice reviewing and confirming a cleanup using sample data. The rehearsal never contacts your host or changes files.</p>
-        {step === "closed" ? (
-          <Button onClick={() => setStep("review")}>Start rehearsal</Button>
-        ) : (
-          <>
-            <CacheReviewRows caches={REHEARSAL_CACHES} />
-            <p className="text-[var(--text-secondary)]">Sample folder timestamps and sizes. Real WSL cleanup remains a read-only review.</p>
-            {step === "review" && <Button onClick={() => setStep("confirm")}>Review simulated cleanup</Button>}
-            {step === "confirm" && (
-              <section aria-label="Confirm simulated cleanup" className="space-y-2 rounded-xl border border-[var(--hairline)] p-3">
-                <p className="font-medium">Confirm simulated cleanup of two sample cache folders?</p>
-                <p className="text-[var(--text-secondary)]">The sample total is {formatBytes(REHEARSAL_CACHES.reduce((total, cache) => total + (cache.state === "measured" ? cache.bytes : 0), 0))}. Confirmation will display a mock result.</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => setStep("cancelled")}>Cancel</Button>
-                  <Button variant="primary" onClick={() => setStep("confirmed")}>Confirm simulation</Button>
-                </div>
-              </section>
-            )}
-            {(step === "cancelled" || step === "confirmed") && (
-              <div className="space-y-2">
-                <p role="status" className="font-medium">{step === "cancelled" ? "Simulation cancelled. No files changed." : "Simulated cleanup complete. No real files changed."}</p>
-                <Button onClick={() => setStep("review")}>Rehearse again</Button>
-              </div>
-            )}
-            <Button variant="ghost" onClick={() => setStep("closed")}>Close rehearsal</Button>
-          </>
-        )}
-      </div>
-    </Tile>
+    <>
+      <CacheReviewRows caches={caches} selected={selected} onToggle={clean.isPending ? undefined : toggle} />
+      {!confirming && !clean.isPending && (
+        <Button className="mt-2" disabled={chosen.length === 0} onClick={() => setConfirming(true)}>
+          {chosen.length === 0 ? "Choose caches to clean" : `Review cleanup of ${formatBytes(total)}`}
+        </Button>
+      )}
+      {(confirming || clean.isPending) && (
+        <section aria-label="Confirm cache cleanup" className="mt-2 space-y-2 rounded-xl border border-[var(--hairline)] p-3">
+          <p className="font-medium">Delete {formatBytes(total)} of download caches in WSL?</p>
+          <ul className="list-disc ps-4 text-[var(--text-secondary)]">{chosen.map((cache) => <li key={cache.id}><code>{CLEANUP_CACHES[cache.id].path}</code> · {cacheBytes(cache.bytes)}</li>)}</ul>
+          <p className="text-[var(--text-secondary)]">These only hold downloaded packages and build headers. npm, pip and node-gyp download them again when needed, so the next install may take longer. A cache in use right now is skipped.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={clean.isPending} onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button variant="danger" disabled={clean.isPending} onClick={() => clean.mutate()}>{clean.isPending ? "Cleaning…" : `Delete ${formatBytes(total)}`}</Button>
+          </div>
+        </section>
+      )}
+      {clean.data && <p role="status" className="mt-2 font-medium">{cleanSummary(clean.data)}</p>}
+      {clean.isError && <p role="status" className="mt-2">Cleanup couldn't run. Nothing was confirmed as deleted.</p>}
+    </>
   );
 }
 
@@ -254,7 +260,7 @@ function CleanupPreview({ host, user, profileId, selected }: { host: string; use
           {preview.isFetching ? "Checking…" : "Check caches"}
         </Button>
       </div>
-      <p className="mt-1 text-[var(--text-secondary)]">Reviews known WSL cache folders. Weekly checks run for the active Windows host while Elsewhere is running and disk notifications are on. Nothing is deleted.</p>
+      <p className="mt-1 text-[var(--text-secondary)]">Reviews known WSL cache folders. Weekly checks run for the active Windows host while Elsewhere is running and disk notifications are on. Nothing is deleted unless you choose caches and confirm.</p>
       <p className="mt-1 text-[var(--text-secondary)]">
         {check.due ? "Weekly check due." : "Weekly check up to date."}{" "}
         {check.lastCheck === null ? "No completed check recorded." : `Last complete check: ${new Date(check.lastCheck).toLocaleString()}.`}
@@ -270,9 +276,9 @@ function CleanupPreview({ host, user, profileId, selected }: { host: string; use
             {result.freeBytes !== null && result.freeBytes !== undefined && (
               <p className="mt-1 text-[var(--text-secondary)]">{formatBytes(result.freeBytes)} free in WSL at the time of this check.</p>
             )}
-            <p className="mt-1 text-[var(--text-secondary)]">Review only. Folder dates describe the directory itself, and do not verify whether files within it are active.</p>
+            <p className="mt-1 text-[var(--text-secondary)]">Folder dates describe the directory itself, and do not verify whether files within it are active.</p>
             {result.caches.every((cache) => cache.state === "missing") && <p className="mt-2">None of the listed cache folders were found.</p>}
-            <CacheReviewRows caches={result.caches} />
+            <CacheCleanup caches={result.caches} target={target} onDone={checkCaches} />
           </>
         )}
       </div>
@@ -329,7 +335,6 @@ export function StorageView() {
       {hosts.map((profile, index) => (
         <RemoteCard key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} index={index + 1} pc={hostKind(profile) === "pc"} selected={activeOf(settings).id === profile.id} repos={profile.vmRepos} />
       ))}
-      <CleanupRehearsal />
       </div>
     </div>
   );

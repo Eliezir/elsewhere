@@ -25,6 +25,7 @@ import { powerAction } from "./services/power";
 import { registerNativeRgbClient, registerNativeRgbRelay } from "./services/rgbRemoteNative";
 import { createNativeOpenRgbControl } from "./services/openRgb";
 import { isTrustedAppMainFrame } from "./trustedAppFrame";
+import { cleanWslCaches } from "./services/cacheCleanup";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
 import { nativeWorkModeReadiness } from "./services/workModeHostNative";
 import { getIdleSleepPreview } from "./services/idleSleepPreview";
@@ -134,6 +135,11 @@ export function registerIpc(actions: IpcActions) {
       : { status: "unavailable", message: "Use valid project paths of at most 384 characters." };
   });
   ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => weeklyCleanup.manual(VmStorageInputSchema.parse(input).target));
+  ipcMain.handle(IPC.cleanupCaches, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return { status: "unavailable", reason: "Cleanup is only available from the Elsewhere window." };
+    const ids = input && typeof input === "object" && "ids" in input && Array.isArray(input.ids) ? input.ids as unknown[] : [];
+    return cleanWslCaches(VmStorageInputSchema.parse(input).target, ids);
+  });
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));
   const appCache = createLocalAppCache(process.platform, () => session.defaultSession);
   ipcMain.handle(IPC.localAppCacheSize, (event, input: unknown) =>

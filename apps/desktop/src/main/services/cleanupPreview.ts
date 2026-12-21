@@ -3,7 +3,7 @@ import { describeSshFailure, runSsh, type SshResult } from "./ssh";
 
 const CACHE_IDS = Object.keys(CLEANUP_CACHES) as CleanupCacheId[];
 
-const CACHE_SCAN_FUNCTION = String.raw`
+export const CACHE_SCAN_FUNCTION = String.raw`
 measure() {
   id="$1"
   parent="$HOME/$2"
@@ -42,7 +42,7 @@ measure() {
 }
 `;
 
-export const CLEANUP_PREVIEW_SCRIPT = String.raw`
+export const WSL_HOME_GUARD = String.raw`
 if ! grep -qi 'microsoft' /proc/sys/kernel/osrelease; then
   echo '@@CLEANUP unsupported'; exit 0
 fi
@@ -57,7 +57,9 @@ if [ ! -r "$HOME" ] || [ ! -x "$HOME" ] || [ "$(realpath -e -- "$HOME")" != "$HO
    [ "$(findmnt -n -o FSTYPE -T "$HOME")" != ext4 ]; then
   echo '@@CLEANUP unsafe-home'; exit 0
 fi
-` + CACHE_SCAN_FUNCTION + CACHE_IDS.map((id) => {
+`;
+
+export const CLEANUP_PREVIEW_SCRIPT = WSL_HOME_GUARD + CACHE_SCAN_FUNCTION + CACHE_IDS.map((id) => {
   const [parent, leaf] = CLEANUP_CACHES[id].path.slice(2).split("/");
   return `measure '${id}' '${parent}' '${leaf}'\n`;
 }).join("") + String.raw`
