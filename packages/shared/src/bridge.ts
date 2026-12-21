@@ -2,7 +2,7 @@ import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance
 import type { ProjectDependencyScanInput, ProjectDependencyScanResult } from "./projectDependencies";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
 import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
-import type { CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
+import type { CacheCleanResult, CleanupCacheId, CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { WorkModeReadiness } from "./workModeReadiness";
 import type { TailscaleStatus } from "./status";
@@ -52,6 +52,7 @@ export const IPC = {
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
   cleanupPreview: "vm:cleanup-preview",
+  cleanupCaches: "vm:cleanup-caches",
   npmMaintenanceEnabled: "vm:npm-maintenance:enabled",
   confirmNpmMaintenance: "vm:npm-maintenance:confirm",
   scanProjectDependencies: "vm:project-dependencies:scan",
@@ -122,6 +123,7 @@ export interface Api {
   refreshLinkStatus(): Promise<LinkStatus>;
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
   getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
+  cleanWslCaches(input: VmStorageInput & { ids: CleanupCacheId[] }): Promise<CacheCleanResult>;
   npmMaintenanceEnabled(): Promise<boolean>;
   confirmNpmMaintenance(input: NpmMaintenanceInput): Promise<NpmMaintenanceResult>;
   scanProjectDependencies(input: ProjectDependencyScanInput): Promise<ProjectDependencyScanResult>;
