@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   WifiOff,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { useHostName } from "@/lib/useHost";
 import { Button, FIELD, SwitchControl, TextField } from "@/components/controls";
@@ -41,7 +40,6 @@ import { useTailscaleStatus } from "@/lib/queries";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
 import { connectionLabels, connectionState, selectedLink } from "@/lib/connection";
 import { activeOf, hostKind, profilesOf } from "@/lib/hosts";
-import { TRANSITION_STANDARD } from "@/lib/motion";
 import { useNavigate } from "@/lib/nav-context";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
@@ -480,27 +478,12 @@ function AppearanceTab() {
 
 // ---------------------------------------------------------------------------------------------
 
-/** Slides the incoming tab in from the side it was picked on (TabsContent fades it). */
-function TabSlide({ direction, children }: { direction: number; children: ReactNode }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div initial={{ x: reduce ? 0 : direction * 12 }} animate={{ x: 0 }} transition={reduce ? { duration: 0 } : TRANSITION_STANDARD}>
-      {children}
-    </motion.div>
-  );
-}
-
 export function SettingsView() {
   const [tab, setTab] = useState<SettingsTab>("Connection");
-  const [direction, setDirection] = useState(1);
-  const select = (next: SettingsTab) => {
-    setDirection(TABS.indexOf(next) >= TABS.indexOf(tab) ? 1 : -1);
-    setTab(next);
-  };
 
   return (
     <div className="h-full overflow-y-auto">
-      <Tabs value={tab} onValueChange={select}>
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Settings" className="settings-tabs">
           {TABS.map((label) => (
             <TabsTrigger key={label} value={label}>
@@ -509,24 +492,16 @@ export function SettingsView() {
           ))}
         </TabsList>
         <TabsContent value="Connection" className="settings-stack">
-          <TabSlide direction={direction}>
-            <ConnectionTab />
-          </TabSlide>
+          <ConnectionTab />
         </TabsContent>
         <TabsContent value="PC & Peripherals" className="settings-stack">
-          <TabSlide direction={direction}>
-            <PeripheralsTab />
-          </TabSlide>
+          <PeripheralsTab />
         </TabsContent>
         <TabsContent value="Notifications" className="settings-stack">
-          <TabSlide direction={direction}>
-            <NotificationsTab />
-          </TabSlide>
+          <NotificationsTab />
         </TabsContent>
         <TabsContent value="Appearance" className="settings-stack">
-          <TabSlide direction={direction}>
-            <AppearanceTab />
-          </TabSlide>
+          <AppearanceTab />
         </TabsContent>
       </Tabs>
     </div>

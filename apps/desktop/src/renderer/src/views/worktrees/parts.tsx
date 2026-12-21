@@ -44,7 +44,7 @@ export function SizeBar({ value, max, color }: { value: number; max: number; col
   const percent = max <= 0 ? 0 : Math.max(2, Math.min(100, (value / max) * 100));
   return (
     <div className="h-1 overflow-hidden rounded-full bg-[var(--inset)]">
-      <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${percent}%`, background: color }} />
+      <div className="h-full rounded-full transition-transform duration-[250ms] ease-[var(--ease-out)]" style={{ transform: `translateX(${percent - 100}%)`, background: color }} />
     </div>
   );
 }
@@ -56,7 +56,7 @@ export function StateBar({ states }: { states: Record<TreeState, number> }) {
   return (
     <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-[var(--inset)]">
       {order.map((state) =>
-        states[state] > 0 ? <div key={state} title={`${STATE_META[state].label}: ${states[state]}`} className="h-full transition-[flex-grow] duration-500" style={{ flexGrow: states[state], background: STATE_META[state].color }} /> : null,
+        states[state] > 0 ? <div key={state} title={`${STATE_META[state].label}: ${states[state]}`} className="h-full" style={{ flexGrow: states[state], background: STATE_META[state].color }} /> : null,
       )}
     </div>
   );
@@ -125,7 +125,7 @@ export const SORTS: { value: SortKey; label: string; hint: string }[] = [
 
 const STALE_RULES = MODES.filter((entry) => entry.value !== "all");
 
-const POPUP = "z-50 rounded-2xl border border-[var(--hairline)] bg-[var(--glass-strong)] p-2 shadow-2xl outline-none transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
+const POPUP = "z-50 rounded-2xl border border-[var(--hairline)] bg-[var(--glass-strong)] p-2 shadow-2xl outline-none origin-[var(--transform-origin)] transition-[opacity,scale] duration-150 ease-[var(--ease-out)] data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 
 const TRIGGER = "no-drag flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1.5 text-xs outline-none transition-colors duration-200 hover:bg-[var(--state-subtle-hover)] data-[popup-open]:bg-[var(--state-subtle-hover)]";
 
@@ -139,7 +139,7 @@ function Option({ active, label, hint, onClick }: { active: boolean; label: stri
       className={`no-drag flex w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-150 ${active ? "bg-[var(--status-positive-fill)]" : "hover:bg-[var(--state-subtle-hover)]"}`}
     >
       <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${active ? "border-[var(--accent)]" : "border-[var(--hairline)]"}`}>
-        <span className={`size-1.5 rounded-full bg-[var(--accent)] transition-transform duration-150 ${active ? "scale-100" : "scale-0"}`} />
+        <span className={`size-1.5 rounded-full bg-[var(--accent)] transition-[scale,opacity] duration-150 ease-[var(--ease-out)] ${active ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
       </span>
       <span className="min-w-0">
         <span className="block text-xs">{label}</span>

@@ -98,13 +98,13 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
   const duration = toast.duration === undefined ? defaultDuration(toast.tone) : toast.duration;
   const remaining = useRef(duration ?? 0);
   const startedAt = useRef(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(() => document.hidden || !document.hasFocus());
   const hovered = useRef(false);
   const focused = useRef(false);
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
 
-  // Count down only while neither hovered nor focused; resume with the time that was left.
+  // Count down only while the window is in front and the toast is neither hovered nor focused; resume with the time that was left.
   useEffect(() => {
     if (duration === null || paused) return;
     startedAt.current = Date.now();
@@ -115,13 +115,24 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
     };
   }, [duration, paused]);
 
-  const sync = () => setPaused(hovered.current || focused.current);
+  const sync = useCallback(() => {
+    setPaused(hovered.current || focused.current || document.hidden || !document.hasFocus());
+  }, []);
+  useEffect(() => {
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [sync]);
   const { icon: Icon, color } = TONE[toast.tone];
   const isError = toast.tone === "error";
 
   return (
     <motion.div
-      layout={!reduce}
       role={isError ? "alert" : undefined}
       {...presence(panelEnter, reduce)}
       onPointerEnter={() => {

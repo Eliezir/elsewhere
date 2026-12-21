@@ -2,7 +2,7 @@ import { Gamepad2 } from "lucide-react";
 import { Button } from "@/components/controls";
 import { Pill } from "@/components/Tile";
 import { ResultLine } from "@/components/ui";
-import { Collapse } from "@/components/projects/motion";
+import { Collapse } from "@/components/ui/Collapse";
 import type { useGamingMode } from "@/lib/useGamingMode";
 
 /**

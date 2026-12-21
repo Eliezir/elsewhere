@@ -66,24 +66,3 @@ export function SwapText({ value, className }: { value: string; className?: stri
     </span>
   );
 }
-
-/** A panel that opens and closes by animating its height (opacity only under reduced motion). */
-export function Collapse({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
-  const preset = useMotionPreset();
-  return (
-    <AnimatePresence initial={false}>
-      {open ? (
-        <motion.div
-          key="collapse"
-          className={cn("overflow-hidden", className)}
-          initial={preset.reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-          animate={preset.reduce ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-          exit={preset.reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-          transition={preset.panel}
-        >
-          {children}
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-  );
-}

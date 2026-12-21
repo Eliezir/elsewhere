@@ -3,7 +3,7 @@ import { Package } from "lucide-react";
 import { MAX_DEPENDENCY_PROJECTS, type ProjectDependencyScanInput } from "@vmc/shared";
 import { Button } from "@/components/controls";
 import { ResultLine, Section, SettingsRow, useAction } from "@/components/ui";
-import { Collapse } from "@/components/projects/motion";
+import { Collapse } from "@/components/ui/Collapse";
 import { formatBytes } from "@/lib/format";
 
 const skipLabels = {

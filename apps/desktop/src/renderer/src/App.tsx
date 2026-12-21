@@ -3,7 +3,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
 import { MotionConfig, motion } from "motion/react";
-import { EASE_OUT } from "@/lib/ease";
+import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -55,7 +55,7 @@ function MainWindow() {
           <Sidebar active={active} />
           <main className="inset-content" key={active === "settings" ? active : profileKey(activeOf(settings))}>
             <motion.div key={active} className="page-motion"
-              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: EASE_OUT }}>
               {VIEWS[active]}
             </motion.div>
           </main>

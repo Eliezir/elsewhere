@@ -12,7 +12,7 @@ export interface SkeletonBarProps {
   style?: CSSProperties;
 }
 
-/** A placeholder bar. Pulses opacity 100% → 55% over 1.4 s; static under reduced motion. */
+/** A placeholder bar. Pulses opacity 100% → 55% over 1.4 s, also under reduced motion. */
 export function SkeletonBar({ width = "100%", height = 11, radius = 6, className, style }: SkeletonBarProps) {
   return <span aria-hidden="true" className={cn("ui-skeleton block shrink-0", className)} style={{ width, height, borderRadius: radius, ...style }} />;
 }

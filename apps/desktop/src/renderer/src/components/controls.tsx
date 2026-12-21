@@ -206,9 +206,9 @@ function ButtonLayer({ active, children, reduce }: { active: boolean; children: 
       aria-hidden={active ? undefined : true}
       className="col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit] whitespace-nowrap"
       initial={false}
-      animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: reduce ? 0 : 4 }}
-      // The entering label waits for the leaving one (120 ms) so the two never read on top of each other.
-      transition={reduce ? TRANSITION_REDUCED : active ? { ...TRANSITION_STANDARD, delay: 0.1 } : TRANSITION_FAST}
+      animate={reduce ? { opacity: active ? 1 : 0 } : active ? { opacity: 1, filter: "blur(0px)" } : { opacity: 0, filter: "blur(2px)" }}
+      // The blur melts one label into the next, so they read as one change and not two overlapping texts.
+      transition={reduce ? TRANSITION_REDUCED : active ? TRANSITION_STANDARD : TRANSITION_FAST}
     >
       {children}
     </motion.span>

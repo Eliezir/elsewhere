@@ -1,10 +1,11 @@
 import { ChevronDown } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/controls";
+import { Collapse } from "@/components/ui/Collapse";
 import { SettingsRow } from "@/components/ui/Section";
 import { useToast } from "@/components/ui/Toast";
-import { SPRING_UI_PANEL, TRANSITION_FAST, TRANSITION_REDUCED, TRANSITION_STANDARD } from "@/lib/motion";
+import { TRANSITION_STANDARD } from "@/lib/motion";
 import { useAction, type ActionOptions, type ActionOutcome, type UseActionResult } from "@/lib/useAction";
 import { cn } from "@/lib/utils";
 
@@ -60,23 +61,9 @@ export function ExpandableRow({ icon, title, description, actionLabel, control, 
       {/* -mt cancels the row's grid gap while closed; the panel adds it back when open. */}
       <div className="-mt-2.5">
         {footer ? <div className="mt-2.5">{footer}</div> : null}
-        <AnimatePresence initial={false}>
-          {open ? (
-            <motion.div
-              key="panel"
-              id={panelId}
-              role="region"
-              aria-label={typeof title === "string" ? title : actionLabel}
-              className="overflow-hidden"
-              initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-              animate={reduce ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-              exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-              transition={reduce ? TRANSITION_REDUCED : { height: SPRING_UI_PANEL, opacity: open ? TRANSITION_STANDARD : TRANSITION_FAST }}
-            >
-              <div className="mt-3.5 border-t border-[var(--hairline)] pb-1 pt-3.5">{children}</div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+        <Collapse open={open} id={panelId} role="region" aria-label={typeof title === "string" ? title : actionLabel}>
+          <div className="mt-3.5 border-t border-[var(--hairline)] pb-1 pt-3.5">{children}</div>
+        </Collapse>
       </div>
     </SettingsRow>
   );

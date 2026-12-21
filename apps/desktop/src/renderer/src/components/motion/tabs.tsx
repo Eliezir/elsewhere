@@ -689,7 +689,6 @@ export function TabsContent({
   className?: string;
 }) {
   const { value: current, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
-  const reduce = useReducedMotion();
   const active = current === value;
   useLayoutEffect(() => {
     registerPanel(value);
@@ -716,8 +715,8 @@ export function TabsContent({
       // Reachable with Tab so a panel without controls can still be read.
       tabIndex={0}
       key={value}
-      initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.18, ease: EASE_OUT }}
       className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md", className)}
     >

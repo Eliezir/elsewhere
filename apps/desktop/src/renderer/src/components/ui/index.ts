@@ -13,3 +13,4 @@ export { ToastProvider, useToast } from "./Toast";
 export type { ToastApi, ToastOptions, ToastTone } from "./Toast";
 export { useAction } from "@/lib/useAction";
 export type { UseActionResult } from "@/lib/useAction";
+export { Collapse, type CollapseProps } from "./Collapse";
