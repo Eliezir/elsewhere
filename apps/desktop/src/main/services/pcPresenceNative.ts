@@ -14,6 +14,8 @@ export function registerPcPresence(): void {
     if (!isTrustedAppMainFrame(event) || process.platform !== "win32") return false;
     const owner = BrowserWindow.fromWebContents(event.sender);
     if (owner === null) return false;
+    const copyForThisPairing = service.preparePairingKeyCopy();
+    if (copyForThisPairing === null) return false;
     const { response } = await dialog.showMessageBox(owner, {
       type: "warning",
       message: "Copy the phone pairing key?",
@@ -23,7 +25,7 @@ export function registerPcPresence(): void {
       cancelId: 0,
       noLink: true,
     });
-    return response === 1 && isTrustedAppMainFrame(event) && service.copyPairingKey((key) => clipboard.writeText(key));
+    return response === 1 && isTrustedAppMainFrame(event) && copyForThisPairing((key) => clipboard.writeText(key));
   });
   if (process.platform !== "win32") return;
   powerMonitor.on("suspend", () => service.reset(true));

@@ -3,11 +3,17 @@ export const PC_PRESENCE_PORT = 47942;
 export const PRESENCE_LEASE_MS = 3 * 60_000;
 export type PcPresence = "home" | "away" | "unknown";
 
+export type PcPresencePhoneReading =
+  | { signal: "fresh"; presence: "home" | "away" }
+  | { signal: "not-listening" | "paused" | "waiting" | "reported-unknown" | "stale"; presence: "unknown" };
+
 export type PcPresenceStatus =
   | { status: "unsupported" | "off" }
   | {
     status: "ready";
+    /** Enabled means the Windows listener is local; it does not verify reachability from Android. */
     phoneStatus: "enabled" | "disabled" | "unavailable";
+    phoneSignal: PcPresencePhoneReading["signal"];
     presence: PcPresence;
     source: "manual" | "phone" | "none";
     /** Advisory only; cannot authorize sleep or establish that workload is idle. */

@@ -1,14 +1,7 @@
-import { createWorkModeSuspend, type PcModeSelection, type PcModeSelectionRecord } from "@vmc/shared";
-import { classifyWindowsInput, classifyWslListing, type WindowsInput, type WslListing } from "./workModeHostDiagnostic";
-import { classifyWindowsPowerRequests, type WindowsPowerRequests } from "./workModePowerRequests";
-
-interface WatchSources {
-  nowMs(): number;
-  readModeSelection(): Promise<PcModeSelection>;
-  readWindowsIdleState(threshold: number): string;
-  listRunningWsl(): Promise<string>;
-  readWindowsPowerRequests(): Promise<string>;
-}
+import { createWorkModeSuspend, type WorkModeBlocker } from "@vmc/shared";
+import type { WindowsInput, WslListing } from "./workModeHostDiagnostic";
+import type { WindowsPowerRequests } from "./workModePowerRequests";
+import { readWorkModeObservation, type WorkModeObservationSources } from "./workModeObservation";
 
 export interface WorkModeWatchReport {
   status: "dry-run";
@@ -16,15 +9,12 @@ export interface WorkModeWatchReport {
   windowsInput: WindowsInput;
   windowsPowerRequests: WindowsPowerRequests;
   wslListing: WslListing;
+  blockers: readonly WorkModeBlocker[];
   decision: "hold";
   reason: string;
 }
 
-function recordKey(record: PcModeSelectionRecord | null): string | null {
-  return record ? `${record.mode}:${record.selectedAtMs}` : null;
-}
-
-export function createWorkModeHostWatch(source: WatchSources) {
+export function createWorkModeHostWatch(source: WorkModeObservationSources) {
   let epoch = 0;
   let lastMode: { key: string; sinceMs: number } | null = null;
   let current: Omit<WorkModeWatchReport, "decision" | "reason"> | null = null;
@@ -32,34 +22,21 @@ export function createWorkModeHostWatch(source: WatchSources) {
     nowMs: source.nowMs,
     collect: async () => {
       const collectionEpoch = epoch;
-      // Sample Windows input at collection time, not after the WSL list returns.
-      const windowsAt = source.nowMs();
-      const windowsInput = classifyWindowsInput(source.readWindowsIdleState);
-      const requestsAt = source.nowMs();
-      const [selected, listing, requests] = await Promise.allSettled([
-        Promise.resolve().then(async () => ({ state: await source.readModeSelection(), sampledAtMs: source.nowMs() })),
-        Promise.resolve().then(() => source.listRunningWsl()),
-        Promise.resolve().then(() => source.readWindowsPowerRequests()),
-      ]);
-      const ready = selected.status === "fulfilled" && selected.value.state.status === "ready" ? selected.value.state.record : null;
-      const wslListing = listing.status === "fulfilled" ? classifyWslListing(listing.value) : "unavailable";
-      const windowsPowerRequests = requests.status === "fulfilled" ? classifyWindowsPowerRequests(requests.value) : "unavailable";
-      const mode = ready?.mode ?? "unknown";
+      const observation = await readWorkModeObservation(source);
+      const { mode, windowsInput, windowsPowerRequests, wslListing, blockers, stableModeKey, modeAtMs, windowsAtMs } = observation;
       const nowMs = source.nowMs();
-      const modeAt = selected.status === "fulfilled" ? selected.value.sampledAtMs : nowMs;
-      const key = recordKey(ready);
       // A collection invalidated by suspend/stop must not seed the next epoch.
       if (collectionEpoch === epoch) {
-        current = { status: "dry-run", mode, windowsInput, windowsPowerRequests, wslListing };
-        if (key === null) lastMode = null;
-        else if (lastMode?.key !== key) lastMode = { key, sinceMs: modeAt };
+        current = { status: "dry-run", mode, windowsInput, windowsPowerRequests, wslListing, blockers };
+        if (stableModeKey === null) lastMode = null;
+        else if (lastMode?.key !== stableModeKey) lastMode = { key: stableModeKey, sinceMs: modeAtMs };
       }
       return {
         epoch: String(collectionEpoch),
-        mode: { value: mode, sampledAtMs: modeAt, sinceMs: lastMode?.sinceMs ?? null },
+        mode: { value: mode, sampledAtMs: modeAtMs, sinceMs: lastMode?.sinceMs ?? null },
         windows: {
           value: windowsInput === "recent" || windowsPowerRequests === "activity-requested" ? "busy" : "unknown",
-          sampledAtMs: windowsPowerRequests === "activity-requested" ? requestsAt : windowsAt,
+          sampledAtMs: windowsAtMs,
           sinceMs: null,
         },
         // Inventory status cannot prove job activity or continuous idleness.
@@ -78,7 +55,8 @@ export function createWorkModeHostWatch(source: WatchSources) {
   async function sample(): Promise<WorkModeWatchReport | null> {
     const result = await dryRun.sample();
     if (result.status === "ignored") return null;
-    const base = (result.status === "observed" ? current : null) ?? { status: "dry-run", mode: "unknown", windowsInput: "unknown", windowsPowerRequests: "unavailable", wslListing: "unavailable" };
+    const base = (result.status === "observed" ? current : null) ?? { status: "dry-run", mode: "unknown", windowsInput: "unknown", windowsPowerRequests: "unavailable", wslListing: "unavailable",
+      blockers: ["mode-unverified", "windows-workload-unverified", "wsl-workload-unverified"] as const };
     return {
       ...base,
       decision: "hold",

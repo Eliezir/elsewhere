@@ -7,6 +7,7 @@ const HEARTBEAT_MS = 15_000;
 
 export function createRgbRemoteClient(post = requestRgb) {
   let epoch = 0;
+  let abandonedBeforeEpoch = 0;
   let pair: Pair | null = null;
   let active: Connection | null = null;
   let opening: Promise<boolean> | null = null;
@@ -57,20 +58,17 @@ export function createRgbRemoteClient(post = requestRgb) {
     const previous = active;
     state = { connection: "unverified", reason: "Waiting for Windows to confirm pairing." };
     opening = (async () => {
-      // Refreshing the same pairing must not prove a disconnect on Windows.
-      if (previous && previous.origin.origin !== next.origin.origin) {
-        active = null;
-        await endSession(previous);
-        if (epoch !== at) return false;
-      }
+      // Changing the address is not evidence that the Mac left the previous PC.
+      if (previous && previous.origin.origin !== next.origin.origin) active = null;
       const reply = await safePost(next.origin, next.code, "connect");
       if (reply.code !== 200 || !reply.session) {
         if (epoch === at) state = { connection: "unverified", reason: "Pairing did not succeed. Verify private Tailscale Serve and the Windows code." };
         return false;
       }
       const session = { ...next, session: reply.session };
-      // A suspend, quit or explicit disconnect may arrive before the HTTPS response.
-      if (epoch !== at) return endSession(session);
+      // Close outstanding handshakes only for a real explicit close, not a profile change.
+      // A stale reply must not create evidence of absence on the old PC.
+      if (epoch !== at) return at < abandonedBeforeEpoch ? false : endSession(session);
       pair = next;
       active = session;
       state = { connection: "connected", reason: "Secure Windows connection confirmed." };
@@ -85,11 +83,19 @@ export function createRgbRemoteClient(post = requestRgb) {
     }
   }
 
+  function forgetForProfileChange(): void {
+    abandonedBeforeEpoch = ++epoch;
+    stopPulse();
+    pair = null;
+    active = null;
+    state = { connection: "disconnected", reason: "Pair lighting separately for the selected Windows PC." };
+  }
+
   function disconnect(): Promise<void> {
     if (closing) return closing;
     const current = active;
     const connectInFlight = opening;
-    ++epoch;
+    const at = ++epoch;
     stopPulse();
     pair = null;
     active = null;
@@ -100,7 +106,7 @@ export function createRgbRemoteClient(post = requestRgb) {
     ];
     if (!receipts.length) return Promise.resolve();
     closing = Promise.all(receipts).then((results) => {
-      state = { connection: "disconnected", reason: results.every(Boolean)
+      if (at === epoch) state = { connection: "disconnected", reason: results.every(Boolean)
         ? "Windows confirmed the disconnect."
         : "Disconnected on this Mac; Windows did not confirm the disconnect." };
     }).finally(() => { closing = null; });
@@ -123,10 +129,43 @@ export function createRgbRemoteClient(post = requestRgb) {
   }
 
   return {
-    status, connect, disconnect, action,
+    status, connect, disconnect, action, forgetForProfileChange,
     hasLiveOrPendingSession: () => Boolean(active || opening || closing),
     reconnect: async () => pair ? connect(pair) : status(),
   };
+}
+
+const PROFILE_MISMATCH: RgbRemoteClientStatus = {
+  connection: "unverified", canReconnect: false, reason: "Select and configure this Windows PC before pairing its lighting.",
+};
+
+export function scopeRgbRemoteClient(
+  client: Pick<ReturnType<typeof createRgbRemoteClient>, "status" | "forgetForProfileChange">,
+  selectedProfile: () => string | null,
+) {
+  let last = selectedProfile();
+  let revision = 0;
+  function syncSelection(): string | null {
+    const current = selectedProfile();
+    if (last !== current) {
+      last = current;
+      revision++;
+      client.forgetForProfileChange();
+    }
+    return last;
+  }
+  function status(expected: unknown): RgbRemoteClientStatus {
+    const current = syncSelection();
+    return current !== null && expected === current ? client.status() : PROFILE_MISMATCH;
+  }
+  async function run(expected: unknown, operation: () => Promise<RgbRemoteClientStatus>): Promise<RgbRemoteClientStatus> {
+    const current = syncSelection();
+    if (current === null || expected !== current) return PROFILE_MISMATCH;
+    const at = revision;
+    const result = await operation();
+    return syncSelection() === current && at === revision ? result : PROFILE_MISMATCH;
+  }
+  return { syncSelection, status, run };
 }
 
 /** Quit cannot depend on network availability. A bounded wait gives authenticated close

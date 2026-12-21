@@ -27,6 +27,12 @@ Settings → Connection → host "WSL PC" → paste the MAC address of that adap
 2. Run the wake routine yourself in Alexa, just as you do today. Elsewhere does not invoke, install, or log into Alexa.
 3. In Elsewhere **Overview → Power** (or the same host in Settings), click **Check SSH** for one new session to the selected host, or **Wait for SSH** to retry during boot for up to one minute. The wait stops on approval, a host change, an SSH identity or access error, or when you cancel. It does not send a wake request. If Tailscale asks for approval, open it and then check again. “SSH connection confirmed” means the intended SSH endpoint answered, not that Elsewhere caused it to wake.
 
+Settings shows the last SSH result for the selected profile and a safe test checklist. An SSH success confirms only SSH access. It does not establish that Alexa is configured, that Alexa caused a wake, or that wake will work from every sleep state.
+
+Amazon's [Routines Trigger Instance API](https://developer.amazon.com/en-US/docs/alexa/routines/routines-custom-trigger-api-reference.html) is a developer preview for published skills and their registered triggers. It is not a way for Elsewhere to execute an arbitrary existing routine from a user's account. No Alexa integration or credentials are added.
+
+For a direct wake button away from home, a possible separate design is a *trusted, always-on* device on the same LAN that sends the packet locally. [Tailscale's official guide](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) explains why ordinary Tailscale connectivity, including subnet routing, does not carry the Wake-on-LAN broadcast. Before adding a relay, verify an owner-approved device stays reachable when the PC is asleep, can reach the PC's network, and can restrict wake access to the intended owner and target without a public port. This relay is not implemented or required for the existing manual Alexa flow.
+
 ## 5. Validate both parts when it is safe to pause work
 
 - On the same home network, use **Wake on local network**, then **Check SSH**. Only test sleep or shutdown when there is no active work and physical recovery is available.

@@ -1,12 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from "electron";
 import { IPC } from "@vmc/shared";
-import { type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
+import { rgbPcProfileKey, type RgbRemoteClientRequest, type RgbRelayStatus } from "@vmc/shared/rgb";
 import { isTrustedAppMainFrame } from "../trustedAppFrame";
 import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
 import { createRgbAutomation, type RgbObservation } from "./rgbAutomation";
 import { createRgbRelay, rgbOrigin } from "./rgbRelay";
-import { createRgbRemoteClient, finishRgbBeforeQuit } from "./rgbRemoteClient";
+import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
+import { getForwardConfig, onForwardProfileChange } from "./forwardLoop";
 
 const REASONS = {
   disabled: "Automatic lighting is off.",
@@ -149,19 +150,30 @@ function validRequest(value: unknown): RgbRemoteClientRequest | null {
 
 export function registerNativeRgbClient() {
   const client = createRgbRemoteClient();
-  ipcMain.handle(IPC.rgbRemoteStatus, (event) => isTrustedAppMainFrame(event) ? client.status() : { connection: "unverified" });
-  ipcMain.handle(IPC.rgbRemoteControl, async (event, raw: unknown) => {
-    if (!isTrustedAppMainFrame(event) || process.platform !== "darwin") return { connection: "unverified" };
-    const input = validRequest(raw);
-    if (!input) return client.status();
-    if (input.type === "connect") {
-      const origin = rgbOrigin(input.host);
-      return origin ? client.connect({ origin, code: input.code }) : client.status();
-    }
-    if (input.type === "reconnect") return client.reconnect();
-    if (input.type === "disconnect") { await client.disconnect(); return client.status(); }
-    return client.action(input.type);
+  const scoped = scopeRgbRemoteClient(client, () => {
+    const { kind, profileId, target } = getForwardConfig();
+    return kind === "pc" && profileId && target ? rgbPcProfileKey(profileId, target.host, target.user) : null;
   });
-  if (process.platform === "darwin") powerMonitor.on("suspend", () => void client.disconnect());
+  const trustedMac = (event: Parameters<typeof isTrustedAppMainFrame>[0]) => process.platform === "darwin" && isTrustedAppMainFrame(event);
+  ipcMain.handle(IPC.rgbRemoteStatus, (event, profileKey: unknown) => scoped.status(trustedMac(event) ? profileKey : null));
+  ipcMain.handle(IPC.rgbRemoteControl, (event, profileKey: unknown, raw: unknown) => {
+    if (!trustedMac(event)) return scoped.status(null);
+    const input = validRequest(raw);
+    if (!input) return scoped.status(profileKey);
+    return scoped.run(profileKey, async () => {
+      if (input.type === "connect") {
+        const origin = rgbOrigin(input.host);
+        return origin ? client.connect({ origin, code: input.code }) : client.status();
+      }
+      if (input.type === "reconnect") return client.reconnect();
+      if (input.type === "disconnect") { await client.disconnect(); return client.status(); }
+      return client.action(input.type);
+    });
+  });
+  if (process.platform === "darwin") {
+    const stopListening = onForwardProfileChange(scoped.syncSelection);
+    app.once("will-quit", stopListening);
+    powerMonitor.on("suspend", () => void client.disconnect());
+  }
   return () => process.platform === "darwin" ? finishRgbBeforeQuit(client) : null;
 }

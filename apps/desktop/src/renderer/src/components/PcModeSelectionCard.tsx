@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PcModeSelection, PcOperatingMode } from "@vmc/shared";
+import type { PcModeSelection, PcOperatingMode, WorkModeBlocker } from "@vmc/shared";
 import { Button } from "@/components/controls";
 import { Pill, Tile } from "@/components/Tile";
 
@@ -11,6 +11,16 @@ const SLEEP_OUTCOMES = {
   "activity-observed": "Windows reported activity. Keep this PC awake.",
   "coverage-incomplete": "Not enough information to say this PC is idle. Keep it awake.",
 } as const;
+const BLOCKERS: Record<WorkModeBlocker, string> = {
+  "game-mode": "Game Mode is selected.",
+  "mode-unverified": "No current Work Mode selection could be verified.",
+  "mode-changed": "The operating mode changed during this check. Run it again for the new mode.",
+  "windows-input-recent": "Windows reported recent input in this session.",
+  "windows-power-request": "Windows reported an active request to stay awake.",
+  "snapshot-stale": "Part of this check took too long and could not be used.",
+  "windows-workload-unverified": "Background Windows work cannot be ruled out.",
+  "wsl-workload-unverified": "The WSL list cannot tell whether a detached Linux job is still running.",
+};
 const INPUT = { recent: "Recent input", "idle-or-locked": "Idle or locked", unknown: "Unavailable" } as const;
 const REQUESTS = { "activity-requested": "An app requested to stay awake", "no-requests-reported": "None reported", unavailable: "Unavailable" } as const;
 const WSL = { "empty-response": "No running distributions reported", "reported-entries": "Running distributions reported", unavailable: "Unavailable" } as const;
@@ -76,7 +86,9 @@ export function PcModeSelectionCard({ index }: { index: number }) {
               <div><dt className="inline font-semibold">Windows power requests: </dt><dd className="inline">{REQUESTS[report.powerRequests]}</dd></div>
               <div><dt className="inline font-semibold">WSL inventory: </dt><dd className="inline">{WSL[report.wsl]}</dd></div>
             </dl>
-            <p className="text-[var(--text-secondary)]">This snapshot does not verify Windows background jobs or WSL workloads.</p>
+            <ul className="list-disc space-y-1 ps-4 text-[var(--text-secondary)]" aria-label="Reasons to keep this PC awake">
+              {report.blockers.map((blocker) => <li key={blocker}>{BLOCKERS[blocker]}</li>)}
+            </ul>
           </>}
         </div>
       </section>

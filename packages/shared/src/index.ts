@@ -18,3 +18,5 @@ export * from "./workModeReadiness";
 export * from "./workModeSuspend";
 
 export * from "./devPreview";
+export * from "./projectDependencies";
+export * from "./npmMaintenance";

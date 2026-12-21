@@ -6,6 +6,14 @@ import { Pill, Tile } from "@/components/Tile";
 
 const KEY = ["local-pc-presence"];
 const LABELS: Record<PcPresence, string> = { home: "Home", away: "Away", unknown: "Unknown" };
+const PHONE_SIGNAL_TEXT: Record<Extract<PcPresenceStatus, { status: "ready" }>["phoneSignal"], string> = {
+  "not-listening": "",
+  paused: "Phone reports are paused while this PC sleeps.",
+  waiting: "Waiting for a phone report. A local listener does not mean your phone can reach it.",
+  fresh: "A fresh phone report is available.",
+  "reported-unknown": "The last phone report had no reliable Home or Away reading.",
+  stale: "The phone report expired. Elsewhere discarded the old state.",
+};
 type Decision = "enable" | "disable" | { state: PcPresence | null };
 
 export function PcPresenceCard({ index }: { index: number }) {
@@ -36,7 +44,7 @@ export function PcPresenceCard({ index }: { index: number }) {
       action={<Pill>{isReady ? LABELS[ready.presence] : "Unknown"}</Pill>}>
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
         Phone reports are optional. Elsewhere keeps only the current state, not your address or location history.
-        Missing reports show Unknown. This does not enable sleep.
+        Missing or expired reports are Unknown, never Away. Presence does not change sleep, shutdown, or lights.
       </p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Set manual presence">
         {(["home", "away", "unknown"] as const).map((value) => (
@@ -48,19 +56,19 @@ export function PcPresenceCard({ index }: { index: number }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Phone reports">
         {!enabled && !unavailable && <Button disabled={!isReady}
-          onClick={() => change.mutate("enable")}>Enable phone reports</Button>}
+          onClick={() => change.mutate("enable")}>Enable local phone receiver</Button>}
         {(enabled || unavailable) && <Button disabled={!isReady}
           onClick={() => change.mutate("disable")}>Turn off and revoke key</Button>}
-        {enabled && <Button disabled={busy} onClick={() => {
+        {enabled && <Button disabled={busy || ready.phoneSignal === "paused"} onClick={() => {
           void window.api.copyPcPresenceKey().then(setCopied).catch(() => setCopied(false));
         }}>Copy pairing key</Button>}
       </div>
       <div className="mt-3 space-y-1 text-xs" role="status">
-        {enabled && <p>Pair your phone over private HTTPS. Restarting Elsewhere clears the pair.</p>}
+        {enabled && <p>Listening on Windows only. A phone needs an owner-configured private HTTPS route to this Windows app. Tailscale in WSL alone does not provide that route. Restarting Elsewhere clears the pairing.</p>}
+        {enabled && <p>{PHONE_SIGNAL_TEXT[ready.phoneSignal]}</p>}
         {unavailable && <p>Couldn’t start phone reports. Turn them off before trying again.</p>}
-        {copied && <p>Pairing key copied. Paste it only into your own phone automation.</p>}
+        {enabled && copied && <p>Pairing key copied. Paste it only into your own phone automation.</p>}
         {ready?.source === "manual" && <p>Manual override for up to four hours or until Elsewhere restarts or the PC sleeps.</p>}
-        {ready?.source === "phone" && <p>From a fresh phone report.</p>}
         {ready?.suggestedIdleMinutes && <p>Suggested wait: {ready.suggestedIdleMinutes} minutes (preview only).</p>}
         {ready?.presence === "unknown" && <p>No presence-based wait suggested.</p>}
         {(query.isError || change.isError) && <p>Presence settings couldn’t be loaded or updated.</p>}

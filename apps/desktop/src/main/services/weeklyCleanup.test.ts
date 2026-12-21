@@ -1,4 +1,5 @@
 import type { ForwardConfig } from "@vmc/shared";
+import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,11 +15,14 @@ const mocked = vi.hoisted(() => ({
   click: null as (() => void) | null,
 }));
 vi.mock("electron", () => ({
-  Notification: class {
-    constructor(private readonly options: { title: string; body: string }) {}
+  Notification: class extends EventEmitter {
+    constructor(private readonly options: { title: string; body: string }) { super(); }
     static isSupported() { return true; }
-    on(name: string, handler: () => void) { if (name === "click") mocked.click = handler; }
-    show() { mocked.shown(this.options); }
+    show() {
+      mocked.click = () => { this.emit("click"); };
+      mocked.shown(this.options);
+      this.emit("show");
+    }
   },
 }));
 vi.mock("./forwardLoop", () => ({ getForwardConfig: () => mocked.config }));
@@ -55,6 +59,7 @@ it("scans and persists a synthetic review, and its native notification opens Sto
       body: "5 GiB free in WSL. 1 cache folder to review. Nothing was deleted.",
       title: "Review WSL storage on Fixture PC",
     });
+    mocked.click?.();
     mocked.click?.();
     expect(navigate).toHaveBeenCalledExactlyOnceWith("storage");
     const review = await weeklyCleanup.read({ host: "fixture", user: "dev" });

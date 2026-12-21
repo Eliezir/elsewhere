@@ -1,3 +1,5 @@
+import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance";
+import type { ProjectDependencyScanInput, ProjectDependencyScanResult } from "./projectDependencies";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
 import type { RgbAction, RgbPickTarget, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
@@ -51,6 +53,9 @@ export const IPC = {
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
   cleanupPreview: "vm:cleanup-preview",
+  npmMaintenanceEnabled: "vm:npm-maintenance:enabled",
+  confirmNpmMaintenance: "vm:npm-maintenance:confirm",
+  scanProjectDependencies: "vm:project-dependencies:scan",
   weeklyCleanupReview: "vm:weekly-cleanup-review",
   localAppCacheSize: "local:app-http-cache:size",
   clearLocalAppCache: "local:app-http-cache:confirm-clear",
@@ -82,6 +87,8 @@ export const IPC = {
   shutdownArm: "shutdown:arm",
   shutdownDisarm: "shutdown:disarm",
 } as const;
+
+export type NotificationTestResult = "shown" | "failed" | "unsupported" | "unconfirmed";
 
 export interface Api {
   platform: string;
@@ -119,6 +126,9 @@ export interface Api {
   refreshLinkStatus(): Promise<LinkStatus>;
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
   getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
+  npmMaintenanceEnabled(): Promise<boolean>;
+  confirmNpmMaintenance(input: NpmMaintenanceInput): Promise<NpmMaintenanceResult>;
+  scanProjectDependencies(input: ProjectDependencyScanInput): Promise<ProjectDependencyScanResult>;
   getWeeklyCleanupReview(input: VmStorageInput): Promise<WeeklyCleanupReview | null>;
   getLocalAppCacheSize(): Promise<LocalAppCacheSize>;
   clearLocalAppCache(): Promise<LocalAppCacheClear>;
@@ -127,12 +137,12 @@ export interface Api {
   powerAction(input: PowerInput): Promise<GamingResult>;
   startGamingMode(input: GamingInput): Promise<GamingResult>;
   controlLanMouse(input: LanMouseInput): Promise<LanMouseStatus>;
-  sendTestNotification(): Promise<boolean>;
+  sendTestNotification(): Promise<NotificationTestResult>;
   controlHostApp(input: HostAppInput): Promise<HostAppResult>;
   getRgbRelayStatus(): Promise<RgbRelayStatus>;
   controlRgbRelay(input: RgbRelayRequest): Promise<RgbRelayStatus>;
-  getRgbRemoteStatus(): Promise<RgbRemoteClientStatus>;
-  controlRgbRemote(input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus>;
+  getRgbRemoteStatus(profileKey: string): Promise<RgbRemoteClientStatus>;
+  controlRgbRemote(profileKey: string, input: RgbRemoteClientRequest): Promise<RgbRemoteClientStatus>;
   getRgbStatus(): Promise<RgbStatus>;
   chooseRgbFile(input: RgbPickTarget): Promise<RgbResult>;
   applyRgb(input: RgbAction): Promise<RgbResult>;

@@ -19,6 +19,10 @@ export type RgbRemoteOperation = "connect" | "heartbeat" | "disconnect" | RgbAct
 export type RgbRemoteClientRequest =
   | { type: "connect"; host: string; code: string }
   | { type: "disconnect" | "reconnect" | RgbAction };
+/** A routing scope, not authentication. Windows pairing still requires the relay code. */
+export function rgbPcProfileKey(id: string, host: string, user: string): string {
+  return JSON.stringify([id, host.trim(), user.trim()]);
+}
 export type RgbRelayRequest = "start" | "stop" | "auto-on" | "auto-off" | "release";
 export interface RgbRelayStatus {
   running: boolean;

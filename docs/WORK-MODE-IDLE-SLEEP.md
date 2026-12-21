@@ -65,9 +65,27 @@ The watch runs the shared suspend gate unarmed, with no native action adapter.
 
 In **Settings → Operating mode on this Windows PC**, choose **Check sleep blockers**.
 This reads the local mode, Windows input, the machine's current power requests and
-the running WSL distribution inventory. It shows coarse results only. A positive
+the running WSL distribution inventory. It shows coarse results and the blockers associated with them. The app re-reads
+the local mode around the activity probes, rejects a changed Work selection,
+and excludes evidence older than ten seconds. A new Game selection is still a veto.
+The foreground watch uses the same diagnostics. A positive
 Windows signal can explain why the PC should stay awake. A quiet response, a
 stopped distribution, or missing information cannot prove the workload is idle.
 The result is one snapshot, not a continuous timer, and closing Settings clears
 it. Rechecking does not alter Windows settings or check the Alexa wake path.
 Automatic sleep remains off.
+
+## What still blocks testable automatic sleep
+
+The packaged diagnostic can be tested without waiting five minutes or changing power.
+It never presents an idle countdown: Windows background-job coverage and Linux
+workload coverage are both unverified. The existing five-minute policy accepts only
+a continuous, fresh idle signal from each source. Two quiet snapshots, an empty WSL
+inventory, or lack of a Mac connection do not start that clock.
+
+A later native test must establish coverage independently on Windows and WSL, including
+jobs that stay detached while the client is offline. For example, work represented by
+a supported native sleep-inhibitor contract may supply a veto, but unregistered work
+still needs coverage or must hold. There must also be a supported action-boundary
+recheck and a separate working wake/resume test. Until those are available there is
+no sleep command, startup agent, or alternative shutdown path to enable.
