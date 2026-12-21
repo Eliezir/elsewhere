@@ -67,7 +67,7 @@ export function registerIpc(actions: IpcActions) {
     isTrustedAppMainFrame(event) && npmMaintenanceEnabled(),
   );
   ipcMain.handle(IPC.confirmNpmMaintenance, (event, input: unknown) => {
-    if (!isTrustedAppMainFrame(event)) return { status: "blocked", reason: "disabled" };
+    if (!isTrustedAppMainFrame(event)) return { status: "unavailable" };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const parsed = NpmMaintenanceInputSchema.safeParse(input);
     if (!owner || !parsed.success) return { status: "unavailable" };
