@@ -62,8 +62,10 @@ If a host needs approval, open **Settings → Connection** and review the select
 
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.
 
-- **Check caches** estimates the size of npm, pip and node-gyp cache folders. Dates show when each folder itself changed. The estimates do not guarantee how much space you could recover.
-- **WSL cleanup asks first.** The scan only reads. Elsewhere empties the npm, pip and node-gyp download caches you tick, after you confirm. On Windows, the separate **Clear app cache** action also asks first and only clears Elsewhere’s own HTTP cache.
+- **Scan with Claude** measures package caches, your projects and other large folders in WSL or on this Mac. The computer's own Claude Code gets their names, sizes, dates and git status, never file contents, and adds advice. Without Claude Code you still get the list.
+- **You choose what goes.** Ticking a project clears its dependencies and build files and keeps your code. **Remove** deletes a whole project after you type its name, and only if everything is committed and on its remote. Elsewhere checks every folder again before deleting and skips anything in use.
+- **Routines** can clear package caches and old project files every week or month, or remind you about old projects. They are off by default and never remove a whole project. See [Cleanup](docs/CLEANUP.md).
+- On Windows, **Clear app cache** only clears Elsewhere's own HTTP cache.
 - With disk notifications enabled, Elsewhere checks the active Windows profile weekly while the app is running. Click the reminder to open Cleanup. Manage disk, connection and forwarding alerts in **Settings → Notifications**.
 
 ### Control the PC

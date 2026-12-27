@@ -25,7 +25,6 @@ import { powerAction } from "./services/power";
 import { registerNativeRgbClient, registerNativeRgbRelay } from "./services/rgbRemoteNative";
 import { createNativeOpenRgbControl } from "./services/openRgb";
 import { isTrustedAppMainFrame } from "./trustedAppFrame";
-import { cleanWslCaches } from "./services/cacheCleanup";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
 import { registerAutoSleep } from "./services/autoSleepNative";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
@@ -36,9 +35,11 @@ import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
-import { DevPreviewRequestSchema, NpmMaintenanceInputSchema, ProjectDependencyScanInputSchema } from "@vmc/shared";
+import { DevPreviewRequestSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
 import { listDevPreviews, openDevPreview } from "./services/devPreview";
-import { scanProjectDependencies } from "./services/projectDependencies";
+import { cleanSpace, scanSpace, spaceKey } from "./services/space";
+import { reviewSpace } from "./services/spaceReview";
+import { cleanupRoutines } from "./services/diskWatch";
 import { confirmAndMaintainNpm, npmMaintenanceEnabled } from "./services/npmMaintenance";
 import { openInRemoteT3 } from "./services/t3Remote";
 
@@ -126,20 +127,31 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
-  ipcMain.handle(IPC.scanProjectDependencies, (event, input: unknown) => {
-    if (!isTrustedAppMainFrame(event)) return { status: "unavailable", message: "Open Cleanup from the main window." };
-    const parsed = ProjectDependencyScanInputSchema.safeParse(input);
-    return parsed.success
-      ? scanProjectDependencies(parsed.data)
-      : { status: "unavailable", message: "Use valid project paths of at most 384 characters." };
-  });
-  ipcMain.handle(IPC.cleanupPreview, (_event, input: unknown) => weeklyCleanup.manual(VmStorageInputSchema.parse(input).target));
-  ipcMain.handle(IPC.cleanupCaches, (event, input: unknown) => {
-    if (!isTrustedAppMainFrame(event)) return { status: "unavailable", reason: "Cleanup is only available from the Elsewhere window." };
-    const ids = input && typeof input === "object" && "ids" in input && Array.isArray(input.ids) ? input.ids as unknown[] : [];
-    return cleanWslCaches(VmStorageInputSchema.parse(input).target, ids);
-  });
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));
+  const lastScan = new Map<string, SpaceReady>();
+  const mainWindowOnly = { status: "unavailable", reason: "Cleanup is only available from the Elsewhere window." } as const;
+  ipcMain.handle(IPC.spaceScan, async (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return mainWindowOnly;
+    const target = SpaceTargetSchema.parse(input);
+    const scan = await scanSpace(target);
+    if (scan.status === "ready") lastScan.set(spaceKey(target), scan);
+    return scan;
+  });
+  ipcMain.handle(IPC.spaceReview, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return mainWindowOnly;
+    const target = SpaceTargetSchema.parse(input);
+    const scan = lastScan.get(spaceKey(target));
+    return scan ? reviewSpace(target, scan) : { status: "unavailable", reason: "Scan this computer first." };
+  });
+  ipcMain.handle(IPC.spaceClean, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) return mainWindowOnly;
+    return cleanSpace(SpaceCleanInputSchema.parse(input));
+  });
+  ipcMain.handle(IPC.routines, (_event, input: unknown) => cleanupRoutines.read(SpaceTargetSchema.parse(input)));
+  ipcMain.handle(IPC.setRoutine, (event, input: unknown) => {
+    if (!isTrustedAppMainFrame(event)) throw new Error("Routines can only be changed from the Elsewhere window.");
+    return cleanupRoutines.set(RoutineInputSchema.parse(input));
+  });
   const appCache = createLocalAppCache(process.platform, () => session.defaultSession);
   ipcMain.handle(IPC.localAppCacheSize, (event, input: unknown) =>
     input === undefined && isTrustedAppMainFrame(event) ? appCache.inspect() : { status: "unsupported" },

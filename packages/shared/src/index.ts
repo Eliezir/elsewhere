@@ -18,5 +18,5 @@ export * from "./pcModeSelection";
 export * from "./workModeSuspend";
 
 export * from "./devPreview";
-export * from "./projectDependencies";
+export * from "./space";
 export * from "./npmMaintenance";
