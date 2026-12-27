@@ -84,6 +84,7 @@ const api: Api = {
   openVmTerminal: (input) => ipcRenderer.invoke(IPC.openTerminal, input),
   openMacTerminal: (path) => ipcRenderer.invoke(IPC.openMacTerminal, path),
   openMainWindow: (section) => ipcRenderer.invoke(IPC.openMainWindow, section),
+  setPopoverHeight: (height) => ipcRenderer.invoke(IPC.popoverHeight, height),
   onNavigate: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, section: string) => listener(section);
     ipcRenderer.on(IPC.navigate, handler);

@@ -24,7 +24,7 @@ import { startGamingMode } from "./services/pcMode";
 import { powerAction } from "./services/power";
 import { registerNativeRgbClient, registerNativeRgbRelay } from "./services/rgbRemoteNative";
 import { createNativeOpenRgbControl } from "./services/openRgb";
-import { isTrustedAppMainFrame } from "./trustedAppFrame";
+import { isPopoverFrame, isTrustedAppFrame, isTrustedAppMainFrame } from "./trustedAppFrame";
 import { createPcModeSelectionStore } from "./services/pcModeSelection";
 import { registerAutoSleep } from "./services/autoSleepNative";
 import { armShutdown, disarmShutdown, getShutdownStatus } from "./services/shutdown";
@@ -37,6 +37,7 @@ import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
 import { DevPreviewRequestSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
 import { listDevPreviews, openDevPreview } from "./services/devPreview";
+import { resizePopover } from "./windows";
 import { cleanSpace, scanSpace, spaceKey } from "./services/space";
 import { reviewSpace } from "./services/spaceReview";
 import { cleanupRoutines } from "./services/diskWatch";
@@ -59,7 +60,7 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.tailscaleDisconnect, () => disconnectTailscale());
   ipcMain.handle(IPC.openApproval, async (_event, url: unknown) => {
     const status = getLinkStatus();
-    if (!isTrustedAppMainFrame(_event) || status.state !== "approval" || status.approvalUrl !== url ||
+    if (!isTrustedAppFrame(_event) || status.state !== "approval" || status.approvalUrl !== url ||
       typeof url !== "string" || !isAllowedLoginUrl(url)) return false;
     await shell.openExternal(url);
     return true;
@@ -87,24 +88,24 @@ export function registerIpc(actions: IpcActions) {
       return response === 1;
     });
   });
-  ipcMain.handle(IPC.scanDevPreviews, (event) => isTrustedAppMainFrame(event)
+  ipcMain.handle(IPC.scanDevPreviews, (event) => isTrustedAppFrame(event)
     ? listDevPreviews() : { status: "unavailable", message: "Open Dev Preview from the main window." });
   ipcMain.handle(IPC.openDevPreview, (event, input: unknown) => {
     const parsed = DevPreviewRequestSchema.safeParse(input);
-    return isTrustedAppMainFrame(event) && parsed.success
+    return isTrustedAppFrame(event) && parsed.success
       ? openDevPreview(parsed.data) : { status: "unavailable", message: "This preview is not available." };
   });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
   ipcMain.handle(IPC.wakeHost, (event, input: unknown) => {
     const { mac } = WakeInputSchema.parse(input);
-    if (!isTrustedAppMainFrame(event) || !canWakeCurrentHost(mac)) {
+    if (!isTrustedAppFrame(event) || !canWakeCurrentHost(mac)) {
       return { ok: false, sent: 0, error: "Verify this PC over SSH before requesting a local wake." };
     }
     return wakeHost(mac);
   });
   ipcMain.handle(IPC.checkWakeConnection, (event, input: unknown) => {
     const parsed = VmTargetSchema.safeParse(input);
-    if (!isTrustedAppMainFrame(event) || !parsed.success) {
+    if (!isTrustedAppFrame(event) || !parsed.success) {
       return { status: "unconfirmed", message: "This SSH connection check is not available." };
     }
     const revision = getForwardRevision();
@@ -117,6 +118,10 @@ export function registerIpc(actions: IpcActions) {
   });
   ipcMain.handle(IPC.openMainWindow, (_event, section: unknown) => {
     actions.openMainWindow(typeof section === "string" ? section : undefined);
+  });
+  ipcMain.handle(IPC.popoverHeight, (event, height: unknown) => {
+    const popover = BrowserWindow.fromWebContents(event.sender);
+    if (popover && isPopoverFrame(event) && typeof height === "number" && Number.isFinite(height)) resizePopover(popover, height);
   });
   ipcMain.handle(IPC.macWorktrees, (_event, input: unknown) => listMacWorktrees(MacInputSchema.parse(input).repos));
   ipcMain.handle(IPC.vmSnapshot, (_event, input: unknown) => {

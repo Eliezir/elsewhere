@@ -61,8 +61,27 @@ export function createPopover(): BrowserWindow {
     webPreferences: SHARED_PREFERENCES,
   });
   popover.on("blur", () => popover.hide());
+  popover.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.key !== "Escape") return;
+    event.preventDefault();
+    popover.hide();
+  });
   loadView(popover, "popover");
   return popover;
+}
+
+const MIN_HEIGHT = 160;
+
+/** Grows away from the tray: down from the macOS menu bar, up from the Windows taskbar. */
+export function fitPopover(bounds: Rectangle, height: number, area: Rectangle): Rectangle {
+  const next = Math.round(Math.max(MIN_HEIGHT, Math.min(height, area.height - 16)));
+  const above = bounds.y + bounds.height / 2 > area.y + area.height / 2;
+  return { ...bounds, height: next, y: above ? bounds.y + bounds.height - next : bounds.y };
+}
+
+export function resizePopover(popover: BrowserWindow, height: number): void {
+  const bounds = popover.getBounds();
+  popover.setBounds(fitPopover(bounds, height, screen.getDisplayMatching(bounds).workArea), false);
 }
 
 export function togglePopover(popover: BrowserWindow, trayBounds: Rectangle): void {

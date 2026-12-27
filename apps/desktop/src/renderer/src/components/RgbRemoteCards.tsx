@@ -19,7 +19,7 @@ import type { ActionOutcome } from "@/lib/useAction";
 import { useSettings } from "@/lib/settings";
 
 const RELAY_KEY = ["windows-rgb-relay"];
-const CLIENT_KEY = ["mac-rgb-client"];
+export const CLIENT_KEY = ["mac-rgb-client"];
 
 // ---------------------------------------------------------------------------------------------
 // Windows: the relay that lets the Mac pair.
@@ -116,7 +116,7 @@ function RgbRelayPanel() {
 // ---------------------------------------------------------------------------------------------
 // Mac: pairing with the selected Windows PC and sending lights off / restore.
 
-function useSelectedPc() {
+export function useSelectedPc() {
   const [settings] = useSettings();
   const profile = activeOf(settings);
   const configured = hostKind(profile) === "pc" && Boolean(profile.host.trim()) && Boolean(profile.user.trim());
@@ -138,7 +138,7 @@ export function RgbRemoteCard({ index }: { index: number }) {
   return <SelectedRgbCard key={profileKey} index={index} profileKey={profileKey} />;
 }
 
-function useRemoteStatus(profileKey: string) {
+export function useRemoteStatus(profileKey: string) {
   const query = useQuery({ queryKey: [...CLIENT_KEY, profileKey], queryFn: () => window.api.getRgbRemoteStatus(profileKey), refetchInterval: 5_000 });
   const pairing = query.isFetchedAfterMount && !query.isError ? query.data : undefined;
   // Paired covers a saved pairing without an open session: the lights buttons connect by themselves.
@@ -199,7 +199,7 @@ function pairOutcome(result: RgbRemoteClientStatus): ActionOutcome {
   return result.connection === "connected" ? { state: "success", message: result.reason } : { state: "error", message: result.reason };
 }
 
-function lightsOutcome(result: RgbRemoteClientStatus): ActionOutcome {
+export function lightsOutcome(result: RgbRemoteClientStatus): ActionOutcome {
   if (result.connection !== "connected") return { state: "error", message: result.reason };
   // The client says "Windows held the request…" when the PC refused it (for example in Game Mode).
   return /held/i.test(result.reason) ? { state: "warning", message: result.reason } : { state: "success", message: result.reason };
