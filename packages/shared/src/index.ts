@@ -1,5 +1,5 @@
 export * from "./status";
-export * from "./daemon";
+export * from "./phone";
 export * from "./worktree";
 export * from "./move";
 export * from "./move-plan";

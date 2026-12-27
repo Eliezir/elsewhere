@@ -1,36 +1,45 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { hostname } from "node:os";
-import { DaemonHealthSchema } from "@vmc/shared";
-import type { DaemonConfig } from "./config";
+import { PhonePowerSchema } from "@vmc/shared/phone";
+import type { Pc } from "./pc";
 
-const VERSION = "0.0.0";
+const MAX_BODY = 1_000;
+const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { "content-type": "application/json" });
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
 }
 
-function isAuthorized(req: IncomingMessage, token: string | null): boolean {
-  if (token === null) return true;
-  return req.headers.authorization === `Bearer ${token}`;
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  let text = "";
+  for await (const chunk of req) {
+    text += String(chunk);
+    if (text.length > MAX_BODY) throw new Error("Too large");
+  }
+  return JSON.parse(text) as unknown;
 }
 
-export function createDaemon(config: DaemonConfig): Server {
-  return createServer((req, res) => {
-    if (!isAuthorized(req, config.token)) {
-      send(res, 401, { error: "unauthorized" });
-      return;
-    }
-    if (req.method === "GET" && req.url === "/health") {
-      const health = DaemonHealthSchema.parse({
-        ok: true,
-        uptimeSeconds: Math.floor(process.uptime()),
-        hostname: hostname(),
-        version: VERSION,
-      });
-      send(res, 200, health);
-      return;
-    }
-    send(res, 404, { error: "not_found" });
+/** Every request needs the secret from pairing. Nothing here deletes files or runs text sent by the phone. */
+export function createPhoneServer(token: string, pc: Pc): Server {
+  if (token.length < 43) throw new Error("The phone server needs a full-length token.");
+  const expected = digest(`Bearer ${token}`);
+  const server = createServer((req, res) => {
+    void (async () => {
+      if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) return send(res, 401, { error: "Pair this phone again." });
+      const route = `${req.method} ${req.url}`;
+      if (route === "GET /v1/status") return send(res, 200, await pc.status());
+      if (route === "POST /v1/stay-on") return send(res, 200, await pc.stayOn());
+      if (route === "POST /v1/power") {
+        const input = PhonePowerSchema.safeParse(await readJson(req).catch(() => null));
+        return input.success ? send(res, 200, await pc.power(input.data.action, input.data.force)) : send(res, 400, { error: "Unknown request." });
+      }
+      return send(res, 404, { error: "Not found." });
+    })().catch(() => {
+      if (!res.headersSent) send(res, 500, { error: "Something went wrong on the PC." });
+    });
   });
+  server.requestTimeout = 10_000;
+  server.maxConnections = 20;
+  return server;
 }

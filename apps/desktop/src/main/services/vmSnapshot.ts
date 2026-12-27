@@ -21,15 +21,20 @@ export interface VmSnapshotData {
   worktrees: Worktree[];
 }
 
-export function snapshotScript(repos: readonly string[]): string {
-  const list = repos.map(shq).join(" ");
-  return `
-H="$HOME"
+/** Load, memory, disk and uptime. */
+export const HEALTH_SCRIPT = `
 echo "@@LOAD $(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
 echo "@@CORES $(nproc 2>/dev/null)"
 free -m 2>/dev/null | awk '/^Mem:/{print "@@MEM",$2,$3}'
 ${ROOT_DISK_SCRIPT}
 echo "@@UPTIME $(cut -d. -f1 /proc/uptime 2>/dev/null)"
+`;
+
+export function snapshotScript(repos: readonly string[]): string {
+  const list = repos.map(shq).join(" ");
+  return `
+H="$HOME"
+${HEALTH_SCRIPT}
 echo "@@CLAUDE $( (command -v claude >/dev/null 2>&1 || [ -x "$H/.local/bin/claude" ] || ls "$H"/.nvm/versions/node/*/bin/claude >/dev/null 2>&1) && echo yes || echo no)"
 echo "@@GIT $(git --version 2>/dev/null | cut -d' ' -f3)"
 for r in ${list} "$H"/Developer/.vmc/*.git; do
@@ -63,7 +68,7 @@ done
 `;
 }
 
-function parseHealth(lines: readonly string[]): VmHealthReading | null {
+export function parseHealth(lines: readonly string[]): VmHealthReading | null {
   const field = (name: string) => lines.find((line) => line.startsWith(`@@${name} `))?.slice(name.length + 3).trim() ?? "";
   const cores = Number(field("CORES"));
   const load = Number(field("LOAD"));

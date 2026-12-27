@@ -1,0 +1,32 @@
+import type { PhoneStatus } from "@vmc/shared/phone";
+
+const HOLDS: Record<string, string> = {
+  "not-work": "the PC isn't in Work mode", "in-use": "someone is using it", screen: "an app keeps the screen on", "windows-busy": "Windows is busy",
+  agent: "an agent is working", build: "a build or test is running", "wsl-busy": "WSL is busy", unknown: "the activity check isn't complete yet",
+};
+
+export function duration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
+}
+
+/** An agent that wrote something in the last two minutes counts as working. */
+export const isWorking = (idleSeconds: number) => idleSeconds < 120;
+
+export function agentText(idleSeconds: number): string {
+  return isWorking(idleSeconds) ? "Working now" : `Quiet for ${duration(idleSeconds)}`;
+}
+
+/** What the PC will do by itself, in one sentence. */
+export function idleText({ idle, sleep }: Pick<PhoneStatus, "idle" | "sleep">): string {
+  const verb = idle.action === "sleep" ? "Sleeps" : "Shuts down";
+  if (idle.state === "counting-down") return `${verb} in ${idle.secondsLeft ?? 0} s`;
+  if (idle.state === "watching") return `${verb} after ${idle.idleMinutes ?? "a few"} min with WSL idle`;
+  if (!sleep || sleep.mode === "off") return "Stays on until you change it";
+  if (sleep.phase === "countdown") return "Goes to sleep in under a minute";
+  if (sleep.hold) return `Awake: ${HOLDS[sleep.hold] ?? "it's busy"}`;
+  const minutes = Math.max(1, Math.ceil((sleep.sleepInMs ?? 0) / 60_000));
+  return sleep.mode === "log" ? "Idle. Automatic sleep is only logging" : `Idle. Sleeps in about ${minutes} min`;
+}
