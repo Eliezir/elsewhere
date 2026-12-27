@@ -87,3 +87,7 @@ export function sendWeeklyCleanupNotification(name: string, review: WeeklyCleanu
   const free = review.freeBytes === null ? "" : `${(review.freeBytes / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 1 })} GiB free in WSL. `;
   sink(`Review WSL storage on ${name}`, `${free}${count} cache ${count === 1 ? "folder" : "folders"} to review. Nothing was deleted.`, "storage");
 }
+
+export function sendCleanupNotification(title: string, body: string): void {
+  sink(title, body, "storage");
+}

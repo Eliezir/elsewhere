@@ -1,6 +1,8 @@
+import { createCleanupRoutines, routinesFile } from "./cleanupRoutines";
 import { getForwardConfig } from "./forwardLoop";
-import { notifier } from "./notifications";
+import { notifier, sendCleanupNotification } from "./notifications";
 import { usedPercentFromDf } from "./notifier";
+import { cleanSpace, scanSpace } from "./space";
 import { weeklyCleanup } from "./weeklyCleanup";
 import { runLocal, runSsh } from "./ssh";
 
@@ -21,6 +23,21 @@ async function checkOnce(): Promise<void> {
   if (percent !== null) notifier.handleDisk(config.name ?? "The host", percent);
 }
 
+export const cleanupRoutines = createCleanupRoutines({
+  file: routinesFile,
+  now: Date.now,
+  scan: (target) => scanSpace(target, true),
+  clean: cleanSpace,
+  computers: () => {
+    const { target, name } = getForwardConfig();
+    return [
+      ...(process.platform === "darwin" ? [{ target: null, name: "this Mac" }] : []),
+      ...(target ? [{ target, name: name ?? "your PC" }] : []),
+    ];
+  },
+  notify: sendCleanupNotification,
+});
+
 let timer: ReturnType<typeof setInterval> | null = null;
 
 export function startDiskWatch(): void {
@@ -28,6 +45,7 @@ export function startDiskWatch(): void {
   const tick = () => {
     void checkOnce().catch(() => undefined);
     void weeklyCleanup.tick().catch(() => undefined);
+    void cleanupRoutines.tick().catch(() => undefined);
   };
   firstTimer = setTimeout(tick, FIRST_CHECK_MS);
   timer = setInterval(tick, CHECK_MS);

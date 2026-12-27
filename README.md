@@ -24,15 +24,15 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
-| Computer | Download v0.4.7 |
+| Computer | Download v0.4.8 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.7/Elsewhere-0.4.7-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.7). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.8). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Version 0.4.7 adds automatic sleep for the Windows PC (off by default), shows on the Mac when the PC is asleep, and opens Dev Previews of projects on older Vite versions. Your existing Git worktrees stay on disk.
+Version 0.4.8 scans WSL and this Mac with Claude Code to find caches and old projects to clean up, with weekly or monthly routines that are off by default. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
@@ -62,8 +62,10 @@ If a host needs approval, open **Settings → Connection** and review the select
 
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.
 
-- **Check caches** estimates the size of npm, pip and node-gyp cache folders. Dates show when each folder itself changed. The estimates do not guarantee how much space you could recover.
-- **WSL cleanup asks first.** The scan only reads. Elsewhere empties the npm, pip and node-gyp download caches you tick, after you confirm. On Windows, the separate **Clear app cache** action also asks first and only clears Elsewhere’s own HTTP cache.
+- **Scan with Claude** measures package caches, your projects and other large folders in WSL or on this Mac. The computer's own Claude Code gets their names, sizes, dates and git status, never file contents, and adds advice. Without Claude Code you still get the list.
+- **You choose what goes.** Ticking a project clears its dependencies and build files and keeps your code. **Remove** deletes a whole project after you type its name, and only if everything is committed and on its remote. Elsewhere checks every folder again before deleting and skips anything in use.
+- **Routines** can clear package caches and old project files every week or month, or remind you about old projects. They are off by default and never remove a whole project. See [Cleanup](docs/CLEANUP.md).
+- On Windows, **Clear app cache** only clears Elsewhere's own HTTP cache.
 - With disk notifications enabled, Elsewhere checks the active Windows profile weekly while the app is running. Click the reminder to open Cleanup. Manage disk, connection and forwarding alerts in **Settings → Notifications**.
 
 ### Control the PC

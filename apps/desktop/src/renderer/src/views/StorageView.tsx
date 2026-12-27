@@ -1,23 +1,21 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { CLEANUP_CACHES, VmTargetSchema, type CacheCleanOutcome, type CacheCleanResult, type CleanupCacheEstimate, type CleanupCacheId, type VmStorage } from "@vmc/shared";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Folder, FolderSearch, History, LoaderCircle, PlugZap, RefreshCw } from "lucide-react";
+import { VmTargetSchema, type VmStorage } from "@vmc/shared";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, Folder, PlugZap, RefreshCw } from "lucide-react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
-import { Pill } from "@/components/Tile";
-import { Checkbox, ResultLine, Section, SettingsRow, SkeletonBar, SkeletonGroup, SkeletonRow, useAction, useToast } from "@/components/ui";
-import { Collapse } from "@/components/ui/Collapse";
+import { ResultLine, Section, SettingsRow, SkeletonBar, SkeletonGroup, SkeletonRow, useAction } from "@/components/ui";
 import { ROW_CLASS, StaggerItem, SwapText, useFirstLoad } from "@/components/projects/motion";
 import { useNavigate } from "@/lib/nav-context";
 import { useHostStorage, useMacStorage } from "@/data/hooks";
 import { formatBytes } from "@/lib/format";
 import { activeOf, enabledProfiles, hostKind } from "@/lib/hosts";
-import { splitLines, useSettings } from "@/lib/settings";
+import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { ProjectDependencyInventory } from "./ProjectDependencyInventory";
+import { CleanupRoutines } from "@/components/cleanup/CleanupRoutines";
+import { SpaceReviewSection } from "@/components/cleanup/SpaceReviewSection";
 import { NpmMaintenanceCard } from "./NpmMaintenanceCard";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
-import { weeklyCleanupStatus } from "@/lib/weeklyCleanup";
 
 const DAY = 24 * 3600 * 1000;
 const TOP = 8;
@@ -25,10 +23,6 @@ const GIGABYTE = 1024 ** 3;
 
 function cacheBytes(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : formatBytes(bytes);
-}
-
-function shortDate(at: number): string {
-  return new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /* ---------- Free-space hero (Figma 03) ---------- */
@@ -144,279 +138,6 @@ function LargestFolders({ query }: { query: UseQueryResult<VmStorage> }) {
   );
 }
 
-/* ---------- Candidate folders: choose, confirm, clean (Figma 03 / 22 / 14) ---------- */
-
-const CACHE_KIND: Record<CleanupCacheId, string> = { npm: "npm", pip: "pip", nodeGyp: "node-gyp" };
-const CLEAN_STATES = { busy: "skipped because it's in use right now", missing: "not found", skipped: "skipped by a safety check", failed: "couldn't be fully cleaned" } as const;
-const OUTCOME_CHIP: Record<CacheCleanOutcome["state"], { label: string; tone: "ok" | "warn" | "neutral" }> = {
-  cleaned: { label: "Cleaned", tone: "ok" },
-  busy: { label: "In use", tone: "warn" },
-  missing: { label: "Not found", tone: "neutral" },
-  skipped: { label: "Skipped", tone: "warn" },
-  failed: { label: "Failed", tone: "warn" },
-};
-
-function cleanSummary(result: Extract<CacheCleanResult, { status: "done" }>): string {
-  const freed = result.results.reduce((total, r) => total + (r.state === "cleaned" ? r.freedBytes : 0), 0);
-  const notes = result.results.filter((r) => r.state !== "cleaned").map((r) => `${CLEANUP_CACHES[r.id].label} ${CLEAN_STATES[r.state as keyof typeof CLEAN_STATES]}`);
-  const free = typeof result.freeBytes === "number" ? ` WSL now has ${formatBytes(result.freeBytes)} free.` : "";
-  return [`Freed ${formatBytes(freed)}.${free}`, ...notes.map((n) => n.charAt(0).toUpperCase() + n.slice(1) + ".")].join(" ");
-}
-
-function CacheRow({ cache, checked, onToggle, disabled, deleting, outcome }: {
-  cache: CleanupCacheEstimate;
-  checked: boolean;
-  onToggle: (checked: boolean) => void;
-  disabled: boolean;
-  deleting: boolean;
-  outcome: CacheCleanOutcome | undefined;
-}) {
-  const info = CLEANUP_CACHES[cache.id];
-  const modifiedAt = cache.state === "measured" && typeof cache.modifiedAtMs === "number" && Number.isFinite(new Date(cache.modifiedAtMs).getTime()) ? new Date(cache.modifiedAtMs) : null;
-  const choosable = cache.state === "measured" && cache.bytes > 0;
-  const size = cache.state === "measured" ? cacheBytes(cache.bytes) : cache.state === "missing" ? "Not found" : "Not measured";
-  const hint = (
-    <>
-      {info.label}
-      {" · last modified "}
-      {modifiedAt ? <time dateTime={modifiedAt.toISOString()}>{modifiedAt.toLocaleString()}</time> : "unknown"}
-      {deleting && " · deleting…"}
-      {outcome?.state === "cleaned" && ` · ${formatBytes(outcome.freedBytes)} freed`}
-    </>
-  );
-  const label = <span className="font-semibold">{CACHE_KIND[cache.id]} <span className="font-normal text-[var(--text-secondary)]">·</span> <span className="font-mono text-[13px]">{info.path}</span></span>;
-  return (
-    <div className={cn(ROW_CLASS, "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5", !choosable && "opacity-70")}>
-      {choosable ? (
-        <Checkbox label={label} hint={hint} checked={checked} onCheckedChange={onToggle} disabled={disabled} />
-      ) : (
-        <div className="flex items-start gap-2.5 py-1.5">
-          <Folder size={18} aria-hidden className="mt-px shrink-0 text-[var(--text-muted)]" />
-          <div className="min-w-0">
-            <div className="text-sm leading-snug">{label}</div>
-            <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{info.label}</div>
-          </div>
-        </div>
-      )}
-      <span className="flex items-center gap-2">
-        {deleting && <LoaderCircle size={14} aria-hidden className="animate-spin text-[var(--text-secondary)]" />}
-        {outcome ? <Pill tone={OUTCOME_CHIP[outcome.state].tone}>{OUTCOME_CHIP[outcome.state].label}</Pill> : null}
-        <span className="rounded-md bg-[var(--status-positive-fill)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--accent)]">{size}</span>
-      </span>
-    </div>
-  );
-}
-
-function CandidateFolders({ host, user, profileId, selected: hostSelected, checkSpace }: {
-  host: string; user: string; profileId: string; selected: boolean; checkSpace: () => Promise<unknown>;
-}) {
-  const toast = useToast();
-  const target = { host: host.trim(), user: user.trim() };
-  const available = VmTargetSchema.safeParse(target).success;
-  const preview = useQuery({
-    queryKey: ["cleanup-preview", target.host, target.user],
-    queryFn: () => window.api.getCleanupPreview({ target }),
-    enabled: false,
-    retry: false,
-  });
-  const review = useQuery({
-    queryKey: ["weekly-cleanup-review", target.host, target.user],
-    queryFn: () => window.api.getWeeklyCleanupReview({ target }),
-    enabled: available,
-    retry: false,
-    refetchInterval: 60_000,
-  });
-  const lastReview = review.data ?? null;
-  const manualResult = !preview.isFetching && !preview.isError ? preview.data : undefined;
-  const latestManual = manualResult !== undefined && preview.dataUpdatedAt >= (lastReview?.at ?? 0);
-  const result = latestManual ? manualResult : lastReview ? { status: "ready" as const, caches: lastReview.caches, freeBytes: lastReview.freeBytes } : undefined;
-  const checkedAt = latestManual ? preview.dataUpdatedAt : lastReview?.at ?? 0;
-  const weekly = weeklyCleanupStatus(lastReview ? String(lastReview.at) : null, Date.now());
-
-  const [selected, setSelected] = useState<Set<CleanupCacheId>>(new Set());
-  const [confirming, setConfirming] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  const refreshChecks = async () => {
-    await preview.refetch();
-    await review.refetch();
-  };
-
-  const check = useAction(
-    async () => {
-      const fresh = await preview.refetch();
-      await review.refetch();
-      if (fresh.isError) throw new Error("Cache check unavailable. Check the SSH connection and try again.");
-      return fresh.data;
-    },
-    {
-      loadingMessage: "Measuring the cache folders in WSL…",
-      resolve: (data) => data?.status === "unavailable" ? { state: "error", message: data.reason } : "Caches checked.",
-    },
-  );
-
-  const caches = result?.status === "ready" ? result.caches : [];
-  const chosen = caches.filter((cache): cache is Extract<CleanupCacheEstimate, { state: "measured" }> => cache.state === "measured" && selected.has(cache.id));
-  const total = chosen.reduce((sum, cache) => sum + cache.bytes, 0);
-
-  const clean = useAction(
-    async () => {
-      const ids = chosen.map((cache) => cache.id);
-      const outcome = await window.api.cleanWslCaches({ target, ids });
-      // Finished after the user left Cleanup: say so in a toast.
-      if (!mounted.current) {
-        if (outcome.status === "unavailable") toast.error("Cache cleanup didn't run", { description: outcome.reason });
-        else toast.success("Cache cleanup finished", { description: cleanSummary(outcome) });
-      }
-      return outcome;
-    },
-    {
-      loadingMessage: `Deleting ${chosen.map((cache) => CLEANUP_CACHES[cache.id].path).join(", ")}…`,
-      resultSuccessMs: null,
-      resolve: (outcome) => {
-        if (outcome.status === "unavailable") return { state: "error", message: outcome.reason };
-        const message = cleanSummary(outcome);
-        return outcome.results.every((r) => r.state === "cleaned") ? message : { state: "warning", message };
-      },
-      reject: () => ({ state: "error", message: "Cleanup couldn't run. Nothing was confirmed as deleted." }),
-      onSettled: () => {
-        setConfirming(false);
-        setSelected(new Set());
-        void refreshChecks().then(() => checkSpace()).catch(() => undefined);
-      },
-    },
-  );
-  const outcomes = new Map<CleanupCacheId, CacheCleanOutcome>(clean.value?.status === "done" ? clean.value.results.map((r) => [r.id, r]) : []);
-  const deleting = clean.busy;
-
-  const toggle = (id: CleanupCacheId, checked: boolean) => {
-    clean.reset();
-    setConfirming(false);
-    setSelected((now) => {
-      const next = new Set(now);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  };
-
-  const loading = review.isLoading && !result && !preview.isFetching;
-  const first = useFirstLoad(result?.status === "ready");
-
-  return (
-    <Section
-      level={3}
-      title="Candidate folders"
-      description="Known download caches in WSL. Nothing is deleted unless you choose caches and confirm."
-      action={
-        <>
-          <Pill>Review only</Pill>
-          <Button variant="outline" size="sm" state={check.buttonState} loadingLabel="Checking…" successLabel="Checked" icon={<FolderSearch size={13} aria-hidden />} disabled={!available || deleting} onClick={() => void check.run()}>
-            Check caches
-          </Button>
-        </>
-      }
-    >
-      <ResultLine className="empty:hidden" state={check.state} message={check.message} />
-      {loading || (check.busy && !result) ? (
-        <SkeletonGroup label="Checking caches">
-          {[0, 1, 2].map((i) => <SkeletonRow key={i} control="none" />)}
-        </SkeletonGroup>
-      ) : !result ? (
-        <div className={cn(ROW_CLASS, "flex items-center justify-between gap-3 px-4 py-3")}>
-          <p className="text-[13px] text-[var(--text-secondary)]">{preview.isError ? "Cache check unavailable." : "No cache check yet."}</p>
-          <Button variant="primary" size="sm" disabled={!available} onClick={() => void check.run()}>Check caches</Button>
-        </div>
-      ) : result.status === "unavailable" ? (
-        <ResultLine variant="filled" state="error" message={result.reason} />
-      ) : (
-        <>
-          {caches.every((cache) => cache.state === "missing") && <p className="text-[13px] text-[var(--text-secondary)]">None of the listed cache folders were found.</p>}
-          <ul className="flex flex-col gap-2">
-            {caches.map((cache, index) => (
-              <StaggerItem key={cache.id} index={index} first={first}>
-                <CacheRow
-                  cache={cache}
-                  checked={selected.has(cache.id)}
-                  onToggle={(checked) => toggle(cache.id, checked)}
-                  disabled={deleting}
-                  deleting={deleting && selected.has(cache.id)}
-                  outcome={outcomes.get(cache.id)}
-                />
-              </StaggerItem>
-            ))}
-          </ul>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Approximate WSL cache usage, checked {shortDate(checkedAt)}{typeof result.freeBytes === "number" ? ` with ${formatBytes(result.freeBytes)} free` : ""}. Folder dates describe the directory itself, not whether files inside it are in use.
-          </p>
-
-          <Collapse open={confirming || deleting}>
-            <section aria-label="Confirm cache cleanup" className="flex flex-col gap-3 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] p-4">
-              <p className="text-[15px] font-semibold">Delete {formatBytes(total)} of download caches in WSL?</p>
-              <ul className="flex flex-col gap-1 rounded-[10px] bg-[var(--inset)] px-3 py-2 text-xs">
-                {chosen.map((cache) => (
-                  <li key={cache.id} className="flex justify-between gap-3">
-                    <span><span className="font-semibold">{CACHE_KIND[cache.id]}</span> · <code>{CLEANUP_CACHES[cache.id].path}</code></span>
-                    <span className="tabular-nums">{cacheBytes(cache.bytes)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">Only the contents of the chosen folders are deleted; the folders stay. npm, pip and node-gyp download them again when needed, so the next install may take longer. A cache in use right now is skipped.</p>
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button variant="outline" size="sm" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</Button>
-                <Button variant="danger" size="sm" state={clean.buttonState} loadingLabel="Deleting…" successLabel="Deleted" onClick={() => void clean.run()}>
-                  {`Delete ${formatBytes(total)}`}
-                </Button>
-              </div>
-            </section>
-          </Collapse>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[var(--text-secondary)]">
-              {chosen.length === 0 ? "Choose the caches to clean." : `${chosen.length} of ${caches.filter((c) => c.state === "measured" && c.bytes > 0).length} caches chosen · ${formatBytes(total)}`}
-            </span>
-            {!confirming && !deleting && (
-              <Button variant="primary" size="sm" disabled={chosen.length === 0} onClick={() => { clean.reset(); setConfirming(true); }}>
-                {chosen.length === 0 ? "Choose caches to clean" : `Review cleanup of ${formatBytes(total)}`}
-              </Button>
-            )}
-          </div>
-          <ResultLine className="empty:hidden" variant="filled" state={clean.state} message={clean.message} />
-        </>
-      )}
-
-      <div className="flex items-start gap-3 rounded-[14px] bg-[var(--inset)] px-4 py-3">
-        <History size={16} aria-hidden className="mt-0.5 shrink-0 text-[var(--accent)]" />
-        <div className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)]">Review history</span>
-            <span className={weekly.due ? "font-semibold text-[var(--status-warning-text)]" : "font-semibold text-[var(--accent)]"}>
-              {weekly.due ? "Weekly check due" : "Weekly check up to date"}
-            </span>
-          </div>
-          <p>
-            {weekly.lastCheck === null
-              ? "No completed check recorded."
-              : `Last complete check ${shortDate(weekly.lastCheck)} · ${lastReview?.caches.filter((c) => c.state === "measured").length ?? 0} caches measured.`}{" "}
-            Weekly checks run for the active Windows host while Elsewhere is running and disk notifications are on. Sizes are estimates; Elsewhere never deletes a folder on its own.
-          </p>
-        </div>
-      </div>
-
-      <NpmMaintenanceCard
-        key={JSON.stringify([profileId, target.host, target.user, hostSelected])}
-        input={{ target, profileId }}
-        available={available && hostSelected}
-        refresh={refreshChecks}
-      />
-    </Section>
-  );
-}
-
 /* ---------- One host: hero, candidates, folders ---------- */
 
 function useCheckSpace(query: UseQueryResult<VmStorage>, name: string) {
@@ -468,11 +189,12 @@ function HostSection({ id, title, name, query, pc, extra }: {
   );
 }
 
-function RemoteHost({ id, name, host, user, pc, selected, repos, many }: {
-  id: string; name: string; host: string; user: string; pc: boolean; selected: boolean; repos: string; many: boolean;
+function RemoteHost({ id, name, host, user, pc, selected, many }: {
+  id: string; name: string; host: string; user: string; pc: boolean; selected: boolean; many: boolean;
 }) {
   const query = useHostStorage(host, user);
   const target = { host: host.trim(), user: user.trim() };
+  const available = VmTargetSchema.safeParse(target).success;
   return (
     <HostSection
       id={id}
@@ -482,13 +204,9 @@ function RemoteHost({ id, name, host, user, pc, selected, repos, many }: {
       pc={pc}
       extra={pc ? (checkSpace) => (
         <>
-          <CandidateFolders host={host} user={user} profileId={id} selected={selected} checkSpace={checkSpace} />
-          <ProjectDependencyInventory
-            target={target}
-            profileId={id}
-            configured={[...new Set(splitLines(repos).map((root) => root.replace(/\/+$/, "")).filter(Boolean))]}
-            available={selected && VmTargetSchema.safeParse(target).success}
-          />
+          <SpaceReviewSection target={target} name={name} available={available} onCleaned={checkSpace} />
+          <CleanupRoutines target={target} name={name} available={available} selected={selected} />
+          <NpmMaintenanceCard key={JSON.stringify([id, target.host, target.user, selected])} input={{ target, profileId: id }} available={available && selected} refresh={async () => { await checkSpace(); }} />
         </>
       ) : undefined}
     />
@@ -497,7 +215,12 @@ function RemoteHost({ id, name, host, user, pc, selected, repos, many }: {
 
 function MacHost() {
   const query = useMacStorage();
-  return <HostSection id="mac" name="this Mac" title="This Mac" query={query} pc={false} />;
+  return <HostSection id="mac" name="this Mac" title="This Mac" query={query} pc={false} extra={(checkSpace) => (
+    <>
+      <SpaceReviewSection target={null} name="this Mac" available onCleaned={checkSpace} />
+      <CleanupRoutines target={null} name="this Mac" available selected />
+    </>
+  )} />;
 }
 
 /* ---------- Windows: Elsewhere's own web cache ---------- */
@@ -546,7 +269,7 @@ function LocalAppCacheCard() {
 function AddPcRow() {
   const go = useNavigate();
   return (
-    <Section title="Space in WSL" description="Review npm, pip and node-gyp caches once Elsewhere can reach your PC over SSH.">
+    <Section title="Space in WSL" description="Clean up package caches and old projects once Elsewhere can reach your PC over SSH.">
       <SettingsRow icon={<PlugZap />} title="Add your PC" description="Elsewhere needs the PC's address and SSH user." control={<Button size="sm" variant="primary" onClick={() => go("settings")}>Add a PC</Button>} />
     </Section>
   );
@@ -563,7 +286,7 @@ export function StorageView() {
     <div className="page-scroll flex flex-col gap-8">
       {!hasPc && <AddPcRow />}
       {ordered.map((profile) => (
-        <RemoteHost key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} pc={hostKind(profile) === "pc"} selected={active === profile.id} repos={profile.vmRepos} many={hosts.length > 1} />
+        <RemoteHost key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} pc={hostKind(profile) === "pc"} selected={active === profile.id} many={hosts.length > 1} />
       ))}
       {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacHost />}
     </div>

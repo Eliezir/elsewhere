@@ -1,8 +1,8 @@
 import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance";
-import type { ProjectDependencyScanInput, ProjectDependencyScanResult } from "./projectDependencies";
+import type { RoutineInput, Routines, SpaceCleanInput, SpaceCleanResult, SpaceReview, SpaceScan, SpaceTarget } from "./space";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
 import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
-import type { CacheCleanResult, CleanupCacheId, CleanupPreview, LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
+import type { LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { AutoSleepSettings, AutoSleepStatus, PublishedSleep } from "./hostSleep";
 import type { TailscaleStatus } from "./status";
@@ -51,12 +51,14 @@ export const IPC = {
   linkStatus: "vm:link-status",
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
-  cleanupPreview: "vm:cleanup-preview",
-  cleanupCaches: "vm:cleanup-caches",
+  weeklyCleanupReview: "vm:weekly-cleanup-review",
+  spaceScan: "space:scan",
+  spaceReview: "space:review",
+  spaceClean: "space:clean",
+  routines: "space:routines",
+  setRoutine: "space:set-routine",
   npmMaintenanceEnabled: "vm:npm-maintenance:enabled",
   confirmNpmMaintenance: "vm:npm-maintenance:confirm",
-  scanProjectDependencies: "vm:project-dependencies:scan",
-  weeklyCleanupReview: "vm:weekly-cleanup-review",
   localAppCacheSize: "local:app-http-cache:size",
   clearLocalAppCache: "local:app-http-cache:confirm-clear",
   vmStorage: "vm:storage",
@@ -123,12 +125,16 @@ export interface Api {
   getLinkStatus(): Promise<LinkStatus>;
   refreshLinkStatus(): Promise<LinkStatus>;
   onLinkStatus(listener: (status: LinkStatus) => void): () => void;
-  getCleanupPreview(input: VmStorageInput): Promise<CleanupPreview>;
-  cleanWslCaches(input: VmStorageInput & { ids: CleanupCacheId[] }): Promise<CacheCleanResult>;
+  getWeeklyCleanupReview(input: VmStorageInput): Promise<WeeklyCleanupReview | null>;
+  /** Read-only. null is the computer this app runs on. */
+  scanSpace(target: SpaceTarget): Promise<SpaceScan>;
+  /** Asks Claude Code on that computer about the last scan. */
+  reviewSpace(target: SpaceTarget): Promise<SpaceReview>;
+  cleanSpace(input: SpaceCleanInput): Promise<SpaceCleanResult>;
+  getRoutines(target: SpaceTarget): Promise<Routines>;
+  setRoutine(input: RoutineInput): Promise<Routines>;
   npmMaintenanceEnabled(): Promise<boolean>;
   confirmNpmMaintenance(input: NpmMaintenanceInput): Promise<NpmMaintenanceResult>;
-  scanProjectDependencies(input: ProjectDependencyScanInput): Promise<ProjectDependencyScanResult>;
-  getWeeklyCleanupReview(input: VmStorageInput): Promise<WeeklyCleanupReview | null>;
   getLocalAppCacheSize(): Promise<LocalAppCacheSize>;
   clearLocalAppCache(): Promise<LocalAppCacheClear>;
   getVmStorage(input: VmStorageInput): Promise<VmStorage>;
