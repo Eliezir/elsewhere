@@ -24,6 +24,7 @@ export function PhoneRow() {
   const server = online ? query.data : undefined;
   const description = hostKind(profile) !== "pc" ? "Works with a Windows PC." : !online ? `Connect to ${name} first.`
     : !server ? "Checking…"
+    : server.state === "on" && server.outdated ? "On, from another version of Elsewhere. Update it here."
     : server.state === "on" ? `On. Paired phones can see ${name} and control its power.`
     : server.state === "stopped" ? "Installed, but not running. Check Tailscale in WSL."
     : server.state === "off" ? `Off. Phones can't reach ${name}.` : server.message;
@@ -39,14 +40,17 @@ function PhonePanel({ target, name, server, queryKey }: { target: PhoneControl["
   const [code, setCode] = useState<string | null>(null);
   const send = async (action: PhoneControl["action"]) => {
     const result = await window.api.controlPhone({ target, action });
-    if (result.state === "unavailable") throw new Error(result.message);
+    if (result.state === "unavailable") {
+      void client.invalidateQueries({ queryKey });
+      throw new Error(result.message);
+    }
     // The code stays in this panel only.
-    client.setQueryData(queryKey, { state: result.state });
+    client.setQueryData(queryKey, result.state === "off" ? result : { state: result.state, outdated: result.outdated });
     setCode(result.state === "on" ? result.code ?? null : null);
     return result;
   };
   const options = { toastTitle: "Android app" };
-  const on = useBackgroundAction(() => send("on"), { ...options, loadingMessage: `Installing the phone server on ${name}…`, resolve: (r) => (r.state === "on" ? "On. Show the pairing code to add a phone." : { state: "error", message: "Installed, but it isn't running. Check Tailscale in WSL." }) });
+  const on = useBackgroundAction(() => send("on"), { ...options, loadingMessage: `Installing the phone server on ${name}…`, resolve: (r) => (r.state === "on" ? "On and up to date. Show the pairing code to add a phone." : { state: "error", message: "Installed, but it isn't running. Check Tailscale in WSL." }) });
   const off = useBackgroundAction(() => send("off"), { ...options, resolve: () => "Off. Phones can't reach the PC." });
   const show = useBackgroundAction(() => send("code"), options);
   const unpair = useBackgroundAction(() => send("unpair"), { ...options, resolve: () => "Every phone is unpaired." });
@@ -66,6 +70,7 @@ function PhonePanel({ target, name, server, queryKey }: { target: PhoneControl["
   }, [code]);
 
   const active = server.state === "on" || server.state === "stopped";
+  const update = server.state === "on" && server.outdated;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -83,8 +88,8 @@ function PhonePanel({ target, name, server, queryKey }: { target: PhoneControl["
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {server.state === "on" && !code && <Button size="sm" variant="primary" state={show.busy ? "loading" : "idle"} loadingLabel="Making the code…" disabled={busy && !show.busy} onClick={() => run(show)}>Show pairing code</Button>}
-        {server.state !== "on" && <Button size="sm" variant="primary" state={on.busy ? "loading" : "idle"} loadingLabel="Turning on…" disabled={busy && !on.busy} onClick={() => run(on)}>{active ? "Turn on again" : "Turn on"}</Button>}
+        {server.state === "on" && !code && <Button size="sm" variant={update ? "outline" : "primary"} state={show.busy ? "loading" : "idle"} loadingLabel="Making the code…" disabled={busy && !show.busy} onClick={() => run(show)}>Show pairing code</Button>}
+        {(server.state !== "on" || update) && <Button size="sm" variant="primary" state={on.busy ? "loading" : "idle"} loadingLabel={update ? "Updating…" : "Turning on…"} disabled={busy && !on.busy} onClick={() => run(on)}>{update ? "Update phone server" : active ? "Turn on again" : "Turn on"}</Button>}
         {server.state === "on" && <Button size="sm" variant="outline" state={unpair.busy ? "loading" : "idle"} loadingLabel="Unpairing…" disabled={busy && !unpair.busy} onClick={() => run(unpair)}>Unpair all phones</Button>}
         {active && <Button size="sm" variant="outline" state={off.busy ? "loading" : "idle"} loadingLabel="Turning off…" disabled={busy && !off.busy} onClick={() => run(off)}>Turn off</Button>}
       </div>

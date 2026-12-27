@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PhoneControl } from "@vmc/shared";
 
 const HEAD = `set -u
@@ -10,8 +11,11 @@ export XDG_RUNTIME_DIR="\${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 `;
 
 // "stopped" is installed but not running, for example because Tailscale is off.
-const STATUS = `if [ ! -f "$U" ]; then echo "@@STATE off"; elif S is-active --quiet elsewhere-phone; then echo "@@STATE on"; else echo "@@STATE stopped"; fi
+// "old" means another version of Elsewhere installed the server.
+const status = (server: string) => `if [ ! -f "$U" ]; then echo "@@STATE off"; elif S is-active --quiet elsewhere-phone; then echo "@@STATE on"; else echo "@@STATE stopped"; fi
+[ ! -f "$U" ] || grep -q "^# server ${versionOf(server)}$" "$U" || echo "@@OLD"
 `;
+const versionOf = (server: string) => createHash("sha256").update(server.trimEnd()).digest("hex").slice(0, 16);
 
 const FIND_NODE = `N=""
 for n in "$HOME"/.nvm/versions/node/*/bin/node /usr/local/bin/node /usr/bin/node; do
@@ -22,16 +26,20 @@ done
 
 /** Runs as a user service, so it comes back after WSL restarts. No administrator rights. */
 export function phoneScript(action: PhoneControl["action"], server: string): string {
+  const STATUS = status(server);
   switch (action) {
     case "status": return HEAD + STATUS;
     case "on": return `${HEAD}${FIND_NODE}command -v tailscale >/dev/null && tailscale ip -4 >/dev/null 2>&1 || fail "Tailscale isn't connected in WSL."
 S show-environment >/dev/null 2>&1 || fail "WSL isn't running systemd, which keeps the phone server on."
+# Without lingering, systemd stops the server when the last WSL session closes.
+[ "$(loginctl show-user "$(id -u)" -p Linger --value 2>/dev/null)" = yes ] || loginctl --no-ask-password enable-linger >/dev/null 2>&1 || fail "WSL would stop the phone server when you log out. Run this in WSL, then try again: sudo loginctl enable-linger $(id -un)"
 mkdir -p "$D" "$(dirname "$U")"
 cat > "$D/server.mjs.new" <<'VMC_PHONE_SERVER'
 ${server.trimEnd()}
 VMC_PHONE_SERVER
 mv "$D/server.mjs.new" "$D/server.mjs"
 cat > "$U" <<VMC_UNIT
+# server ${versionOf(server)}
 [Unit]
 Description=Elsewhere phone server
 StartLimitIntervalSec=0
@@ -48,7 +56,7 @@ VMC_UNIT
 S daemon-reload && S enable --quiet elsewhere-phone && S restart elsewhere-phone || fail "The phone server didn't start."
 sleep 2
 ${STATUS}`;
-    case "off": return `${HEAD}S disable --now --quiet elsewhere-phone 2>/dev/null
+    case "off": return `${HEAD}if [ -f "$U" ]; then S disable --now --quiet elsewhere-phone 2>/dev/null || fail "Couldn't stop the phone server, so paired phones may still reach the PC. Try again."; fi
 rm -f "$U" "$D/server.mjs"
 S daemon-reload
 ${STATUS}`;
@@ -62,9 +70,9 @@ ${STATUS}`;
   }
 }
 
-export function parsePhone(output: string): { state: "on" | "off" | "stopped"; link: string | null } | { state: "failed"; message: string } | null {
+export function parsePhone(output: string): { state: "on" | "off" | "stopped"; outdated: boolean; link: string | null } | { state: "failed"; message: string } | null {
   const failure = /^@@FAIL (.+)$/m.exec(output)?.[1];
   if (failure) return { state: "failed", message: failure };
   const state = /^@@STATE (on|off|stopped)$/m.exec(output)?.[1] as "on" | "off" | "stopped" | undefined;
-  return state ? { state, link: /^@@LINK (\S+)$/m.exec(output)?.[1] ?? null } : null;
+  return state ? { state, outdated: /^@@OLD$/m.test(output), link: /^@@LINK (\S+)$/m.exec(output)?.[1] ?? null } : null;
 }

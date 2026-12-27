@@ -43,7 +43,10 @@ export default function Pair() {
 
   const scan = async () => {
     setScanError(null);
-    await CameraView.launchScanner({ barcodeTypes: ["qr"] }).catch(() => setScanError("The scanner didn't open. Paste the code instead."));
+    const failed = () => setScanError("The scanner didn't open. Paste the pairing link instead.");
+    if (!CameraView.isModernBarcodeScannerAvailable) return failed();
+    // Going back from the scanner is reported as an error too.
+    await CameraView.launchScanner({ barcodeTypes: ["qr"] }).catch((error: unknown) => { if (!/cancel/i.test(String(error))) failed(); });
   };
 
   return (

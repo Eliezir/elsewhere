@@ -37,7 +37,10 @@ export type PhonePowerResult = z.infer<typeof PhonePowerResultSchema>;
 
 export interface PhonePair { host: string; port: number; token: string }
 
-/** Tailscale addresses only (100.64.0.0/10 and *.ts.net), so the secret never goes anywhere else. */
+/**
+ * Tailscale addresses only (100.64.0.0/10 and *.ts.net), so a code can't point the phone at a public server.
+ * Mobile carriers use that range too: with Tailscale off, a request can reach the carrier's network instead.
+ */
 export function isTailscaleHost(host: string): boolean {
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/i.test(host)) return true;
   const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)?.slice(1).map(Number);

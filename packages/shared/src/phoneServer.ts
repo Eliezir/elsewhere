@@ -5,7 +5,7 @@ export const PhoneControlSchema = z.object({ target: VmTargetSchema, action: z.e
 export type PhoneControl = z.infer<typeof PhoneControlSchema>;
 
 export type PhoneServer =
-  | { state: "on"; /** The pairing QR code as an image, only for `code`. */ code?: string }
+  | { state: "on"; /** Another version of Elsewhere installed it. */ outdated: boolean; /** The pairing QR code as an image, only for `code`. */ code?: string }
   | { state: "off" }
-  | { state: "stopped" }
+  | { state: "stopped"; outdated: boolean }
   | { state: "unavailable"; message: string };
