@@ -45,7 +45,6 @@ export function useSpace(target: SpaceTarget, name: string, refresh: () => Promi
     },
     onError: () => void toast.error(`Cleanup on ${name}`, { description: "It stopped. Scan again to see what was deleted." }),
     onSettled: () => {
-      setChoice(new Set());
       void client.fetchQuery(scanOptions).catch(() => undefined);
       void refresh();
     },
@@ -69,7 +68,13 @@ export function useSpace(target: SpaceTarget, name: string, refresh: () => Promi
   return {
     ready, start, choice, set, cleaning, result,
     clear: () => { clean.reset(); setChoice(new Set()); },
-    run: (items: SpaceItem[]) => clean.mutate(items),
+    run: (items: SpaceItem[]) => {
+      // Cleared now, so switching computers meanwhile doesn't bring the choice back.
+      setChoice(new Set());
+      clean.mutate(items);
+    },
+    /** A scan can replace the list, so nothing may be chosen or deleted until it ends. */
+    locked: cleaning || scan.isFetching,
     scanning: scan.isFetching,
     scanError: scan.isFetching ? null : scan.isError ? "The scan stopped before it finished." : scan.data?.status === "unavailable" ? scan.data.reason : null,
     reviewing: review.isFetching,

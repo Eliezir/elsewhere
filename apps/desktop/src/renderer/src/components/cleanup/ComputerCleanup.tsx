@@ -46,7 +46,7 @@ function ListHeader({ hint, idle, onIdle, keys, space }: { hint: string; idle?: 
       <p className="min-w-0 flex-1 basis-64 text-[13px] text-[var(--text-secondary)]">{hint}</p>
       <div className="flex flex-wrap items-center gap-3">
         {idle !== undefined && onIdle && <span className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">Unused for<Segmented id="cleanup-idle" label="Unused for" options={IDLE} value={idle} onChange={onIdle} /></span>}
-        {keys.length > 0 && <Button variant="outline" size="sm" disabled={space.cleaning} onClick={() => space.set(keys, !all)}>{all ? "Choose none" : `Choose all ${keys.length}`}</Button>}
+        {keys.length > 0 && <Button variant="outline" size="sm" disabled={space.locked} onClick={() => space.set(keys, !all)}>{all ? "Choose none" : `Choose all ${keys.length}`}</Button>}
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ function Overview({ scan, space, go }: { scan: SpaceReady; space: Space; go: (se
   const chosen = (keys: readonly string[]) => keys.length > 0 && keys.every((key) => space.choice.has(key));
   const size = (keys: readonly string[]) => formatBytes(chosenFrom(scan, new Set(keys)).bytes);
   const choose = (keys: readonly string[], label: string) => (
-    <Button variant={chosen(keys) ? "outline" : "primary"} size="sm" aria-label={`${chosen(keys) ? "Don't choose" : "Choose"} ${label}`} disabled={keys.length === 0 || space.cleaning} onClick={() => space.set(keys, !chosen(keys))}>
+    <Button variant={chosen(keys) ? "outline" : "primary"} size="sm" aria-label={`${chosen(keys) ? "Don't choose" : "Choose"} ${label}`} disabled={keys.length === 0 || space.locked} onClick={() => space.set(keys, !chosen(keys))}>
       {chosen(keys) ? "Chosen" : `Choose ${size(keys)}`}
     </Button>
   );
@@ -103,7 +103,7 @@ function Projects({ scan, space, idle, setIdle }: { scan: SpaceReady; space: Spa
       <List>
         {ready.map((p) => (
           <Row key={p.id} label={<ProjectName project={p} />} hint={projectHint(p, p.extraCount > 0 ? `${p.extraCount} not in git` : "")} bytes={p.bytes} note={space.notes[`project:${p.id}`]}
-            checked={space.choice.has(`project:${p.id}`)} onChange={(on) => space.set([`project:${p.id}`], on)} disabled={space.cleaning} />
+            checked={space.choice.has(`project:${p.id}`)} onChange={(on) => space.set([`project:${p.id}`], on)} disabled={space.locked} />
         ))}
       </List>
       {blocked.length > 0 && (
@@ -132,7 +132,7 @@ function Dependencies({ scan, space, idle, setIdle }: { scan: SpaceReady; space:
           const gone = space.choice.has(`project:${p.id}`);
           return (
             <Row key={p.id} label={<ProjectName project={p} />} hint={projectHint(p, gone ? "the whole project is chosen" : p.inUse ? `In use by ${p.inUse}` : names)} bytes={clearableBytes(p)}
-              note={space.notes[`project:${p.id}`]} checked={gone || space.choice.has(`parts:${p.id}`)} onChange={(on) => space.set([`parts:${p.id}`], on)} disabled={space.cleaning || gone || !clearable(p)} />
+              note={space.notes[`project:${p.id}`]} checked={gone || space.choice.has(`parts:${p.id}`)} onChange={(on) => space.set([`parts:${p.id}`], on)} disabled={space.locked || gone || !clearable(p)} />
           );
         })}
       </List>
@@ -154,7 +154,7 @@ function Caches({ scan, space }: { scan: SpaceReady; space: Space }) {
           return (
             <Row key={c.id} label={<span className="font-semibold">{c.label}</span>} hint={<><span className="break-all font-mono">{c.path}</span>{facts && ` · ${facts}`}</>} bytes={c.bytes}
               // What a cache is doesn't need explaining; a reason to leave it does.
-              note={note?.advice === "clear" ? undefined : note} checked={space.choice.has(`cache:${c.id}`)} onChange={(on) => space.set([`cache:${c.id}`], on)} disabled={space.cleaning || c.blocked !== null} />
+              note={note?.advice === "clear" ? undefined : note} checked={space.choice.has(`cache:${c.id}`)} onChange={(on) => space.set([`cache:${c.id}`], on)} disabled={space.locked || c.blocked !== null} />
           );
         })}
       </List>

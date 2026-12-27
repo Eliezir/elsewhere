@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { SpaceItem, SpaceProject, SpaceReady } from "@vmc/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cleanSpace, scanSpace, type SpaceRunner } from "./space";
+import { engineScript, cleanSpace, scanSpace, type SpaceRunner } from "./space";
 import { runLocal } from "./ssh";
 
 // Runs the real engine with a throwaway home folder. Nothing outside it is ever a candidate.
@@ -206,6 +206,14 @@ describe("space engine", { timeout: 60_000 }, () => {
     expect(existsSync(join(edited, "new.txt"))).toBe(true);
     expect(existsSync(join(main, "package.json"))).toBe(true);
     expect(git(main, "branch", "--list", "batch-*").match(/batch-[ab]/g)).toEqual(["batch-a", "batch-b"]);
+  });
+
+  it("starts no new item once its time is up", async () => {
+    const path = project("late");
+    const item = remove(find(await scan(), "late"));
+    const { stdout } = await run(null, engineScript({ op: "clean", items: [item], seconds: 0 }), 60_000);
+    expect(stdout).toContain("Not reached in time");
+    expect(existsSync(path)).toBe(true);
   });
 
   it("empties a cache but keeps its folder, and refuses one behind a symlink", async () => {

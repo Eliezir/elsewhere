@@ -36,7 +36,7 @@ The app decides what can be deleted. Claude's advice can only make it more caref
 - No uncommitted changes, stashes, nested repositories or other worktrees that use it.
 - Every commit on every branch and tag is on the remote. Elsewhere asks the remote itself, because the local copy can be out of date.
 - Files git ignores, such as `.env`, are listed first. If they change after the scan, you have to scan again.
-- A worktree is removed with `git worktree remove`. Its branch stays.
+- A worktree is removed with `git worktree remove`. Its branch stays in the main checkout, with any commits you haven't pushed.
 
 ## Routines
 

@@ -52,9 +52,10 @@ export function ReviewBar({ space, scan, name }: { space: Space; scan: SpaceRead
   const [reviewing, setReviewing] = useState(false);
   const chosen = chosenFrom(scan, space.choice);
   const empty = chosen.count === 0;
+  const { scanning } = space;
   useEffect(() => {
-    if (empty) setReviewing(false);
-  }, [empty]);
+    if (empty || scanning) setReviewing(false);
+  }, [empty, scanning]);
   if (empty && !space.cleaning && !space.result) return null;
   const total = formatBytes(chosen.bytes);
   const confirm = () => space.run(chosen.items);
@@ -66,7 +67,7 @@ export function ReviewBar({ space, scan, name }: { space: Space; scan: SpaceRead
           <p className="text-[15px] font-semibold">{`Delete ${total} on ${name}?`}</p>
           <div className="flex max-h-[42vh] flex-col gap-3 overflow-y-auto">
             {chosen.projects.length > 0 && (
-              <Group title={count(chosen.projects.length, "whole project", "whole projects")} note="Deleted for good. Everything in git is on the remote, and a worktree's branch stays in its main checkout.">
+              <Group title={count(chosen.projects.length, "whole project", "whole projects")} note="Deleted for good. Commits stay on the remote. A worktree's commits stay in its main checkout and may not be pushed yet.">
                 {chosen.projects.map((p) => <Line key={p.id} path={p.path} bytes={p.bytes}><Lost project={p} /></Line>)}
               </Group>
             )}
@@ -94,10 +95,10 @@ export function ReviewBar({ space, scan, name }: { space: Space; scan: SpaceRead
         {!space.cleaning && (
           <span className="flex items-center gap-2">
             {reviewing && !empty ? <Button variant="ghost" size="sm" onClick={() => setReviewing(false)}>Back</Button>
-              : <Button variant="ghost" size="sm" onClick={space.clear}>{empty ? "Close" : "Clear choice"}</Button>}
-            {!empty && (!reviewing ? <Button variant="primary" size="sm" onClick={() => setReviewing(true)}>{`Review ${total}`}</Button>
-              : chosen.projects.length > 0 ? <HoldButton tone="danger" className="!px-3.5 !py-1.5 text-xs" holdingLabel="Keep holding…" onConfirm={confirm}>{`Hold to delete ${total}`}</HoldButton>
-              : <Button variant="danger" size="sm" onClick={confirm}>{`Delete ${total}`}</Button>)}
+              : <Button variant="ghost" size="sm" disabled={scanning} onClick={space.clear}>{empty ? "Close" : "Clear choice"}</Button>}
+            {!empty && (!reviewing ? <Button variant="primary" size="sm" disabled={scanning} onClick={() => setReviewing(true)}>{`Review ${total}`}</Button>
+              : chosen.projects.length > 0 ? <HoldButton tone="danger" className="!px-3.5 !py-1.5 text-xs" holdingLabel="Keep holding…" disabled={scanning} onConfirm={confirm}>{`Hold to delete ${total}`}</HoldButton>
+              : <Button variant="danger" size="sm" disabled={scanning} onClick={confirm}>{`Delete ${total}`}</Button>)}
           </span>
         )}
       </div>
