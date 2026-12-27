@@ -191,6 +191,23 @@ describe("space engine", { timeout: 60_000 }, () => {
     expect(git(main, "log", "-1", "--format=%s", "side").trim()).toBe("side work");
   });
 
+  it("removes several at once and leaves only the ones that changed", async () => {
+    const main = project("batch-main");
+    for (const name of ["batch-a", "batch-b"]) git(main, "worktree", "add", "-q", "-b", name, join(home, "code", name));
+    const plain = project("batch-plain");
+    const edited = project("batch-edited");
+    const data = await scan();
+    const items = ["batch-a", "batch-edited", "batch-b", "batch-plain"].map((name) => remove(find(data, name)));
+    write(join(edited, "new.txt"));
+    const results = await clean(partsOf(find(data, "batch-main")), ...items);
+    expect(results.map((r) => r.state)).toEqual(["cleaned", "cleaned", "skipped", "cleaned", "cleaned"]);
+    expect(results[2]?.reason).toBe("1 uncommitted change");
+    for (const path of [join(home, "code", "batch-a"), join(home, "code", "batch-b"), plain]) expect(existsSync(path)).toBe(false);
+    expect(existsSync(join(edited, "new.txt"))).toBe(true);
+    expect(existsSync(join(main, "package.json"))).toBe(true);
+    expect(git(main, "branch", "--list", "batch-*").match(/batch-[ab]/g)).toEqual(["batch-a", "batch-b"]);
+  });
+
   it("empties a cache but keeps its folder, and refuses one behind a symlink", async () => {
     write(join(home, ".npm", "_cacache", "content", "a"), big);
     mkdirSync(join(home, ".bun", "install"), { recursive: true });

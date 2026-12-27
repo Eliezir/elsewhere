@@ -22,6 +22,7 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 
 ### 2. Cleanup
 - **Available since v0.4.8:** One scan per computer (WSL and this Mac) for package caches, projects and other large folders, with advice from that computer's Claude Code. Clears caches, dependencies and build files after confirmation, and removes a whole project after typing its name. Weekly or monthly routines, off by default. Rules: [Cleanup](docs/CLEANUP.md).
+- **Next release:** Tabs per computer and per section, an overview with one-click choices, and deleting several projects with one review.
 - **Changed rule:** Whole projects can now be deleted, but only one at a time, never by a routine, and only when everything is committed, on the remote and not in use.
 - **Out of scope:** The Windows drive, Downloads and temporary files. The focus is work files. Folders under **Other large folders** are shown only.
 - **Accept:** Clear a cache and one old project's files on the PC and the Mac, reinstall that project, remove a finished worktree and check that its branch is still there. Leave a routine on for a full period and check its result line and notification.

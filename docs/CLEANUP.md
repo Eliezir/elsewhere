@@ -1,13 +1,24 @@
 # Cleanup
 
-**Cleanup → Scan with Claude** looks at one computer: WSL over SSH, or this Mac. The scan only reads.
+Pick a computer at the top of **Cleanup** (WSL over SSH, or this Mac), then **Scan with Claude**. The scan only reads.
+
+| Tab | What it's for |
+| --- | --- |
+| Overview | Old projects, their dependencies, caches and Claude's picks, each chosen in one click |
+| Projects | Delete whole projects |
+| Dependencies | Clear dependencies and build files, and keep the code |
+| Caches | Clear package caches |
+| Folders | Other large folders, to look at only |
+| Routines | Clear on a schedule |
+
+Nothing is ticked for you. What you tick in any tab adds up in the bar at the bottom. **Review** lists all of it before you delete. If it includes whole projects, you hold the button to confirm.
 
 ## What it finds
 
 | Group | What it is | What you can do |
 | --- | --- | --- |
 | Package caches | npm, npx, pnpm, Bun, Yarn, pip, uv, Cargo, node-gyp, Electron, Playwright, Homebrew | Clear the ones you tick |
-| Projects | Git checkouts and worktrees in your home folder | Clear dependencies and build files, or remove the project |
+| Projects | Git checkouts and worktrees in your home folder | Clear dependencies and build files, or delete the project |
 | Other large folders | Anything else of 1 GB or more | Look only |
 
 On a Mac it leaves out Library (apart from the caches above), Desktop, Documents, Downloads and media folders, because macOS asks for permission to read them. It needs `git` and Python 3 on the computer it scans.
@@ -20,7 +31,7 @@ The app decides what can be deleted. Claude's advice can only make it more caref
 
 **Dependencies and build files** (`node_modules`, `.venv`, `target`, `.next`, `.nuxt`, `.turbo`, `.svelte-kit`, `.parcel-cache`): git ignores the folder, no file in it is tracked, it sits next to the manifest that rebuilds it (`node_modules` also needs a lockfile), it isn't a symlink, and no process uses the project.
 
-**Whole projects**, one at a time after typing the name:
+**Whole projects**, one or several at once. Each one is checked on its own, and one that fails is skipped:
 
 - No uncommitted changes, stashes, nested repositories or other worktrees that use it.
 - Every commit on every branch and tag is on the remote. Elsewhere asks the remote itself, because the local copy can be out of date.

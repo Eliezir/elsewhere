@@ -63,7 +63,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.
 
 - **Scan with Claude** measures package caches, your projects and other large folders in WSL or on this Mac. The computer's own Claude Code gets their names, sizes, dates and git status, never file contents, and adds advice. Without Claude Code you still get the list.
-- **You choose what goes.** Ticking a project clears its dependencies and build files and keeps your code. **Remove** deletes a whole project after you type its name, and only if everything is committed and on its remote. Elsewhere checks every folder again before deleting and skips anything in use.
+- **You choose what goes.** Pick a computer, then a tab: Overview, Projects, Dependencies, Caches, Folders or Routines. **Dependencies** keeps your code. **Projects** deletes whole projects, several at once if you like, and only if no work would be lost. You review everything in one list, and hold the button if it includes whole projects. Elsewhere checks every folder again before deleting and skips anything in use.
 - **Routines** can clear package caches and old project files every week or month, or remind you about old projects. They are off by default and never remove a whole project. See [Cleanup](docs/CLEANUP.md).
 - On Windows, **Clear app cache** only clears Elsewhere's own HTTP cache.
 - With disk notifications enabled, Elsewhere checks the active Windows profile weekly while the app is running. Click the reminder to open Cleanup. Manage disk, connection and forwarding alerts in **Settings → Notifications**.

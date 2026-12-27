@@ -64,10 +64,7 @@ export const SpaceItemSchema = z.discriminatedUnion("kind", [
 ]);
 export type SpaceItem = z.infer<typeof SpaceItemSchema>;
 
-export const SpaceCleanInputSchema = z
-  .object({ target: SpaceTargetSchema, items: z.array(SpaceItemSchema).min(1).max(500) })
-  // A project goes alone, after typing its name.
-  .refine((input) => input.items.length === 1 || input.items.every((item) => item.kind !== "project"));
+export const SpaceCleanInputSchema = z.object({ target: SpaceTargetSchema, items: z.array(SpaceItemSchema).min(1).max(500) });
 export type SpaceCleanInput = z.infer<typeof SpaceCleanInputSchema>;
 
 export const SpaceCleanResultSchema = z.discriminatedUnion("status", [
