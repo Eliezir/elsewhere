@@ -49,6 +49,7 @@ const api: Api = {
   getHostSleep: () => ipcRenderer.invoke(IPC.hostSleep),
   setPcModeSelection: (mode) => ipcRenderer.invoke(IPC.setPcModeSelection, mode),
   getShutdownStatus: (input) => ipcRenderer.invoke(IPC.shutdownStatus, input),
+  controlPhone: (input) => ipcRenderer.invoke(IPC.phoneControl, input),
   armShutdown: (input) => ipcRenderer.invoke(IPC.shutdownArm, input),
   disarmShutdown: (input) => ipcRenderer.invoke(IPC.shutdownDisarm, input),
   getVmSnapshot: (input) => ipcRenderer.invoke(IPC.vmSnapshot, input),

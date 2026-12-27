@@ -14,14 +14,14 @@ Every request needs the secret from the pairing code. **Anyone with the code can
 
 The phone can't wake the PC, because the server sleeps with it. Use the Alexa routine.
 
-## Try it
+## Turn it on
 
-1. In the repository on WSL: `pnpm install && pnpm --filter @vmc/daemon build`
-2. Start the server: `node apps/daemon/dist/elsewhere-phone.mjs`
-3. In another terminal, show the pairing code: `node apps/daemon/dist/elsewhere-phone.mjs pair`
-4. Install the app on the phone and scan the code.
+In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Android app → Turn on**, then **Show pairing code** and scan it with the app. The code hides after 2 minutes.
 
-To unpair every phone, run the same file with `reset`, then restart the server.
+- The server is installed as a user service in WSL and starts with it. WSL needs Tailscale, systemd and Node.js 22 or newer.
+- **Unpair all phones** makes every earlier code useless.
+- **Turn off** stops and removes the server. Phones you paired work again if you turn it back on.
+- An update of Elsewhere doesn't update the server by itself yet. Turn it off and on again.
 
 ## Build the app
 

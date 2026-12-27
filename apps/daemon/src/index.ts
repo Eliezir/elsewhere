@@ -37,7 +37,8 @@ const host = tailscaleAddress();
 if (command === "pair") {
   // The QR code is the key to this server: anyone who scans it can control the PC's power.
   const token = readToken() ?? newToken();
-  console.log(await QRCode.toString(pairLink({ host, port: PHONE_PORT, token }), { type: "terminal", small: true }));
+  const link = pairLink({ host, port: PHONE_PORT, token });
+  console.log(process.argv[3] === "--link" ? link : await QRCode.toString(link, { type: "terminal", small: true }));
 } else if (command === "reset") {
   newToken();
   console.log("Every phone is unpaired. Restart the server, then pair again.");
