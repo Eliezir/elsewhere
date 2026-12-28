@@ -7,14 +7,18 @@ import { createPcModeSelectionStore, readBoundedModeRecord } from "./pcModeSelec
 import { inspectWorkModeHost, type WorkModeHostReport } from "./workModeHostDiagnostic";
 import { decodeWslListing } from "./wslListing";
 
-export function listRunningWsl(): Promise<string> {
+function wslList(...options: string[]): Promise<string> {
   const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "wsl.exe");
   return new Promise((resolve, reject) => {
-    execFile(executable, ["--list", "--running", "--quiet"], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output) => {
+    execFile(executable, ["--list", ...options], { windowsHide: true, timeout: 4_000, maxBuffer: 8_192, encoding: "buffer" }, (error, output) => {
       try { resolve(decodeWslListing(error, output)); } catch (failure) { reject(failure); }
     });
   });
 }
+
+export const listRunningWsl = () => wslList("--running", "--quiet");
+/** Also lists stopped distributions, and marks the default one. */
+export const listWsl = () => wslList("--verbose");
 
 function readWindowsPowerRequests(): Promise<string> {
   const executable = join(process.env.SystemRoot ?? "C:/Windows", "System32", "powercfg.exe");

@@ -5,19 +5,13 @@ import { join } from "node:path";
 import { app, ipcMain, powerMonitor, powerSaveBlocker } from "electron";
 import { AutoSleepEventSchema, AutoSleepSettingsSchema, IPC, type AutoSleepEvent, type AutoSleepSettings, type PcModeSelection } from "@vmc/shared";
 import { isTrustedAppMainFrame } from "../trustedAppFrame";
-import { createAutoSleep, type WslActivity } from "./autoSleep";
+import { createAutoSleep } from "./autoSleep";
 import { notifySleepWarning } from "./notifications";
-import { listRunningWsl } from "./workModeHostNative";
+import { listRunningWsl, listWsl } from "./workModeHostNative";
+import { createWslReader, defaultWsl, wslNames } from "./wslActivity";
 
 const DEFAULTS: AutoSleepSettings = { mode: "off", idleMinutes: 20 };
 const system32 = (...path: string[]) => join(process.env.SystemRoot ?? "C:/Windows", "System32", ...path);
-
-// Idle dev servers and open SSH sessions don't count as work; writing agents, builds and processor use do.
-const ACTIVITY_SCRIPT = `
-if [ -n "$(find "$HOME/.claude/projects" "$HOME/.codex/sessions" -type f -mmin -2 2>/dev/null | head -n 1)" ]; then echo "@@AGENT"; fi
-if pgrep -f 'vitest|playwright test|pnpm (run )?(build|test|e2e)|cargo build|tsc ' >/dev/null 2>&1; then echo "@@BUILD"; fi
-echo "@@CPU $(awk '/^cpu /{ for (n = 2; n <= 9; n++) if (n != 5 && n != 6) t += $n; print t }' /proc/stat) $(cut -d' ' -f1 /proc/uptime)"
-`;
 
 const SCREEN_SCRIPT = `Add-Type -Namespace P -Name N -MemberDefinition '[DllImport("powrprof.dll")] public static extern uint CallNtPowerInformation(int l, IntPtr i, uint n, out uint o, uint s);'
 $o = [uint32]0; if ([P.N]::CallNtPowerInformation(16, [IntPtr]::Zero, 0, [ref]$o, 4) -ne 0) { exit 1 }; "FLAGS $o"`;
@@ -36,20 +30,16 @@ function run(file: string, args: string[], timeout: number, input?: string): Pro
   });
 }
 
-export const wslShell = (script: string) => run(system32("wsl.exe"), ["--exec", "sh", "-s"], 15_000, script);
+/** Runs in the default distribution, or the one named. Either one starts if it's stopped, so check first. */
+export const wslShell = (script: string, name?: string) => run(system32("wsl.exe"), [...(name ? ["--distribution", name] : []), "--exec", "sh", "-s"], 15_000, script);
 const powershell = (script: string, timeout: number) =>
   run(system32("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], timeout);
-export const wslRunning = async () => (await listRunningWsl()).replace(/\0/g, "").trim() !== "";
-
-export function parseWslActivity(output: string, previous: { busy: number; uptime: number } | null) {
-  const match = /^@@CPU (\d+) ([\d.]+)\r?$/m.exec(output);
-  if (!match) throw new Error("Incomplete WSL activity check");
-  // Kernel counters are in hundredths of a second.
-  const sample = { busy: Number(match[1]) / 100, uptime: Number(match[2]) };
-  const elapsed = previous ? sample.uptime - previous.uptime : 0;
-  const cores = previous && elapsed > 1 && sample.busy >= previous.busy ? (sample.busy - previous.busy) / elapsed : null;
-  const activity: WslActivity = { agent: /^@@AGENT/m.test(output), build: /^@@BUILD/m.test(output), cores };
-  return { sample, activity };
+/** Whether the distribution that `wslShell` uses by default is running. */
+export async function wslRunning(): Promise<boolean> {
+  const running = wslNames(await listRunningWsl());
+  if (running.length === 0) return false;
+  const name = defaultWsl(await listWsl());
+  return name !== null && running.includes(name);
 }
 
 function createCpuReader() {
@@ -84,7 +74,7 @@ export function registerAutoSleep(pcMode: { get(): Promise<PcModeSelection> }, u
   const eventsFile = join(userData, "auto-sleep-events.json");
   const settings = AutoSleepSettingsSchema.safeParse(readJson(settingsFile));
   const events = AutoSleepEventSchema.array().safeParse(readJson(eventsFile));
-  let cpuBefore: { busy: number; uptime: number } | null = null;
+  const wsl = createWslReader({ running: listRunningWsl, shell: wslShell });
   let keepAwake: number | null = null;
   let keepAwakeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -96,12 +86,7 @@ export function registerAutoSleep(pcMode: { get(): Promise<PcModeSelection> }, u
     },
     inputIdleMs: () => powerMonitor.getSystemIdleTime() * 1000,
     windowsCpu: createCpuReader(),
-    wsl: async () => {
-      if (!await wslRunning()) { cpuBefore = null; return "stopped"; }
-      const { sample, activity } = parseWslActivity(await wslShell(ACTIVITY_SCRIPT), cpuBefore);
-      cpuBefore = sample;
-      return activity;
-    },
+    wsl: wsl.read,
     screenHeld: async () => {
       const flags = /FLAGS (\d+)/.exec(await powershell(SCREEN_SCRIPT, 15_000))?.[1];
       if (flags === undefined) throw new Error("No screen state");
@@ -141,7 +126,7 @@ export function registerAutoSleep(pcMode: { get(): Promise<PcModeSelection> }, u
   powerMonitor.on("suspend", () => runner.reset());
   powerMonitor.on("resume", () => {
     runner.reset();
-    cpuBefore = null;
+    wsl.reset();
     releaseAwake();
     const current = runner.status();
     if (!current.supported || current.mode === "off") return;
