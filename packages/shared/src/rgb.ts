@@ -19,6 +19,15 @@ export type RgbResult =
   | { status: "updated" | "cancelled" | "requested"; state: RgbStatus }
   | { status: "unsupported" | "busy" | "invalid-selection" | "not-configured" | "server-unavailable"; state: RgbStatus };
 
+/** What Windows tells the phone server in WSL about the lights. */
+export interface RgbPhoneLights {
+  /** Both profiles are chosen. */
+  setUp: boolean;
+  /** Windows is in Work mode. */
+  work: boolean;
+  last: RgbAction | null;
+}
+
 export const RGB_RELAY_PORT = 43771;
 export type RgbPresence = "unknown" | "connected" | "disconnected";
 export type RgbRemoteOperation = "connect" | "heartbeat" | "disconnect" | RgbAction;

@@ -36,10 +36,10 @@ function run(file: string, args: string[], timeout: number, input?: string): Pro
   });
 }
 
-const wslShell = (script: string) => run(system32("wsl.exe"), ["--exec", "sh", "-s"], 15_000, script);
+export const wslShell = (script: string) => run(system32("wsl.exe"), ["--exec", "sh", "-s"], 15_000, script);
 const powershell = (script: string, timeout: number) =>
   run(system32("WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], timeout);
-const wslRunning = async () => (await listRunningWsl()).replace(/\0/g, "").trim() !== "";
+export const wslRunning = async () => (await listRunningWsl()).replace(/\0/g, "").trim() !== "";
 
 export function parseWslActivity(output: string, previous: { busy: number; uptime: number } | null) {
   const match = /^@@CPU (\d+) ([\d.]+)\r?$/m.exec(output);

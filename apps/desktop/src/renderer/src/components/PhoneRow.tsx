@@ -25,7 +25,7 @@ export function PhoneRow() {
   const description = hostKind(profile) !== "pc" ? "Works with a Windows PC." : !online ? `Connect to ${name} first.`
     : !server ? "Checking…"
     : server.state === "on" && server.outdated ? "On, from another version of Elsewhere. Update it here."
-    : server.state === "on" ? `On. Paired phones can see ${name} and control its power.`
+    : server.state === "on" ? `On. Paired phones can see and control ${name}.`
     : server.state === "stopped" ? "Installed, but not running. Check Tailscale in WSL."
     : server.state === "off" ? `Off. Phones can't reach ${name}.` : server.message;
   return (
@@ -74,7 +74,7 @@ function PhonePanel({ target, name, server, queryKey }: { target: PhoneControl["
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        {active ? "Paired phones can see the PC's status and agents, and put it to sleep, restart it or shut it down. They can't delete files."
+        {active ? "Paired phones can see the PC's status and agents, put it to sleep, restart it or shut it down, switch the lights, and clear caches and dependencies in WSL. They can't delete your projects."
           : `Installs a small server in WSL on ${name}. It starts with WSL, answers only over Tailscale and only to phones you pair.`}
       </p>
       {code && (
@@ -82,7 +82,7 @@ function PhonePanel({ target, name, server, queryKey }: { target: PhoneControl["
           <img src={code} alt="Pairing code" width={176} height={176} className="rounded-lg" />
           <div className="min-w-0 flex-1 basis-52 text-xs leading-relaxed text-[var(--text-secondary)]">
             <p className="text-sm font-semibold text-[var(--text-primary)]">Scan this in the Elsewhere app</p>
-            <p className="mt-1">Anyone with this code can control the PC's power over your Tailscale network. Don't share it. It hides after 2 minutes.</p>
+            <p className="mt-1">Anyone with this code can control the PC over your Tailscale network. Don't share it. It hides after 2 minutes.</p>
             <Button className="mt-3" size="sm" variant="outline" onClick={() => setCode(null)}>Hide code</Button>
           </div>
         </div>

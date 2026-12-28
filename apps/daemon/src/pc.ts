@@ -1,16 +1,22 @@
 import { homedir, hostname } from "node:os";
 import { basename } from "node:path";
-import type { PhonePowerResult, PhoneStatus } from "@vmc/shared/phone";
+import type { PhoneIdle, PhoneLights, PhonePowerResult, PhoneSpace, PhoneSpaceClean, PhoneStatus } from "@vmc/shared/phone";
 import type { PowerAction } from "@vmc/shared";
+import type { RgbAction } from "@vmc/shared/rgb";
 import { DEV_PREVIEW_SCRIPT, parseDevPreviewList } from "../../desktop/src/main/services/devPreviewDiscovery";
 import { HOST_SLEEP_SCRIPT, parseHostSleep } from "../../desktop/src/main/services/hostSleep";
 import { BUSY_SCRIPT, parseBusy } from "../../desktop/src/main/services/pcMode";
 import { launchScript } from "../../desktop/src/main/services/power";
-import { DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
+import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
+import { cleanSpace, scanSpace } from "../../desktop/src/main/services/space";
 import { runLocal } from "../../desktop/src/main/services/ssh";
 import { HEALTH_SCRIPT, parseHealth } from "../../desktop/src/main/services/vmSnapshot";
 import { recentAgents } from "./agents";
+import { iconOf } from "./icons";
+import { createLights } from "./lights";
 import { placeOfPhone } from "./place";
+import { repoOf } from "./repo";
+import { createSpace } from "./space";
 
 /** The same scripts the Mac runs over SSH, run here. */
 const sh = (script: string, timeout: number) => runLocal("/bin/sh", ["-s"], { input: script, timeout, maxOutputBytes: 200_000 });
@@ -36,8 +42,17 @@ export function createScanner<T>(load: () => Promise<T | null>, everyMs = SCAN_E
 const projects = createScanner(async () => {
   const result = await sh(DEV_PREVIEW_SCRIPT, 32_000);
   const list = result.code === 0 ? parseDevPreviewList(result.stdout) : null;
-  return list?.map(({ cwd, gitRef, port }) => ({ name: basename(cwd), port, ref: gitRef.kind === "branch" ? gitRef.name : gitRef.kind === "detached" ? gitRef.commit.slice(0, 8) : null })) ?? null;
+  return list && Promise.all(list.map(async ({ cwd, gitRef, port }) => {
+    const repo = await repoOf(cwd);
+    return { name: basename(cwd), port, ref: gitRef.kind === "branch" ? gitRef.name : gitRef.kind === "detached" ? gitRef.commit.slice(0, 8) : null, repo: repo?.name ?? null, icon: repo && await iconOf(repo) };
+  }));
 });
+
+const lights = createLights(async (script) => (await sh(script, 15_000)).stdout);
+/** Quick: without the size of whole projects, which the phone doesn't show. */
+const space = createSpace({ scan: () => scanSpace(null, true), clean: cleanSpace });
+/** The warning Windows shows before an idle shutdown. */
+const GRACE_SECONDS = 60;
 
 function idleOf(output: string): PhoneStatus["idle"] {
   const { state, action, idleMinutes, secondsLeft } = parseShutdownStatus(output);
@@ -50,6 +65,11 @@ export interface Pc {
   power(action: PowerAction, force: boolean): Promise<PhonePowerResult>;
   /** Turns the idle watcher off and stops a shutdown that is counting down. */
   stayOn(): Promise<PhoneStatus["idle"]>;
+  /** Sleeps or shuts down by itself once WSL has been idle that long. */
+  whenIdle(input: PhoneIdle): Promise<PhoneStatus["idle"]>;
+  /** Without an action it only looks. */
+  lights(action?: RgbAction): Promise<PhoneLights>;
+  space: { read(): PhoneSpace; scan(): PhoneSpace; clean(input: PhoneSpaceClean): PhoneSpace | null };
 }
 
 export const realPc: Pc = {
@@ -66,6 +86,7 @@ export const realPc: Pc = {
       sleep: parseHostSleep(quick.stdout)?.status ?? null,
       idle: idleOf(quick.stdout),
       phone,
+      can: ["idle", "lights", "space"],
     };
   },
   async power(action, force) {
@@ -79,4 +100,9 @@ export const realPc: Pc = {
   async stayOn() {
     return idleOf((await sh(DISARM_SCRIPT, 20_000)).stdout);
   },
+  async whenIdle({ action, idleMinutes }) {
+    return idleOf((await sh(buildArmScript({ action, idleMinutes, graceSeconds: GRACE_SECONDS }), 20_000)).stdout);
+  },
+  lights,
+  space,
 };

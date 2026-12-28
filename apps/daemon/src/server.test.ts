@@ -8,10 +8,14 @@ import { createScanner, type Pc } from "./pc";
 import { createPhoneServer } from "./server";
 
 const token = "t".repeat(43);
+const SPACE = { state: "idle" as const, since: null, problem: null, scan: null, result: null };
 const pc = {
-  status: vi.fn(async () => ({ version: 1 as const, name: "pc", health: null, agents: [], scanning: false, projects: null, sleep: null, idle: { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null }, phone: null })),
+  status: vi.fn(async () => ({ version: 1 as const, name: "pc", health: null, agents: [], scanning: false, projects: null, sleep: null, idle: { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null }, phone: null, can: [] })),
   power: vi.fn(async () => ({ ok: true, busy: false, reason: null, error: null })),
   stayOn: vi.fn(async () => ({ state: "off" as const, action: null, idleMinutes: null, secondsLeft: null })),
+  whenIdle: vi.fn<Pc["whenIdle"]>(async ({ action, idleMinutes }) => ({ state: "watching", action, idleMinutes, secondsLeft: null })),
+  lights: vi.fn<Pc["lights"]>(async (action) => ({ state: "ready", last: action ?? null })),
+  space: { read: vi.fn(() => SPACE), scan: vi.fn(() => SPACE), clean: vi.fn<Pc["space"]["clean"]>(({ at }) => (at === 1 ? SPACE : null)) },
 } satisfies Pc;
 const server = createPhoneServer(token, pc);
 let base = "";
@@ -41,6 +45,25 @@ it("accepts only the known requests", async () => {
   expect(await (await call("/v1/power", { method: "POST", body: '{"action":"sleep"}' })).json()).toMatchObject({ ok: true });
   expect(pc.power).toHaveBeenCalledWith("sleep", false);
   expect((await call("/v1/stay-on", { method: "POST" })).status).toBe(200);
+});
+
+it("switches the lights, sets the idle action and clears space, with nothing else let through", async () => {
+  const post = async (path: string, body?: unknown) => {
+    const answer = await call(path, { method: "POST", ...(body !== undefined && { body: JSON.stringify(body) }) });
+    return { code: answer.status, body: (await answer.json()) as unknown };
+  };
+  expect(await (await call("/v1/lights")).json()).toEqual({ state: "ready", last: null });
+  expect(await post("/v1/lights", { action: "off" })).toEqual({ code: 200, body: { state: "ready", last: "off" } });
+  expect(await post("/v1/idle", { action: "sleep", idleMinutes: 30 })).toMatchObject({ code: 200, body: { state: "watching", idleMinutes: 30 } });
+  expect((await call("/v1/space")).status).toBe(200);
+  expect((await post("/v1/space/scan")).code).toBe(200);
+  expect((await post("/v1/space/clean", { at: 1, ids: ["cache:npm", "x".repeat(5_000)] })).code).toBe(200);
+  expect((await post("/v1/space/clean", { at: 2, ids: ["cache:npm"] })).code).toBe(409);
+  pc.whenIdle.mockClear(); pc.lights.mockClear(); pc.space.clean.mockClear();
+  for (const [path, body] of [["/v1/lights", { action: "purple" }], ["/v1/lights", {}], ["/v1/idle", { action: "restart", idleMinutes: 30 }], ["/v1/idle", { action: "sleep", idleMinutes: 1 }], ["/v1/idle", { action: "sleep", idleMinutes: "30; reboot" }],
+    ["/v1/space/clean", { at: 1, ids: [] }], ["/v1/space/clean", { at: 1, ids: ["x".repeat(300_000)] }]] as const) expect((await post(path, body)).code).toBe(400);
+  for (const path of ["/v1/lights", "/v1/idle", "/v1/space/scan", "/v1/space/clean"]) expect((await call(path, { method: "POST", body: "{}" }, "Bearer no")).status).toBe(401);
+  for (const action of [pc.whenIdle, pc.lights, pc.space.clean]) expect(action).not.toHaveBeenCalled();
 });
 
 it("counts working agents per folder, with the repository and its icon", async () => {

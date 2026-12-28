@@ -9,7 +9,7 @@ const found = new Map<string, { at: number; icon: string | null }>();
 /** The only pictures a phone can ask for. It sends one of these names, never a path. */
 const pictures = new Map<string, Buffer>();
 
-/** PNG only: the phone can't draw SVG in a notification. */
+/** PNG only: the phone can't draw SVG in a notification, so a PNG further down the list wins. */
 async function load(root: string): Promise<string | null> {
   const path = await findProjectIcon(root, { ...iconFiles, readSvg: async () => "", rasterize: (file) => file });
   const picture = path ? await readFile(path) : null;

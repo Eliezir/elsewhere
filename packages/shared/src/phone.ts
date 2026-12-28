@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PublishedSleepSchema } from "./hostSleep";
 import { GamingResultSchema, PowerActionSchema } from "./pcMode";
+import { RGB_ACTIONS } from "./rgb";
 import { IdleActionSchema } from "./shutdown";
 
 /** What the phone app and the small server in WSL say to each other. Reached over Tailscale only. */
@@ -9,6 +10,7 @@ export const PHONE_PORT = 47_615;
 /** An agent that wrote something this recently counts as working. */
 export const WORKING_SECONDS = 120;
 
+const IconNameSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const PhoneStatusSchema = z.object({
   version: z.literal(1),
   name: z.string().max(100),
@@ -31,18 +33,20 @@ export const PhoneStatusSchema = z.object({
     /** The repository the folder belongs to, also for a worktree. */
     repo: z.string().nullable().optional(),
     /** Ask for the picture at /v1/icon/<icon>. */
-    icon: z.string().regex(/^[a-f0-9]{16}$/).nullable().optional(),
+    icon: IconNameSchema.nullable().optional(),
   })),
   /** The first look for projects is still going. */
   scanning: z.boolean(),
   /** Null when the scan failed or hasn't finished, which is not the same as nothing running. */
-  projects: z.array(z.object({ name: z.string(), ref: z.string().nullable(), port: z.number() })).nullable(),
+  projects: z.array(z.object({ name: z.string(), ref: z.string().nullable(), port: z.number(), repo: z.string().nullable().optional(), icon: IconNameSchema.nullable().optional() })).nullable(),
   /** What the Windows app decided about sleeping. */
   sleep: PublishedSleepSchema.nullable(),
   /** The idle watcher in WSL. */
   idle: z.object({ state: z.enum(["off", "watching", "counting-down"]), action: IdleActionSchema.nullable(), idleMinutes: z.number().nullable(), secondsLeft: z.number().nullable() }),
   /** Whether the phone that asked is on the PC's own network. Null when that can't be told, or from an older server. */
   phone: z.enum(["home", "away"]).nullable().default(null),
+  /** What else this server can do. Empty from an older one. */
+  can: z.array(z.string()).default([]),
 });
 export type PhoneStatus = z.infer<typeof PhoneStatusSchema>;
 
@@ -50,6 +54,49 @@ export const PhonePowerSchema = z.object({ action: PowerActionSchema, force: z.b
 export type PhonePower = z.input<typeof PhonePowerSchema>;
 export const PhonePowerResultSchema = GamingResultSchema;
 export type PhonePowerResult = z.infer<typeof PhonePowerResultSchema>;
+
+/** What the PC does by itself once WSL has been idle for a while. Turning it off is `stay-on`. */
+export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(10).max(240) });
+export type PhoneIdle = z.infer<typeof PhoneIdleSchema>;
+
+export const PhoneLightsInputSchema = z.object({ action: z.enum(RGB_ACTIONS) });
+export const PhoneLightsSchema = z.object({
+  /**
+   * `ready`: can be switched. `closed`: Elsewhere isn't open on Windows. `not-set-up`: no OpenRGB profiles chosen there.
+   * `held`: Windows isn't in Work mode. `failed`: OpenRGB didn't answer. `none`: Elsewhere on Windows is too old.
+   */
+  state: z.enum(["ready", "closed", "not-set-up", "held", "failed", "none"]),
+  /** The last request OpenRGB took since Elsewhere opened. It can't say what the lights really look like. */
+  last: z.enum(RGB_ACTIONS).nullable(),
+});
+export type PhoneLights = z.infer<typeof PhoneLightsSchema>;
+
+/** Cleanup in WSL. The phone only gets names and sizes, and only offers what a tool downloads or builds again. Never whole projects. */
+export const PhoneSpaceItemSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["cache", "project"]),
+  name: z.string(),
+  bytes: z.number(),
+  lastUsedAt: z.number().nullable(),
+  /** Why it can't be cleared now. */
+  blocked: z.string().nullable(),
+  /** Costs little to clear: a plain download cache, or a project nobody touched for a month. */
+  suggested: z.boolean(),
+});
+export type PhoneSpaceItem = z.infer<typeof PhoneSpaceItemSchema>;
+export const PhoneSpaceSchema = z.object({
+  state: z.enum(["idle", "scanning", "cleaning"]),
+  /** When the current scan or cleanup started. */
+  since: z.number().nullable(),
+  /** Why the last scan or cleanup didn't finish. */
+  problem: z.string().nullable(),
+  scan: z.object({ at: z.number(), complete: z.boolean(), freeBytes: z.number(), totalBytes: z.number(), items: z.array(PhoneSpaceItemSchema) }).nullable(),
+  result: z.object({ at: z.number(), freedBytes: z.number(), cleaned: z.number(), skipped: z.array(z.object({ name: z.string(), reason: z.string() })) }).nullable(),
+});
+export type PhoneSpace = z.infer<typeof PhoneSpaceSchema>;
+/** `at` is the scan the person was looking at. */
+export const PhoneSpaceCleanSchema = z.object({ at: z.number(), ids: z.array(z.string().max(8200)).min(1).max(500) });
+export type PhoneSpaceClean = z.infer<typeof PhoneSpaceCleanSchema>;
 
 export interface PhonePair { host: string; port: number; token: string }
 
