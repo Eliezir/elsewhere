@@ -1,12 +1,12 @@
 import * as Notifications from "expo-notifications";
 import { check, checkUntil, sendPower, wakePc, type Checked } from "./check";
+import { cardOf, questionCard, type Category, type Shown } from "./card";
+import { fetchIcons, iconFile } from "./icons";
 import { memoryStore, notifyStore, wakeStore } from "./pair";
 import { showsNotification } from "./state";
-import { clock, duration, leaving } from "./words";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
-type Category = "pc_on" | "pc_asleep" | "pc_asleep_alexa" | "pc_ask_sleep" | "pc_ask_shutdown";
 
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
@@ -39,12 +39,12 @@ let shown = "";
 /** While a question is up, checks must not replace it. */
 let askingUntil = 0;
 
-async function put(title: string, body: string, options: { category?: Category; sticky?: boolean; force?: boolean } = {}): Promise<void> {
-  const next = JSON.stringify([title, body, options]);
-  shown = next;
+async function put({ card, category, sticky = false }: Shown, force = false): Promise<void> {
+  shown = JSON.stringify([card, category]);
   await Notifications.scheduleNotificationAsync({
     identifier: ID,
-    content: { title, body, categoryIdentifier: options.category, sticky: options.sticky ?? false, autoDismiss: false, color: "#14664c", data: { force: options.force ?? false } },
+    // The title and text are for the lock screen, a watch, or a phone that can't draw the card.
+    content: { title: card.title, body: card.detail, categoryIdentifier: category, sticky, autoDismiss: false, color: "#14664c", data: { force, card: { ...card } } },
     trigger: { channelId: CHANNEL },
   });
 }
@@ -57,21 +57,14 @@ export async function showNotification({ state, memory, at }: Checked, fresh: bo
     shown = "none";
     return;
   }
-  const name = memory.name ?? "Your PC";
-  const gone = leaving(state, memory);
-  const since = memory.sent ? `Since ${clock(memory.sent.at, at)}` : "";
-  const [title, body, options]: Parameters<typeof put> = gone ? [`${name}: ${gone.toLowerCase()}`, "Windows is on it."]
-    : state === "on" ? [`${name} is on`, [memory.working.length ? `Agent working in ${memory.working.join(", ")}` : memory.upSince ? `For ${duration((at - memory.upSince) / 1000)}` : null, memory.freeGb === null ? null : `${Math.round(memory.freeGb)} GB free`].filter(Boolean).join(" · "), { category: "pc_on", sticky: true }]
-    : state === "waking" ? [`Waking ${name}`, "Waiting for the PC to answer."]
-    : [state === "not-woken" ? `${name} didn't wake` : `${name} is asleep`, state === "not-woken" ? "It didn't answer in 2 minutes." : since, { category: (await wakeStore.load()) ? "pc_asleep" : "pc_asleep_alexa" }];
-  if (fresh || JSON.stringify([title, body, options ?? {}]) !== shown) await put(title, body, options);
+  await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
+  const next = cardOf(state, memory, at, (await wakeStore.load()) !== null, iconFile);
+  if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
 }
 
 async function ask(action: "sleep" | "shutdown", reason: string | null): Promise<void> {
-  const name = (await memoryStore.load()).name ?? "your PC";
   askingUntil = Date.now() + 2 * 60_000;
-  await put(action === "sleep" ? `Put ${name} to sleep?` : `Shut down ${name}?`, reason ? `Still running: ${reason}. Doing this now cuts it off.` : "Windows warns for 30 seconds, then turns off.",
-    { category: action === "sleep" ? "pc_ask_sleep" : "pc_ask_shutdown", force: reason !== null });
+  await put(questionCard(action, reason, await memoryStore.load(), iconFile), reason !== null);
 }
 
 async function send(action: "sleep" | "shutdown", force: boolean): Promise<void> {

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Elsewhere",
     "slug": "elsewhere",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "scheme": "elsewhere",
     "platforms": [
       "android",
@@ -14,7 +14,7 @@
     "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -56,6 +56,7 @@
           }
         }
       ],
+      "./plugins/older-android",
       [
         "expo-notifications",
         {

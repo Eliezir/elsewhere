@@ -2,7 +2,7 @@
 
 Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa.
 
-- **Notification:** stays in the drawer while the PC is on and you're out, with **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
 
 ## How it works
@@ -13,11 +13,19 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
 The server listens only on the PC's Tailscale address, port 47615. The phone needs Tailscale turned on. Traffic is plain HTTP inside Tailscale's encrypted connection, and the app refuses addresses outside Tailscale's range. Mobile carriers use the same range, so with Tailscale turned off a request, with its secret, can go to the carrier's network instead. The secret is useless without access to your Tailscale network.
 
-Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agent project names but never what an agent wrote.
+Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agents' project names and icons but never what an agent wrote.
 
 ### How fresh it is
 
 With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back.
+
+### The notification card
+
+Android 12 and newer put their own frame around custom notifications, except for apps made for Android 11 or older. So `plugins/older-android.js` marks the app as made for Android 11 (API 30). The cost: Android may warn when you install it, and the Play Store wouldn't take it.
+
+`modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
+
+An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 512 KB. Other projects get a letter.
 
 ### At home or out
 

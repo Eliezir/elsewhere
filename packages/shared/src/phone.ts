@@ -6,6 +6,9 @@ import { IdleActionSchema } from "./shutdown";
 /** What the phone app and the small server in WSL say to each other. Reached over Tailscale only. */
 export const PHONE_PORT = 47_615;
 
+/** An agent that wrote something this recently counts as working. */
+export const WORKING_SECONDS = 120;
+
 export const PhoneStatusSchema = z.object({
   version: z.literal(1),
   name: z.string().max(100),
@@ -18,7 +21,18 @@ export const PhoneStatusSchema = z.object({
     uptimeSeconds: z.number(),
   }).nullable(),
   /** Coding agents that wrote something in the last hour. Never what they wrote. */
-  agents: z.array(z.object({ tool: z.enum(["claude", "codex"]), project: z.string(), idleSeconds: z.number() })),
+  agents: z.array(z.object({
+    tool: z.enum(["claude", "codex"]),
+    /** The folder's name. */
+    project: z.string(),
+    idleSeconds: z.number(),
+    /** Sessions in this folder that wrote something in the last two minutes. Missing from an older server. */
+    working: z.number().int().optional(),
+    /** The repository the folder belongs to, also for a worktree. */
+    repo: z.string().nullable().optional(),
+    /** Ask for the picture at /v1/icon/<icon>. */
+    icon: z.string().regex(/^[a-f0-9]{16}$/).nullable().optional(),
+  })),
   /** The first look for projects is still going. */
   scanning: z.boolean(),
   /** Null when the scan failed or hasn't finished, which is not the same as nothing running. */

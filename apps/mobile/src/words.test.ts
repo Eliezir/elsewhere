@@ -24,7 +24,7 @@ it("fits the state in one line for the widget", () => {
   const at = now - 29 * 60_000;
   const memory = { ...EMPTY, upSince: now - 3 * 3_600_000, seenAt: at };
   expect(shortText("on", memory, now)).toBe("For 3 h");
-  expect(shortText("on", { ...memory, working: ["atlas"] }, now)).toBe("For 3 h · agent working");
+  expect(shortText("on", { ...memory, agents: 1 }, now)).toBe("For 3 h · 1 agent working");
   expect(shortText("on", { ...memory, sent: { action: "sleep", at: now } }, now)).toBe("Going to sleep");
   expect(leaving("asleep", { ...memory, sent: { action: "sleep", at } })).toBeNull();
   expect(shortText("asleep", { ...memory, sent: { action: "sleep", at } }, now)).toBe(`Since ${clock(at, now)}`);

@@ -1,0 +1,31 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="212dp">
+
+  <ImageView android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="20dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+      <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:singleLine="true" android:textColor="#ffffff" android:textSize="23sp" android:textStyle="bold" />
+      <TextView android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:singleLine="true" android:textColor="#e6ffffff" android:textSize="13sp" android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:layout_marginEnd="64dp" android:ellipsize="end" android:maxLines="2" android:textColor="#f2ffffff" android:textSize="15sp" />
+
+    <LinearLayout android:id="@+id/icons" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:visibility="gone">
+      <ImageView android:id="@+id/icon1" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:visibility="gone" />
+      <ImageView android:id="@+id/icon2" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:visibility="gone" />
+      <ImageView android:id="@+id/icon3" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:visibility="gone" />
+      <ImageView android:id="@+id/icon4" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:visibility="gone" />
+      <TextView android:id="@+id/more" android:layout_width="38dp" android:layout_height="38dp" android:background="@drawable/pc_card_more" android:gravity="center" android:textColor="#ffffff" android:textSize="13dp" android:textStyle="bold" android:visibility="gone" />
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp">
+      <TextView android:id="@+id/button1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/pc_card_primary" android:gravity="center" android:singleLine="true" android:textColor="#142f27" android:textSize="15sp" android:textStyle="bold" android:visibility="gone" />
+      <TextView android:id="@+id/button2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="10dp" android:background="@drawable/pc_card_secondary" android:gravity="center" android:singleLine="true" android:textColor="#ffffff" android:textSize="15sp" android:textStyle="bold" android:visibility="gone" />
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

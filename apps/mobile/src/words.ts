@@ -1,4 +1,4 @@
-import type { PhoneStatus } from "@vmc/shared/phone";
+import { WORKING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
 import type { Memory, State } from "./state";
 
 const HOLDS: Record<string, string> = {
@@ -13,8 +13,7 @@ export function duration(seconds: number): string {
   return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
 }
 
-/** An agent that wrote something in the last two minutes counts as working. */
-export const isWorking = (idleSeconds: number) => idleSeconds < 120;
+export const isWorking = (idleSeconds: number) => idleSeconds < WORKING_SECONDS;
 
 export function agentText(idleSeconds: number): string {
   return isWorking(idleSeconds) ? "Working now" : `Quiet for ${duration(idleSeconds)}`;
@@ -48,13 +47,14 @@ const LEAVING = { sleep: "Going to sleep", shutdown: "Shutting down", restart: "
 /** The PC took a power action from this phone and is still answering. */
 export const leaving = (state: State, memory: Memory): string | null => (state === "on" && memory.sent ? LEAVING[memory.sent.action] : null);
 
-const agents = (working: string[]) => (working.length > 1 ? `${working.length} agents working` : working.length === 1 ? "agent working" : null);
+/** "3 agents" */
+export const agentCount = (count: number) => `${count} ${count === 1 ? "agent" : "agents"}`;
 
 /** One short line for the widget. */
 export function shortText(state: State, memory: Memory, now = Date.now()): string {
   const since = memory.sent ? `Since ${clock(memory.sent.at, now)}` : "";
   switch (state) {
-    case "on": return leaving(state, memory) ?? ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, agents(memory.working)].filter(Boolean).join(" · ") || "Nothing running");
+    case "on": return leaving(state, memory) ?? ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, memory.agents ? `${agentCount(memory.agents)} working` : null].filter(Boolean).join(" · ") || "Nothing running");
     case "asleep": case "off": return since;
     case "restarting": return "Back in a few minutes";
     case "waking": return "Waiting for the PC";

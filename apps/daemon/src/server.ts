@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { PhonePowerSchema } from "@vmc/shared/phone";
+import { picture } from "./icons";
 import type { Pc } from "./pc";
 
 const MAX_BODY = 1_000;
@@ -29,6 +30,12 @@ export function createPhoneServer(token: string, pc: Pc): Server {
       if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) return send(res, 401, { error: "Pair this phone again." });
       const route = `${req.method} ${req.url}`;
       if (route === "GET /v1/status") return send(res, 200, await pc.status(req.socket.remoteAddress));
+      const icon = /^GET \/v1\/icon\/([a-f0-9]{16})$/.exec(route)?.[1];
+      const png = icon ? picture(icon) : null;
+      if (png) {
+        res.writeHead(200, { "content-type": "image/png", "content-length": png.length });
+        return void res.end(png);
+      }
       if (route === "POST /v1/stay-on") return send(res, 200, await pc.stayOn());
       if (route === "POST /v1/power") {
         const input = PhonePowerSchema.safeParse(await readJson(req).catch(() => null));

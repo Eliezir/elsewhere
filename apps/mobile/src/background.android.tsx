@@ -4,6 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { AppState } from "react-native";
 import { registerWidgetTaskHandler, requestPinWidget, requestWidgetUpdate, type WidgetInfo } from "react-native-android-widget";
 import { check, checkUntil, followChecks, sendPower, wakePc, type Checked } from "./check";
+import { forgetIcons } from "./icons";
 import { handleTap, setUpNotification, showNotification } from "./notification";
 import { pairStore, wakeStore } from "./pair";
 import { PcWidget, type WidgetView } from "./Widget";
@@ -26,7 +27,7 @@ async function follow(checked: Checked): Promise<void> {
   last = checked;
   const view = await viewOf(checked);
   const { memory, state } = checked;
-  const next = JSON.stringify([state, memory.name, memory.working, memory.freeGb && Math.round(memory.freeGb), memory.sent, view.canWake, Math.floor(checked.at / 300_000)]);
+  const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, view.canWake, Math.floor(checked.at / 300_000)]);
   const changed = next !== drawn;
   drawn = next;
   await Promise.all([
@@ -91,6 +92,7 @@ export async function refreshNotification(): Promise<void> {
   if ((await pairStore.load()) === null) {
     last = null;
     drawn = "";
+    forgetIcons();
     await Notifications.dismissAllNotificationsAsync();
     await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(await viewOf(null)) });
   } else if (last) await showNotification(last, true);

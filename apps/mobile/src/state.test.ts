@@ -39,6 +39,8 @@ it("keeps what the PC last said and forgets actions it came back from", () => {
   const sent = { action: "sleep" as const, at: now - 10_000 };
   const next = remember({ ...EMPTY, sent, wakeAt: now }, on, now);
   expect(next).toMatchObject({ name: "pc", seenAt: now, upSince: now - 60_000, working: ["atlas"], freeGb: 14, place: "away", wakeAt: null, sent });
+  // An older server, which doesn't count agents or know repositories.
+  expect(next).toMatchObject({ agents: 2, projects: [{ name: "atlas", icon: null }], quietSince: null });
   expect(remember(next, on, now + 120_000).sent).toBeNull();
   expect(remember({ ...next, sent: null }, away, now)).toMatchObject({ seenAt: now, sent: null });
   // It went quiet and answered again: it's back, not still going to sleep.
@@ -57,4 +59,13 @@ it("shows the fixed notification away from home, with a way back after sleep", (
   expect(showsNotification("on", at("away"), "never")).toBe(false);
   expect(showsNotification("asleep", at("home"), "away")).toBe(true);
   expect(showsNotification("no-answer", at("away"), "always")).toBe(false);
+});
+
+it("counts agents and lists each project once, worktrees included", () => {
+  const agent = { tool: "claude" as const, idleSeconds: 5, icon: "a".repeat(16) };
+  const reply = (agents: PhoneStatus["agents"]): Reply => ({ ok: true, status: { ...status, agents } });
+  expect(remember(EMPTY, reply([{ ...agent, project: "fix-1", repo: "atlas", working: 2 }, { ...agent, project: "fix-2", repo: "atlas", working: 1 }, { ...agent, project: "notes", repo: null, icon: null, working: 1 }, { ...agent, project: "old", idleSeconds: 700, working: 0 }]), now))
+    .toMatchObject({ agents: 4, projects: [{ name: "atlas", icon: "a".repeat(16) }, { name: "notes", icon: null }], quietSince: null });
+  expect(remember(EMPTY, reply([{ ...agent, project: "a", idleSeconds: 900, working: 0 }, { ...agent, project: "b", idleSeconds: 700, working: 0 }]), now)).toMatchObject({ agents: 0, projects: [], quietSince: now - 700_000 });
+  expect(remember(EMPTY, reply([]), now).quietSince).toBeNull();
 });
