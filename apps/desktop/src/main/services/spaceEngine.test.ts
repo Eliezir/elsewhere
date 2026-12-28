@@ -114,8 +114,8 @@ describe("space engine", { timeout: 60_000 }, () => {
   });
 
   it("leaves a project alone when something starts in it while the others are cleared", async () => {
-    const [first, last] = [project("batch-a"), project("batch-z")];
-    const names = ["batch-a", "batch-b", "batch-c", "batch-d", "batch-e", "batch-z"];
+    const [first, last] = [project("queue-a"), project("queue-z")];
+    const names = ["queue-a", "queue-b", "queue-c", "queue-d", "queue-e", "queue-z"];
     names.slice(1, -1).forEach((name) => project(name));
     const data = await scan();
     const { spawn } = await import("node:child_process");
