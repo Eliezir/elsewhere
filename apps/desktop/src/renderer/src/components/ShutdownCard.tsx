@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { ShutdownStatus } from "@vmc/shared";
 import { Power } from "lucide-react";
-import { Segmented, SliderRow, SwitchControl } from "@/components/controls";
+import { Button, Segmented, SliderRow, SwitchControl } from "@/components/controls";
 import { HostSleepInfo, hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { ExpandableRow, PanelHeading, useBackgroundAction } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
@@ -60,7 +60,10 @@ export function ShutdownRow() {
 }
 
 function ShutdownPanel() {
-  const { settings, update, profile, target, status, state, armed, sleeping } = useShutdown();
+  const { settings, update, profile, target, status, state, armed, sleeping: running } = useShutdown();
+  const sleeping = settings.shutdownMode === "sleep";
+  // The choice above differs from what is already on in WSL. Nothing changes there until it is turned off.
+  const mismatch = armed && running !== sleeping;
   const queryClient = useQueryClient();
   const canWake = MAC_PATTERN.test(profile.mac.trim());
   const name = profile.name || "the host";
@@ -83,7 +86,7 @@ function ShutdownPanel() {
           ? { state: "error", message: result.error ?? "Couldn't reach the host." }
           : enable
             ? `On. ${name} will ${settings.shutdownMode === "sleep" ? "sleep" : "shut down"} after ${settings.shutdownIdle} min with nothing running.`
-            : "Off. It stays on until you turn it off yourself.",
+            : `Off. ${name} no longer ${running ? "sleeps" : "shuts down"} when WSL is idle.`,
     },
   );
 
@@ -96,14 +99,22 @@ function ShutdownPanel() {
           <PanelHeading>When idle</PanelHeading>
           <Segmented id="idle-mode" label="When idle" options={MODES} value={settings.shutdownMode} onChange={(value) => update({ shutdownMode: value })} />
         </div>
-        {fromWindows ? <HostSleepInfo name={name} /> : <div className="flex items-center justify-between gap-4 py-1">
+        {mismatch ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--status-warning-fill)] px-3.5 py-3">
+            <div className="min-w-0 flex-1 basis-64 text-[var(--status-warning-text)]">
+              <div className="text-sm font-semibold">{running ? "Sleep is still on" : "Shut down is still on"}</div>
+              <div className="mt-0.5 text-xs leading-relaxed">{`${name} will ${running ? "sleep" : "power off"} after ${status.data?.idleMinutes ?? settings.shutdownIdle} min with WSL idle. Turn that off to use ${sleeping ? "Sleep" : "Shut down"} instead.`}</div>
+            </div>
+            <Button size="sm" variant="primary" state={toggle.buttonState} loadingLabel="Turning off…" successLabel="Off" disabled={status.data?.reachable === false} onClick={() => void toggle.run(false)}>{running ? "Turn off sleep" : "Turn off shut down"}</Button>
+          </div>
+        ) : fromWindows ? <HostSleepInfo name={name} /> : <div className="flex items-center justify-between gap-4 py-1">
           <div className="min-w-0">
             <div className="text-sm">{sleeping ? "Sleep when nothing is running" : "Shut down when nothing is running"}</div>
             <div className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
               {canWake
                 ? sleeping
                   ? "Puts the PC to sleep once no agent has written anything and nothing is building. It wakes faster than a full start, and new activity during the warning cancels it."
-                  : "Powers the PC off completely once no agent has written anything and nothing is building. Wake brings it back."
+                  : "Powers the PC off completely once no agent has written anything and nothing is building in WSL. It can't tell whether someone is using Windows. Wake brings it back."
                 : "Save this host's MAC address first, otherwise you couldn't wake it again from here."}
             </div>
           </div>
@@ -117,13 +128,13 @@ function ShutdownPanel() {
         <ResultLine state={toggle.state} message={toggle.message} />
         {state === "counting-down" && (
           <p className="text-xs text-[var(--status-warning-text)]">
-            {`${sleeping ? "Sleeping" : "Shutting down"} in ${clock(status.data?.secondsLeft ?? 0)}.`}
+            {`${running ? "Sleeping" : "Shutting down"} in ${clock(status.data?.secondsLeft ?? 0)}.`}
           </p>
         )}
         {pendingError && <ResultLine state="error" message={pendingError} />}
       </section>
 
-      {!fromWindows && <section className="flex flex-col border-t border-[var(--hairline)] pt-2" aria-label="Timing">
+      {!fromWindows && !mismatch && <section className="flex flex-col border-t border-[var(--hairline)] pt-2" aria-label="Timing">
         <SliderRow label="Idle for" hint="How long with no agent activity, no build and low load" value={settings.shutdownIdle} min={5} max={120} unit=" min" onChange={(value) => update({ shutdownIdle: value })} />
         <SliderRow
           label={sleeping ? "Warning before sleep" : "Warning before power off"}

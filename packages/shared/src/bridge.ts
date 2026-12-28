@@ -19,6 +19,7 @@ export const IPC = {
   tailscaleStatus: "tailscale:status",
   openMainWindow: "window:open-main",
   navigate: "window:navigate",
+  popoverHeight: "window:popover-height",
   macWorktrees: "worktrees:mac",
   vmSnapshot: "vm:snapshot",
   moveStart: "move:start",
@@ -165,5 +166,7 @@ export interface Api {
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;
   disarmShutdown(input: ShutdownTarget): Promise<ShutdownStatus>;
   openMainWindow(section?: string): Promise<void>;
+  /** Fits the menu bar window to its content. */
+  setPopoverHeight(height: number): Promise<void>;
   onNavigate(listener: (section: string) => void): () => void;
 }

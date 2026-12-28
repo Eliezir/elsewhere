@@ -3,7 +3,9 @@ import ENGINE from "./spaceEngine.py?raw";
 import { describeSshFailure, runLocal, runSsh, type SshResult } from "./ssh";
 
 const SCAN_TIMEOUT_MS = 5 * 60_000;
-const CLEAN_TIMEOUT_MS = 15 * 60_000;
+const CLEAN_TIMEOUT_MS = 30 * 60_000;
+/** No new item starts after this. What is left of the timeout is for finishing the current one. */
+const CLEAN_SECONDS = 15 * 60;
 const MARK = "@@SPACE ";
 
 export type SpaceRunner = (target: SpaceTarget, script: string, timeout: number) => Promise<SshResult>;
@@ -63,7 +65,7 @@ export async function cleanSpace({ target, items }: SpaceCleanInput, run = runOn
   if (cleaning.has(key)) return { status: "unavailable", reason: "A cleanup is already running on this computer." };
   cleaning.add(key);
   try {
-    const result = await runEngine(target, { op: "clean", items }, CLEAN_TIMEOUT_MS, run);
+    const result = await runEngine(target, { op: "clean", items, seconds: CLEAN_SECONDS }, CLEAN_TIMEOUT_MS, run);
     if ("reason" in result) return { status: "unavailable", reason: `${result.reason} Scan again to see what was deleted.` };
     const parsed = SpaceCleanResultSchema.safeParse(result.data);
     return parsed.success ? parsed.data : { status: "unavailable", reason: "The result couldn't be read. Scan again to see what was deleted." };

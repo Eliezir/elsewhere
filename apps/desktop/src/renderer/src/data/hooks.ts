@@ -110,7 +110,8 @@ export function useShutdownStatus(host: string, user: string) {
     queryKey: ["shutdown-status", target.host, target.user],
     queryFn: () => window.api.getShutdownStatus({ target }),
     enabled: VmTargetSchema.safeParse(target).success,
-    refetchInterval: 15000,
+    // Close to live while it counts down.
+    refetchInterval: (query) => (query.state.data?.state === "counting-down" ? 3000 : 15000),
     staleTime: 5000,
     retry: false,
   });

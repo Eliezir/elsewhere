@@ -5,6 +5,8 @@ it("only admits the normal app document, not the tray, alternate file or remote 
   const file = "file:///Program%20Files/Elsewhere/out/renderer/index.html";
   expect(isExpectedMainDocument(file + "?query=1#/", file)).toBe(true);
   expect(isExpectedMainDocument(file + "#/popover", file)).toBe(false);
+  expect(isExpectedMainDocument(file + "#/popover", file, "#/popover")).toBe(true);
+  expect(isExpectedMainDocument("file:///Downloads/index.html#/popover", file, "#/popover")).toBe(false);
   expect(isExpectedMainDocument("file:///Downloads/index.html#/", file)).toBe(false);
   const dev = "http://localhost:5173/";
   expect(isExpectedMainDocument(dev + "#/", dev)).toBe(true);

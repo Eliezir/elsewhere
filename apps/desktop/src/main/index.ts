@@ -8,7 +8,7 @@ import { getLinkStatus, linkTooltip, onLinkChange } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, powerMonitor, Tray } from "electron";
-import { IPC } from "@vmc/shared";
+import { IPC, type LinkStatus } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
 import { createMainWindow, createPopover, togglePopover } from "./windows";
@@ -68,9 +68,10 @@ function showMainWindow(section?: string): void {
   sendSection(mainWindow, section);
 }
 
-function trayImage(): Electron.NativeImage {
+/** On the Mac the icon also shows whether the PC answers or needs an approval. */
+function trayImage(state: LinkStatus["state"]): Electron.NativeImage {
   if (process.platform !== "darwin") return nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")).resize({ width: 16, height: 16, quality: "best" });
-  const image = nativeImage.createFromPath(join(app.getAppPath(), "resources/trayTemplate.png"));
+  const image = nativeImage.createFromPath(join(app.getAppPath(), `resources/tray${state === "offline" ? "Offline" : state === "approval" ? "Alert" : ""}Template.png`));
   image.setTemplateImage(true);
   return image;
 }
@@ -85,7 +86,7 @@ function syncTray(popover: BrowserWindow): void {
     return;
   }
   if (tray !== null) return;
-  const created = new Tray(trayImage());
+  const created = new Tray(trayImage(getLinkStatus().state));
   created.setToolTip(linkTooltip(getLinkStatus()));
   created.on("click", () => togglePopover(popover, created.getBounds()));
   created.on("right-click", () =>
@@ -120,6 +121,7 @@ void app.whenReady().then(async () => {
   syncTray(popover);
   onLinkChange((status) => {
     tray?.setToolTip(linkTooltip(status));
+    tray?.setImage(trayImage(status.state));
   });
   onPrefsChange(() => {
     syncTray(popover);

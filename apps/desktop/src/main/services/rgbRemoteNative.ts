@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage } from "electron";
 import { IPC } from "@vmc/shared";
 import { normalizeMacName, rgbPcProfileKey, type RgbAwayRequest, type RgbAwayStatus, type RgbRemoteClientRequest, type RgbRelayStatus, type RgbRemoteClientStatus } from "@vmc/shared/rgb";
-import { isTrustedAppMainFrame } from "../trustedAppFrame";
+import { isTrustedAppFrame, isTrustedAppMainFrame } from "../trustedAppFrame";
 import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
 import { createRgbAutomation, type RgbEligibility, type RgbObservation } from "./rgbAutomation";
@@ -277,11 +277,14 @@ export function registerNativeRgbClient(userData: string) {
     if (pair) client.resume(pair);
   });
   const trustedMac = (event: Parameters<typeof isTrustedAppMainFrame>[0]) => process.platform === "darwin" && isTrustedAppMainFrame(event);
-  ipcMain.handle(IPC.rgbRemoteStatus, (event, profileKey: unknown) => scoped.status(trustedMac(event) ? profileKey : null));
+  const quickMac = (event: Parameters<typeof isTrustedAppFrame>[0]) => process.platform === "darwin" && isTrustedAppFrame(event);
+  ipcMain.handle(IPC.rgbRemoteStatus, (event, profileKey: unknown) => scoped.status(quickMac(event) ? profileKey : null));
   ipcMain.handle(IPC.rgbRemoteControl, (event, profileKey: unknown, raw: unknown) => {
-    if (!trustedMac(event)) return scoped.status(null);
+    if (!quickMac(event)) return scoped.status(null);
     const input = validRequest(raw);
     if (!input) return scoped.status(profileKey);
+    // The menu bar only switches the lights. Pairing stays in the main window.
+    if (input.type !== "off" && input.type !== "restore" && !trustedMac(event)) return scoped.status(profileKey);
     return scoped.run(profileKey, async () => {
       const result = await perform(input);
       // Save only while this PC is still the selected one: the client's pairing belongs to the selection.

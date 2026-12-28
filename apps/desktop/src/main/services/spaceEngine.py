@@ -594,7 +594,12 @@ def clean(request):
     procs, mounts = processes(), mount_points()
     actions = {"cache": clean_cache, "parts": clean_parts, "project": remove_project}
     results = []
+    # Stops by itself before the app gives up waiting, so nothing is deleted after the app says it ended.
+    deadline = time.monotonic() + request.get("seconds", 0)
     for item in request.get("items", [])[:500]:
+        if time.monotonic() >= deadline:
+            results.append({"kind": item.get("kind"), "id": item.get("id"), **skipped("Not reached in time")})
+            continue
         try:
             outcome = actions[item["kind"]](item, procs, mounts)
         except Exception as error:

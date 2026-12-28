@@ -24,15 +24,15 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
-| Computer | Download v0.4.8 |
+| Computer | Download v0.4.9 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.8/Elsewhere-0.4.8-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.8). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.9). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Version 0.4.8 scans WSL and this Mac with Claude Code to find caches and old projects to clean up, with weekly or monthly routines that are off by default. Your existing Git worktrees stay on disk.
+Version 0.4.9 gives Cleanup a tab per computer and section, deletes several projects with one review, and puts running projects and quick controls in the menu bar. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
@@ -49,7 +49,7 @@ Each preview uses a separate, temporary browser session through an SSH tunnel. E
 
 ### Check the connection
 
-Click the macOS menu bar icon to see the selected host, its SSH state and the most recent disk reading. Right-click to open a section or quit. Switching hosts closes the previous preview windows and clears their connection status.
+Click the macOS menu bar icon to open a running project's preview, lend the keyboard and mouse to the PC, switch its lights, use the power controls and see free disk space. If the PC is about to shut down for being idle, **Keep it on** cancels it. The icon changes when the PC doesn't answer or SSH needs approval. Right-click to open a section or quit. Switching hosts closes the previous preview windows and clears their connection status.
 
 <p align="center">
   <img src="docs/screenshots/menu-connected.png" width="45%" alt="Connected menu with preview count and WSL disk space">
@@ -63,7 +63,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.
 
 - **Scan with Claude** measures package caches, your projects and other large folders in WSL or on this Mac. The computer's own Claude Code gets their names, sizes, dates and git status, never file contents, and adds advice. Without Claude Code you still get the list.
-- **You choose what goes.** Ticking a project clears its dependencies and build files and keeps your code. **Remove** deletes a whole project after you type its name, and only if everything is committed and on its remote. Elsewhere checks every folder again before deleting and skips anything in use.
+- **You choose what goes.** Pick a computer, then a tab: Overview, Projects, Dependencies, Caches, Folders or Routines. **Dependencies** keeps your code. **Projects** deletes whole projects, several at once if you like, and only if no work would be lost. You review everything in one list, and hold the button if it includes whole projects. Elsewhere checks every folder again before deleting and skips anything in use.
 - **Routines** can clear package caches and old project files every week or month, or remind you about old projects. They are off by default and never remove a whole project. See [Cleanup](docs/CLEANUP.md).
 - On Windows, **Clear app cache** only clears Elsewhere's own HTTP cache.
 - With disk notifications enabled, Elsewhere checks the active Windows profile weekly while the app is running. Click the reminder to open Cleanup. Manage disk, connection and forwarding alerts in **Settings → Notifications**.

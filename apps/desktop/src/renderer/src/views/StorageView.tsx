@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { VmTargetSchema, type VmStorage } from "@vmc/shared";
-import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Folder, PlugZap, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Folder, Laptop, Monitor, PlugZap } from "lucide-react";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
 import { ResultLine, Section, SettingsRow, SkeletonBar, SkeletonGroup, SkeletonRow, useAction } from "@/components/ui";
@@ -12,8 +12,8 @@ import { formatBytes } from "@/lib/format";
 import { activeOf, enabledProfiles, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { CleanupRoutines } from "@/components/cleanup/CleanupRoutines";
-import { SpaceReviewSection } from "@/components/cleanup/SpaceReviewSection";
+import { ComputerCleanup } from "@/components/cleanup/ComputerCleanup";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { NpmMaintenanceCard } from "./NpmMaintenanceCard";
 import { changeOver, formatChange, homeRelative, loadHistory, recordSample, saveHistory, type StorageSample } from "@/lib/storageHistory";
 
@@ -121,7 +121,7 @@ function LargestFolders({ query }: { query: UseQueryResult<VmStorage> }) {
     );
   }
   const entries = query.data?.reachable ? query.data.entries.slice(0, TOP) : [];
-  if (entries.length === 0) return <p className="text-[13px] text-[var(--text-secondary)]">No folder sizes yet. Check space to measure them.</p>;
+  if (entries.length === 0) return <p className="text-[13px] text-[var(--text-secondary)]">No folder sizes yet. Scan to measure them.</p>;
   const max = entries[0]?.bytes ?? 0;
   return (
     <ul className="divide-y divide-[var(--hairline)] rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] px-4">
@@ -138,89 +138,29 @@ function LargestFolders({ query }: { query: UseQueryResult<VmStorage> }) {
   );
 }
 
-/* ---------- One host: hero, candidates, folders ---------- */
+/* ---------- One computer ---------- */
 
-function useCheckSpace(query: UseQueryResult<VmStorage>, name: string) {
-  return useAction(
-    async () => {
-      const fresh = await query.refetch();
-      if (fresh.isError) throw new Error("The folder scan stopped before it finished.");
-      return fresh.data;
-    },
-    {
-      loadingMessage: `Measuring ${name}…`,
-      resolve: (data) =>
-        !data ? undefined
-          : !data.reachable ? { state: "error", message: data.error ?? "The host did not answer." }
-          : `Checked. ${formatBytes(data.diskTotalBytes - data.diskUsedBytes)} free.`,
-    },
-  );
-}
-
-function HostSection({ id, title, name, query, pc, extra }: {
-  id: string;
-  title: string;
-  name: string;
-  query: UseQueryResult<VmStorage>;
-  pc: boolean;
-  extra?: (checkSpace: () => Promise<unknown>) => ReactNode;
-}) {
-  const check = useCheckSpace(query, name);
-  return (
-    <div className="flex flex-col gap-5">
-      <Section
-        title={title}
-        description={pc ? "Check the folders before you decide what to keep." : "The largest folders, measured on demand."}
-        action={
-          <Button variant="primary" size="sm" state={check.buttonState !== "idle" ? check.buttonState : query.isFetching ? "loading" : "idle"} loadingLabel="Checking…" successLabel="Checked"
-            icon={<RefreshCw size={13} aria-hidden />} disabled={(query.isFetching && !check.busy) || notStarted(query)} onClick={() => void check.run()}>
-            Check space
-          </Button>
-        }
-      >
-        <ResultLine className="empty:hidden" state={check.state} message={check.message} />
-        <FreeSpaceHero id={id} query={query} pc={pc} />
-      </Section>
-      {extra?.(() => check.run())}
-      <Section level={3} title="Largest folders" description={`Top ${TOP} on ${name}. Nothing here is deleted.`}>
-        <LargestFolders query={query} />
-      </Section>
-    </div>
-  );
-}
-
-function RemoteHost({ id, name, host, user, pc, selected, many }: {
-  id: string; name: string; host: string; user: string; pc: boolean; selected: boolean; many: boolean;
-}) {
+function RemoteHost({ id, name, host, user, pc, selected }: { id: string; name: string; host: string; user: string; pc: boolean; selected: boolean }) {
   const query = useHostStorage(host, user);
   const target = { host: host.trim(), user: user.trim() };
   const available = VmTargetSchema.safeParse(target).success;
   return (
-    <HostSection
-      id={id}
+    <ComputerCleanup
+      target={target}
       name={name}
-      title={pc ? (many ? `Space in WSL · ${name}` : "Space in WSL") : `Space on ${name}`}
-      query={query}
-      pc={pc}
-      extra={pc ? (checkSpace) => (
-        <>
-          <SpaceReviewSection target={target} name={name} available={available} onCleaned={checkSpace} />
-          <CleanupRoutines target={target} name={name} available={available} selected={selected} />
-          <NpmMaintenanceCard key={JSON.stringify([id, target.host, target.user, selected])} input={{ target, profileId: id }} available={available && selected} refresh={async () => { await checkSpace(); }} />
-        </>
-      ) : undefined}
+      available={available}
+      selected={selected}
+      hero={<FreeSpaceHero id={id} query={query} pc={pc} />}
+      largest={<LargestFolders query={query} />}
+      refresh={() => query.refetch()}
+      extra={pc ? <NpmMaintenanceCard key={JSON.stringify([id, target.host, target.user, selected])} input={{ target, profileId: id }} available={available && selected} refresh={async () => { await query.refetch(); }} /> : null}
     />
   );
 }
 
 function MacHost() {
   const query = useMacStorage();
-  return <HostSection id="mac" name="this Mac" title="This Mac" query={query} pc={false} extra={(checkSpace) => (
-    <>
-      <SpaceReviewSection target={null} name="this Mac" available onCleaned={checkSpace} />
-      <CleanupRoutines target={null} name="this Mac" available selected />
-    </>
-  )} />;
+  return <ComputerCleanup target={null} name="this Mac" available selected hero={<FreeSpaceHero id="mac" query={query} pc={false} />} largest={<LargestFolders query={query} />} refresh={() => query.refetch()} />;
 }
 
 /* ---------- Windows: Elsewhere's own web cache ---------- */
@@ -275,20 +215,34 @@ function AddPcRow() {
   );
 }
 
+const LOCAL = "local";
+/** The computer you last looked at, kept while the app is open. */
+let lastComputer: string | null = null;
+
 export function StorageView() {
   const [settings] = useSettings();
   const hosts = enabledProfiles(settings).filter((profile) => profile.host.trim() !== "");
-  const hasPc = hosts.some((profile) => hostKind(profile) === "pc");
   const active = activeOf(settings).id;
   // The selected host first, so the screen opens on the PC in use.
   const ordered = [...hosts].sort((a, b) => Number(b.id === active) - Number(a.id === active));
+  const windows = window.api.platform === "win32";
+  const [picked, setPicked] = useState(lastComputer);
+  const computers = [...(ordered.length > 0 ? ordered.map((p) => ({ id: p.id, label: p.name, icon: <Monitor size={14} aria-hidden /> })) : [{ id: "add", label: "WSL PC", icon: <Monitor size={14} aria-hidden /> }]),
+    { id: LOCAL, label: windows ? "This Windows PC" : "This Mac", icon: <Laptop size={14} aria-hidden /> }];
+  const current = computers.find((c) => c.id === picked)?.id ?? computers[0]?.id ?? LOCAL;
+  const host = ordered.find((p) => p.id === current);
   return (
-    <div className="page-scroll flex flex-col gap-8">
-      {!hasPc && <AddPcRow />}
-      {ordered.map((profile) => (
-        <RemoteHost key={profile.id} id={profile.id} name={profile.name} host={profile.host} user={profile.user} pc={hostKind(profile) === "pc"} selected={active === profile.id} many={hosts.length > 1} />
-      ))}
-      {window.api.platform === "win32" ? <LocalAppCacheCard /> : <MacHost />}
+    <div className="page-scroll flex flex-col gap-4">
+      <Tabs value={current} onValueChange={(id) => { lastComputer = id; setPicked(id); }}>
+        <TabsList aria-label="Computer" className="settings-tabs">
+          {computers.map((c) => <TabsTrigger key={c.id} value={c.id}><span className="inline-flex items-center gap-1.5">{c.icon}{c.label}</span></TabsTrigger>)}
+        </TabsList>
+        <TabsContent value={current} className="mt-4">
+          {host ? <RemoteHost key={host.id} id={host.id} name={host.name} host={host.host} user={host.user} pc={hostKind(host) === "pc"} selected={active === host.id} />
+            : current === LOCAL ? (windows ? <LocalAppCacheCard /> : <MacHost />)
+            : <AddPcRow />}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
