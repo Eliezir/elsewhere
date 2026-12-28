@@ -38,7 +38,9 @@ it("turns on, shows a code, and leaves nothing running after turning off", () =>
   expect(run("on")).toEqual({ state: "on", outdated: false, link: null });
   expect(readFileSync(server, "utf8")).toBe(SERVER);
   expect(statSync(server).mode & 0o077).toBe(0);
-  expect(readFileSync(unit, "utf8")).toContain(`ExecStart="${home}/.nvm/versions/node/v22.0.0/bin/node" "${server}"`);
+  // A Node.js installed for the whole computer wins over the one in the stand-in home.
+  const node = [`${home}/.nvm/versions/node/v22.0.0/bin/node`, "/usr/local/bin/node", "/usr/bin/node"];
+  expect(node.map((path) => `ExecStart="${path}" "${server}"`)).toContain(/^ExecStart=.*$/m.exec(readFileSync(unit, "utf8"))?.[0]);
   expect(run("code")).toEqual({ state: "on", outdated: false, link: "elsewhere://pair?x" });
   expect(run("unpair")).toEqual({ state: "on", outdated: false, link: null });
   rmSync(join(home, "active"));
