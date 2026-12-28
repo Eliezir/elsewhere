@@ -1,8 +1,11 @@
 # Android app
 
-Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa.
+Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
 
 - **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Lights:** loads the **Lights off** or **Restore** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
+- **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
+- **When it's idle:** stay on, sleep or shut down after 15 minutes to 2 hours with WSL idle. It replaces what the Mac app set.
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
 
 ## How it works
@@ -13,7 +16,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
 The server listens only on the PC's Tailscale address, port 47615. The phone needs Tailscale turned on. Traffic is plain HTTP inside Tailscale's encrypted connection, and the app refuses addresses outside Tailscale's range. Mobile carriers use the same range, so with Tailscale turned off a request, with its secret, can go to the carrier's network instead. The secret is useless without access to your Tailscale network.
 
-Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agents' project names and icons but never what an agent wrote.
+Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. They can also clear caches and rebuildable project files, but never your code. The server sends project names and icons, but never what an agent wrote.
 
 ### How fresh it is
 
@@ -25,7 +28,7 @@ Android 12 and newer put their own frame around custom notifications, except for
 
 `modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
 
-An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 512 KB. Other projects get a letter.
+An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 4 MB. Other projects get a letter.
 
 ### At home or out
 
@@ -48,7 +51,7 @@ In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Andro
 - The server is installed as a user service in WSL and starts with it. WSL needs Tailscale, systemd and Node.js 22 or newer. Turning it on also turns on `loginctl enable-linger` for your WSL user, so the server keeps running with no WSL window open. Turning it off leaves that setting as it is.
 - **Unpair all phones** makes every earlier code useless.
 - **Turn off** stops and removes the server. Phones you paired work again if you turn it back on.
-- After an update of Elsewhere, the row says when the server is from another version. Choose **Update phone server**. Paired phones stay paired.
+- After an update of Elsewhere, the row says when the server is from another version. Choose **Update phone server**. Paired phones stay paired. The app hides what an older server can't do.
 
 ## Build the app
 

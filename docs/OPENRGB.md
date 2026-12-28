@@ -52,6 +52,22 @@ heartbeats without reporting a graceful disconnect. The old PC does not gain
 permission to change its lights from a profile switch. An already sent
 lighting request cannot be undone by switching profiles.
 
+## From the Android app
+
+The Android app shows **Off** and **On** for the same two profiles, once they
+are chosen here and Elsewhere is open on Windows. The phone never talks to
+Windows: it asks the [phone server](MOBILE.md) in WSL, which uses Windows' own
+`curl.exe` to reach the loopback relay on port 43771.
+
+Each time Elsewhere starts on Windows it makes a new key and, if WSL is already
+running, saves it in WSL as `~/.vmc/lights-key`, readable only by your WSL user.
+It never starts WSL for this. The key only reads the state and switches between
+the two profiles. It is separate from Mac pairing, so pairing or revoking a Mac
+doesn't change it. As with a Mac, it works in Work Mode only and counts as a
+change made by hand.
+
+The app shows what it last asked for, not what the hardware did.
+
 ## Lights off when you leave
 
 Off by default. In Windows Settings → PC lighting, enter your Mac's local
