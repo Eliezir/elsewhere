@@ -2,7 +2,7 @@
   "expo": {
     "name": "Elsewhere",
     "slug": "elsewhere",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "scheme": "elsewhere",
     "platforms": [
       "android",
@@ -14,6 +14,7 @@
     "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",
+      "versionCode": 2,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -21,8 +22,9 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/mascot.png",
-        "backgroundColor": "#10392f"
+        "foregroundImage": "./assets/icon-front.png",
+        "monochromeImage": "./assets/icon-themed.png",
+        "backgroundColor": "#012f27"
       }
     },
     "web": {
@@ -42,8 +44,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#021f13",
-          "image": "./assets/mascot.png",
-          "imageWidth": 160
+          "image": "./assets/splash.png",
+          "imageWidth": 144
         }
       ],
       [
