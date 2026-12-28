@@ -2,19 +2,28 @@
   "expo": {
     "name": "Elsewhere",
     "slug": "elsewhere",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "elsewhere",
     "platforms": [
       "android",
       "web"
     ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/34455787-6d42-4300-92ba-0dbc5c26b428",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -90,6 +99,12 @@
           ]
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "34455787-6d42-4300-92ba-0dbc5c26b428"
+      }
+    },
+    "owner": "eliezirmoreira"
   }
 }

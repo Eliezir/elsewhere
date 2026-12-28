@@ -54,6 +54,18 @@ In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Andro
 
 It needs the Android SDK and Java 17 or newer: `pnpm --filter @vmc/mobile android`. It doesn't run in Expo Go, because it talks plain HTTP over Tailscale and has a widget.
 
-On Windows, the native code hits the 260-character path limit. What works: `node-linker=hoisted` in `.npmrc`, a clone in a short folder such as `C:\ew`, long paths turned on in Windows, and in `apps/mobile/android/local.properties` a `cmake.dir` that points to CMake 4.1.1, whose ninja takes long paths.
+On Windows, the native code hits the 260-character path limit. What works: `node-linker=hoisted` in `.npmrc`, a clone in a short folder such as `C:\ew`, long paths turned on in Windows, and in `apps/mobile/android/local.properties` a `cmake.dir` that points to CMake 4.1.1, whose ninja takes long paths. CMake 4 also needs `CMAKE_POLICY_VERSION_MINIMUM=3.5` in the environment, because `expo-updates` asks for an older one.
 
 Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
+
+## Send an update
+
+The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update when it opens, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
+
+From `apps/mobile`, signed in to Expo or with `EXPO_TOKEN` set:
+
+`npx eas-cli update --branch production --platform android --message "What changed"`
+
+- **Leave `version` in `app.json` alone.** An update only reaches apps with the same version.
+- **Native changes need a new install:** a new native package, `modules/pc-card`, `plugins/`, a permission, the launcher icon or an Expo upgrade. Raise `version` and `versionCode` for those, so older apps don't get code they can't run.
+- The `test` branch is for test copies, which are built with `expo-channel-name` set to `test`.

@@ -7,6 +7,7 @@ import { askToNotify, canPinWidget, pinWidget, refreshNotification } from "../sr
 import { forgetPair, notifyStore, wakeStore } from "../src/pair";
 import type { Notify } from "../src/state";
 import { color } from "../src/theme";
+import { useVersion } from "../src/updates";
 import { Card, Headline, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
 
 const CHOICES: { id: Notify; title: string; detail: string }[] = [
@@ -20,6 +21,7 @@ export default function Settings() {
   const notify = notifyStore.use() ?? "away";
   const wake = wakeStore.use();
   const [note, setNote] = useState<string | null>(null);
+  const version = useVersion();
   const [blocked, setBlocked] = useState(false);
   const choose = async (next: Notify) => {
     await notifyStore.save(next);
@@ -52,6 +54,9 @@ export default function Settings() {
         <Group title="This PC">
           <Press onPress={forget}><Row lines={3} first title="Forget this PC" detail="Removes the pairing from this phone" /></Press>
         </Group>
+        {version && <Group title="This app">
+          <Press onPress={version.press}><Row lines={3} first title={version.title} detail={version.detail} /></Press>
+        </Group>}
       </ScrollView>
     </Scenery>
   );

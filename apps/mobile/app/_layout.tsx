@@ -9,6 +9,7 @@ import { AppState, Platform } from "react-native";
 import { startBackground } from "../src/background";
 import { memoryStore, notifyStore, pairStore, wakeStore } from "../src/pair";
 import { color } from "../src/theme";
+import { useAppUpdates } from "../src/updates";
 
 void SplashScreen.preventAutoHideAsync();
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -16,6 +17,7 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 export default function Layout() {
   const [fonts, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold });
   const pair = pairStore.use();
+  useAppUpdates();
   const ready = (fonts || fontError !== null) && pair !== undefined;
 
   useEffect(() => {

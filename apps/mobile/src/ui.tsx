@@ -52,12 +52,13 @@ export function RoundButton({ label, icon, onPress }: { label: string; icon: Rea
 /** The state in one or two huge words. */
 export function Headline({ text, detail, live = false }: { text: string; detail?: string; live?: boolean }) {
   const { width } = useWindowDimensions();
-  // Android cuts the tails of letters like y at the edge of the text box, so the box is a bit taller than the line.
+  // Android cuts the tails of letters like g at the end of the last line, so an empty thin line follows it.
   // About half the letter height per letter: short states get big, long ones wrap to two lines.
   const size = Math.round(Math.max(56, Math.min(92, (width - 48) / (text.length * 0.5))));
+  const tail = Math.round(size * 0.2);
   return (
     <View style={{ paddingHorizontal: 24, paddingTop: 18, gap: 10 }} accessibilityLiveRegion={live ? "polite" : "none"}>
-      <Base accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ fontFamily: font.extrabold, fontSize: size, lineHeight: Math.round(size * 1.02), letterSpacing: size * -0.045, paddingBottom: Math.round(size * 0.14), marginBottom: -Math.round(size * 0.14), color: color.onDark }}>{text}</Base>
+      <Base accessibilityRole="header" accessibilityLabel={text} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.extrabold, fontSize: size, lineHeight: Math.round(size * 1.02), letterSpacing: size * -0.045, marginBottom: -tail, color: color.onDark }}>{text}<Base style={{ fontSize: 1, lineHeight: tail }}>{"\n "}</Base></Base>
       {detail ? <Text style={{ fontFamily: font.medium, fontSize: 17, lineHeight: 24, color: color.onDarkSoft }}>{detail}</Text> : null}
     </View>
   );
