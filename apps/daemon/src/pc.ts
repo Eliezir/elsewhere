@@ -10,6 +10,7 @@ import { DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop
 import { runLocal } from "../../desktop/src/main/services/ssh";
 import { HEALTH_SCRIPT, parseHealth } from "../../desktop/src/main/services/vmSnapshot";
 import { recentAgents } from "./agents";
+import { placeOfPhone } from "./place";
 
 /** The same scripts the Mac runs over SSH, run here. */
 const sh = (script: string, timeout: number) => runLocal("/bin/sh", ["-s"], { input: script, timeout, maxOutputBytes: 200_000 });
@@ -44,15 +45,16 @@ function idleOf(output: string): PhoneStatus["idle"] {
 }
 
 export interface Pc {
-  status(): Promise<PhoneStatus>;
+  /** `from` is the address of the phone that asked. */
+  status(from?: string): Promise<PhoneStatus>;
   power(action: PowerAction, force: boolean): Promise<PhonePowerResult>;
   /** Turns the idle watcher off and stops a shutdown that is counting down. */
   stayOn(): Promise<PhoneStatus["idle"]>;
 }
 
 export const realPc: Pc = {
-  async status() {
-    const [quick, agents, running] = await Promise.all([sh(`${HEALTH_SCRIPT}${STATUS_SCRIPT}${HOST_SLEEP_SCRIPT}`, 10_000), recentAgents(homedir()), projects()]);
+  async status(from) {
+    const [quick, agents, running, phone] = await Promise.all([sh(`${HEALTH_SCRIPT}${STATUS_SCRIPT}${HOST_SLEEP_SCRIPT}`, 10_000), recentAgents(homedir()), projects(), placeOfPhone(from)]);
     const health = parseHealth(quick.stdout.split("\n"));
     return {
       version: 1,
@@ -63,6 +65,7 @@ export const realPc: Pc = {
       projects: running.value,
       sleep: parseHostSleep(quick.stdout)?.status ?? null,
       idle: idleOf(quick.stdout),
+      phone,
     };
   },
   async power(action, force) {

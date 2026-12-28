@@ -9,7 +9,7 @@ import { createPhoneServer } from "./server";
 
 const token = "t".repeat(43);
 const pc = {
-  status: vi.fn(async () => ({ version: 1 as const, name: "pc", health: null, agents: [], scanning: false, projects: null, sleep: null, idle: { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null } })),
+  status: vi.fn(async () => ({ version: 1 as const, name: "pc", health: null, agents: [], scanning: false, projects: null, sleep: null, idle: { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null }, phone: null })),
   power: vi.fn(async () => ({ ok: true, busy: false, reason: null, error: null })),
   stayOn: vi.fn(async () => ({ state: "off" as const, action: null, idleMinutes: null, secondsLeft: null })),
 } satisfies Pc;

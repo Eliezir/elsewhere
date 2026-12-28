@@ -27,6 +27,8 @@ export const PhoneStatusSchema = z.object({
   sleep: PublishedSleepSchema.nullable(),
   /** The idle watcher in WSL. */
   idle: z.object({ state: z.enum(["off", "watching", "counting-down"]), action: IdleActionSchema.nullable(), idleMinutes: z.number().nullable(), secondsLeft: z.number().nullable() }),
+  /** Whether the phone that asked is on the PC's own network. Null when that can't be told, or from an older server. */
+  phone: z.enum(["home", "away"]).nullable().default(null),
 });
 export type PhoneStatus = z.infer<typeof PhoneStatusSchema>;
 

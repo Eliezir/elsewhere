@@ -28,7 +28,7 @@ export function createPhoneServer(token: string, pc: Pc): Server {
     void (async () => {
       if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) return send(res, 401, { error: "Pair this phone again." });
       const route = `${req.method} ${req.url}`;
-      if (route === "GET /v1/status") return send(res, 200, await pc.status());
+      if (route === "GET /v1/status") return send(res, 200, await pc.status(req.socket.remoteAddress));
       if (route === "POST /v1/stay-on") return send(res, 200, await pc.stayOn());
       if (route === "POST /v1/power") {
         const input = PhonePowerSchema.safeParse(await readJson(req).catch(() => null));
