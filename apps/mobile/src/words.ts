@@ -13,6 +13,17 @@ export function duration(seconds: number): string {
   return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
 }
 
+/** "3.4 GB" */
+export const size = (bytes: number): string => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`);
+
+/** "Used today", "Not used for 14 months" */
+export function lastUsed(at: number | null, now = Date.now()): string {
+  if (at === null) return "Last use unknown";
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days < 1) return "Used in the last day";
+  return `Not used for ${days === 1 ? "1 day" : days < 60 ? `${days} days` : days < 730 ? `${Math.floor(days / 30)} months` : `${Math.floor(days / 365)} years`}`;
+}
+
 export const isWorking = (idleSeconds: number) => idleSeconds < WORKING_SECONDS;
 
 export function agentText(idleSeconds: number): string {
@@ -23,7 +34,7 @@ export function agentText(idleSeconds: number): string {
 export function idleText({ idle, sleep }: Pick<PhoneStatus, "idle" | "sleep">): string {
   const verb = idle.action === "sleep" ? "Sleeps" : "Shuts down";
   if (idle.state === "counting-down") return `${verb} in ${idle.secondsLeft ?? 0} s`;
-  if (idle.state === "watching") return `${verb} after ${idle.idleMinutes ?? "a few"} min with WSL idle`;
+  if (idle.state === "watching") return `${verb} after ${waitOf(idle.idleMinutes)} with WSL idle`;
   if (!sleep || sleep.mode === "off") return "Stays on until you change it";
   if (sleep.phase === "countdown") return "Goes to sleep in under a minute";
   if (sleep.hold) return `Awake: ${HOLDS[sleep.hold] ?? "it's busy"}`;
@@ -63,4 +74,10 @@ export function shortText(state: State, memory: Memory, now = Date.now()): strin
     case "problem": return "Open the app";
     default: return memory.seenAt ? `Last seen ${clock(memory.seenAt, now)}` : "Not seen yet";
   }
+}
+
+export function waitOf(minutes: number | null): string {
+  if (minutes === null) return "a few minutes";
+  if (minutes < 60 || minutes % 60 !== 0) return `${minutes} minutes`;
+  return minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
 }

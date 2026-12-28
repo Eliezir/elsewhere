@@ -6,7 +6,7 @@ const now = 1_800_000_000_000;
 const status: PhoneStatus = {
   version: 1, name: "pc", health: { cpu: 1, memUsedGb: 6, memTotalGb: 32, diskUsedGb: 86, diskTotalGb: 100, uptimeSeconds: 60 }, scanning: false, projects: null, sleep: null,
   agents: [{ tool: "claude", project: "atlas", idleSeconds: 5 }, { tool: "codex", project: "atlas", idleSeconds: 9 }, { tool: "codex", project: "old", idleSeconds: 900 }],
-  idle: { state: "off", action: null, idleMinutes: null, secondsLeft: null }, phone: "away",
+  idle: { state: "off", action: null, idleMinutes: null, secondsLeft: null }, phone: "away", can: [],
 };
 const on: Reply = { ok: true, status };
 const away: Reply = { ok: false, kind: "away", message: "" };

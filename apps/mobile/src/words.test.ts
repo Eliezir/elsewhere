@@ -7,7 +7,8 @@ const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, ph
 
 it("says what the PC will do next", () => {
   expect(idleText({ idle: { state: "counting-down", action: "shutdown", idleMinutes: 20, secondsLeft: 84 }, sleep })).toBe("Shuts down in 84 s");
-  expect(idleText({ idle: { state: "watching", action: "sleep", idleMinutes: 20, secondsLeft: null }, sleep: null })).toBe("Sleeps after 20 min with WSL idle");
+  expect(idleText({ idle: { state: "watching", action: "sleep", idleMinutes: 20, secondsLeft: null }, sleep: null })).toBe("Sleeps after 20 minutes with WSL idle");
+  expect(idleText({ idle: { state: "watching", action: "sleep", idleMinutes: 120, secondsLeft: null }, sleep: null })).toBe("Sleeps after 2 hours with WSL idle");
   expect(idleText({ idle: off, sleep })).toBe("Idle. Sleeps in about 5 min");
   expect(idleText({ idle: off, sleep: { ...sleep, hold: "agent" } })).toBe("Awake: an agent is working");
   expect(idleText({ idle: off, sleep: { ...sleep, mode: "log" } })).toBe("Idle. Automatic sleep is only logging");

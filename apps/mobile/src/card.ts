@@ -21,15 +21,17 @@ export interface Card {
 export interface Shown { card: Card; category?: Category; sticky?: boolean }
 
 /** The same colour the desktop app gives a project without an icon. */
-function hueOf(name: string): number {
+export function hueOf(name: string): number {
   let hash = 0;
   for (const character of name) hash = (hash * 31 + character.charCodeAt(0)) % 360;
   return hash;
 }
 
+export const letterOf = (name: string): string => (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? "?").toUpperCase();
+
 /** `picture` gives the file of an icon this phone already has. */
 const tiles = (memory: Memory, picture: (icon: string) => string | null): Card["projects"] =>
-  memory.projects.map(({ name, icon }) => ({ letter: (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? "?").toUpperCase(), hue: hueOf(name), icon: icon && picture(icon) }));
+  memory.projects.map(({ name, icon }) => ({ letter: letterOf(name), hue: hueOf(name), icon: icon && picture(icon) }));
 
 export function cardOf(state: State, memory: Memory, at: number, canWake: boolean, picture: (icon: string) => string | null): Shown {
   const name = memory.name ?? "Your PC";

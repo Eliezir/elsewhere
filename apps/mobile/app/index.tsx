@@ -1,14 +1,17 @@
 import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Check, Ellipsis, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification } from "../src/background";
-import { check, wakePc, type Checked } from "../src/check";
+import { wakePc, type Checked } from "../src/check";
+import { useChecked } from "../src/checked";
+import { Controls } from "../src/Controls";
 import { memoryStore, pairStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
+import { ProjectIcon, useIcons } from "../src/ProjectIcon";
 import { WAKE_MS, type Action, type State } from "../src/state";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
@@ -27,11 +30,7 @@ function Pc({ pair }: { pair: PhonePair }) {
   const [pulling, setPulling] = useState(false);
   const canWake = Boolean(wakeStore.use());
   const saved = memoryStore.use();
-  const query = useQuery({
-    queryKey: ["check", pair.host],
-    queryFn: () => check(),
-    refetchInterval: ({ state: { data } }) => (!data || data.state === "waking" || data.state === "restarting" || data.memory.sent || data.status?.idle.state === "counting-down" || data.status?.scanning ? 3_000 : 10_000),
-  });
+  const query = useChecked(pair);
   const refetch = () => void query.refetch();
   const wake = useMutation({ mutationFn: wakePc, onSuccess: refetch });
 
@@ -60,7 +59,7 @@ function Pc({ pair }: { pair: PhonePair }) {
       <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 120 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[color.accent]} />}>
         {checked && state ? <Headline live text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : HEADLINE[state]} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. Nobody is using it.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
-        {status && asking === null && <Live status={status} />}
+        {status && asking === null && <Live pair={pair} status={status} />}
       </ScrollView>
       <Dock scene={scene}>
         {!checked || !state ? <DockText title="One moment…" />
@@ -95,9 +94,18 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
-function Live({ status }: { status: PhoneStatus }) {
+/** "Claude is working in atlas-fix", or without the folder when it's the project itself. */
+function agentLine({ tool, project, repo, working, idleSeconds }: PhoneStatus["agents"][number]): string {
+  const name = tool === "claude" ? "Claude" : "Codex";
+  const place = repo && repo !== project ? ` in ${project}` : "";
+  if (!isWorking(idleSeconds)) return `${name} · ${agentText(idleSeconds)}${place}`;
+  return working && working > 1 ? `${working} ${name} agents${place}` : `${name} is working${place}`;
+}
+
+function Live({ pair, status }: { pair: PhonePair; status: PhoneStatus }) {
   const { health, agents } = status;
   const projects = status.projects ?? [];
+  useIcons([...agents, ...projects].map(({ icon }) => icon));
   const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
@@ -108,12 +116,13 @@ function Live({ status }: { status: PhoneStatus }) {
           <Figure value={`${health.cpu}%`} label="of CPU" low={health.cpu >= 90} />
         </Card>
       )}
+      <Controls pair={pair} status={status} />
       <Card>
         {agents.map((agent, i) => (
-          <Row key={`${agent.tool}:${agent.project}:${i}`} first={i === 0} title={agent.project} detail={`${agent.tool === "claude" ? "Claude" : "Codex"}${isWorking(agent.idleSeconds) ? " is working" : ` · ${agentText(agent.idleSeconds)}`}`}
+          <Row key={`${agent.tool}:${agent.project}:${i}`} first={i === 0} icon={<ProjectIcon name={agent.repo ?? agent.project} icon={agent.icon} />} title={agent.repo ?? agent.project} detail={agentLine(agent)}
             end={isWorking(agent.idleSeconds) ? <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent }} /><Text kind="small" style={{ color: color.accent, fontFamily: font.semibold }}>Now</Text></View> : undefined} />
         ))}
-        {projects.map((project, i) => <Row key={project.port} first={i === 0 && agents.length === 0} title={project.name} detail={project.ref ? `Running on ${project.ref}` : "Running"} end={<Text kind="small">{`:${project.port}`}</Text>} />)}
+        {projects.map((project, i) => <Row key={project.port} first={i === 0 && agents.length === 0} icon={<ProjectIcon name={project.repo ?? project.name} icon={project.icon} />} title={project.repo ?? project.name} detail={project.ref ? `Running on ${project.ref}` : "Running"} end={<Text kind="small">{`:${project.port}`}</Text>} />)}
         {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
       </Card>
     </View>

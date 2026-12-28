@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+import { Check, ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -49,6 +51,8 @@ export function RoundButton({ label, icon, onPress }: { label: string; icon: Rea
   );
 }
 
+export const BackButton = () => <RoundButton label="Back" icon={<ChevronLeft size={22} color={color.onDark} />} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />;
+
 /** The state in one or two huge words. */
 export function Headline({ text, detail, live = false }: { text: string; detail?: string; live?: boolean }) {
   const { width } = useWindowDimensions();
@@ -80,6 +84,27 @@ export function Row({ first, icon, title, detail, end, dark = false, lines = dar
     </View>
   );
 }
+
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ paddingHorizontal: 16, gap: 8 }}>
+      <Text kind="strong" accessibilityRole="header" style={{ color: color.onDark, paddingHorizontal: 8 }}>{title}</Text>
+      <Card>{children}</Card>
+    </View>
+  );
+}
+
+export function Press({ role = "button", selected, disabled = false, onPress, children }: { role?: "button" | "radio" | "checkbox"; selected?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
+  return <Pressable accessibilityRole={role} accessibilityState={{ disabled, ...(selected !== undefined && { checked: selected }) }} disabled={disabled} android_ripple={{ color: "#14664c22" }} onPress={onPress}>{children}</Pressable>;
+}
+
+export const Radio = ({ on }: { on: boolean }) => (
+  <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.accent }} />}</View>
+);
+
+export const Tick = ({ on }: { on: boolean }) => (
+  <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, backgroundColor: on ? color.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on && <Check size={15} strokeWidth={3} color={color.card} />}</View>
+);
 
 /** The dark panel at the bottom: what you can do now. */
 export function Dock({ scene, children }: { scene: Scene; children: ReactNode }) {
