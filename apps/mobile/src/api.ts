@@ -23,8 +23,8 @@ async function call(pair: PhonePair, path: string, init?: { method: "POST"; body
   }
 }
 
-export async function getStatus(pair: PhonePair): Promise<PhoneStatus> {
-  const status = PhoneStatusSchema.safeParse(await call(pair, "/v1/status"));
+export async function getStatus(pair: PhonePair, timeout?: number): Promise<PhoneStatus> {
+  const status = PhoneStatusSchema.safeParse(await call(pair, "/v1/status", undefined, timeout));
   if (!status.success) throw new PcError("failed", "This app and the PC have different versions. Update both.");
   return status.data;
 }

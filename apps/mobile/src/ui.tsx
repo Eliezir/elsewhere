@@ -1,77 +1,134 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text as Base, View, type TextProps, type ViewProps } from "react-native";
-import { color, font } from "./theme";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import mascot from "../assets/mascot.png";
+import dawn from "../assets/scenes/dawn.jpg";
+import fog from "../assets/scenes/fog.jpg";
+import night from "../assets/scenes/night.jpg";
+import on from "../assets/scenes/on.jpg";
+import { color, font, scenes, type Scene } from "./theme";
 
-type Kind = "display" | "title" | "strong" | "body" | "small";
+const pictures = { on, night, fog, dawn };
 
+type Kind = "title" | "strong" | "body" | "small";
 export function Text({ kind = "body", style, ...props }: TextProps & { kind?: Kind }) {
   return <Base {...props} style={[styles[kind], style]} />;
+}
+
+/** The full-screen landscape. `lift` moves it up to make room for what is on top. */
+export function Scenery({ scene, lift = 0, dim = false, children }: { scene: Scene; lift?: number; dim?: boolean; children: ReactNode }) {
+  const { width, height } = useWindowDimensions();
+  const tall = Math.max(height, width * 2.22);
+  return (
+    <View style={{ flex: 1, backgroundColor: scenes[scene].base, overflow: "hidden" }}>
+      <StatusBar style="light" />
+      <Image source={pictures[scene]} resizeMode="cover" fadeDuration={0} accessible={false} style={{ position: "absolute", top: -lift, left: 0, width, height: tall }} />
+      {dim && <View style={[StyleSheet.absoluteFill, { backgroundColor: `${scenes[scene].base}99` }]} />}
+      {children}
+    </View>
+  );
+}
+
+export function TopBar({ name, action }: { name: string; action?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.top, { paddingTop: insets.top + 10 }]}>
+      <Image source={mascot} style={styles.mascot} accessible={false} />
+      <Text kind="strong" numberOfLines={1} style={{ flex: 1, color: color.onDark }}>{name}</Text>
+      {action}
+    </View>
+  );
+}
+
+export function RoundButton({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
+  return (
+    <View style={{ borderRadius: 24, overflow: "hidden", backgroundColor: color.edge }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} android_ripple={{ color: "#ffffff33" }} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>{icon}</Pressable>
+    </View>
+  );
+}
+
+/** The state in one or two huge words. */
+export function Headline({ text, detail, live = false }: { text: string; detail?: string; live?: boolean }) {
+  const { width } = useWindowDimensions();
+  // Android cuts the tails of letters like y at the edge of the text box, so the box is a bit taller than the line.
+  // About half the letter height per letter: short states get big, long ones wrap to two lines.
+  const size = Math.round(Math.max(56, Math.min(92, (width - 48) / (text.length * 0.5))));
+  return (
+    <View style={{ paddingHorizontal: 24, paddingTop: 18, gap: 10 }} accessibilityLiveRegion={live ? "polite" : "none"}>
+      <Base accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ fontFamily: font.extrabold, fontSize: size, lineHeight: Math.round(size * 1.02), letterSpacing: size * -0.045, paddingBottom: Math.round(size * 0.14), marginBottom: -Math.round(size * 0.14), color: color.onDark }}>{text}</Base>
+      {detail ? <Text style={{ fontFamily: font.medium, fontSize: 17, lineHeight: 24, color: color.onDarkSoft }}>{detail}</Text> : null}
+    </View>
+  );
 }
 
 export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.card, style]} />;
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Row({ first, icon, title, detail, end, dark = false, lines = dark ? 2 : 1 }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode; dark?: boolean; /** Room for the detail before it's cut. */ lines?: number }) {
   return (
-    <View style={{ gap: 8 }}>
-      <Text kind="title" accessibilityRole="header" style={{ paddingHorizontal: 4 }}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-export function Row({ first, icon, title, detail, end }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode }) {
-  return (
-    <View style={[styles.row, !first && styles.divided]}>
+    <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: dark ? color.edge : color.line }]}>
       {icon}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text kind="strong" numberOfLines={1}>{title}</Text>
-        <Text kind="small" numberOfLines={1}>{detail}</Text>
+        <Text kind="strong" numberOfLines={1} style={dark && { color: color.onDark }}>{title}</Text>
+        <Text kind="small" numberOfLines={lines} style={dark && { color: color.onDarkSoft }}>{detail}</Text>
       </View>
       {end}
     </View>
   );
 }
 
-type Tone = "primary" | "outline" | "danger" | "quiet";
-
-/** At least 48 dp tall, with the Android ripple. */
-export function Button({ label, onPress, tone = "outline", busy = false, disabled = false, stacked = false, icon, style }: { label: string; onPress: () => void; tone?: Tone; busy?: boolean; disabled?: boolean; /** Icon above the label, for narrow buttons side by side. */ stacked?: boolean; icon?: ReactNode; style?: ViewProps["style"] }) {
-  const filled = tone === "primary" || tone === "danger";
+/** The dark panel at the bottom: what you can do now. */
+export function Dock({ scene, children }: { scene: Scene; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.buttonClip, stacked && { borderRadius: 16 }, style]}>
-      <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress}
-        android_ripple={{ color: filled ? "#ffffff33" : "#14664c22" }}
-        style={[styles.button, tone === "primary" && { backgroundColor: color.accent }, tone === "danger" && { backgroundColor: color.danger }, tone === "outline" && styles.outline, stacked && styles.stacked, disabled && { opacity: 0.45 }]}>
-        {busy ? <ActivityIndicator size="small" color={filled ? "white" : color.accent} /> : icon}
-        <Text kind="strong" style={{ color: filled ? "white" : tone === "quiet" ? color.textSoft : color.text }}>{label}</Text>
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 10) + 8 }}>
+      <View style={[styles.dock, { backgroundColor: scenes[scene].dock }]}>{children}</View>
+    </View>
+  );
+}
+
+export const Keys = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: "row", gap: 8 }}>{children}</View>;
+
+type Tone = "main" | "plain" | "danger";
+/** At least 56 dp tall, with the Android ripple. */
+export function Key({ label, onPress, tone = "plain", icon, busy = false, disabled = false, stacked = false, grow = 1 }: { label: string; onPress: () => void; tone?: Tone; /** Drawn in the text's colour. */ icon?: (color: string) => ReactNode; busy?: boolean; disabled?: boolean; /** Icon above the label, for three keys side by side. */ stacked?: boolean; grow?: number }) {
+  const ink = tone === "main" ? color.text : color.onDark;
+  return (
+    <View style={{ flexGrow: grow, flexBasis: 0, borderRadius: 20, overflow: "hidden", backgroundColor: tone === "main" ? color.card : tone === "danger" ? color.danger : color.key, opacity: disabled ? 0.45 : 1 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress} android_ripple={{ color: tone === "main" ? "#14664c22" : "#ffffff33" }} style={[styles.key, stacked && styles.stacked]}>
+        {busy ? <ActivityIndicator size="small" color={ink} /> : icon?.(ink)}
+        <Text kind="strong" numberOfLines={stacked ? 1 : 2} style={{ color: ink, textAlign: "center", flexShrink: 1, ...(stacked ? { fontSize: 14 } : { fontFamily: font.bold }) }}>{label}</Text>
       </Pressable>
     </View>
   );
 }
 
-export function Meter({ label, value, dark = false }: { label: string; value: number; dark?: boolean }) {
-  const now = Math.round(Math.max(0, Math.min(100, value)));
+/** A question or an explanation above the keys. */
+export function DockText({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now }} style={[styles.track, dark && { backgroundColor: "#ffffff26" }]}>
-      <View style={{ width: `${now}%`, height: "100%", borderRadius: 99, backgroundColor: now >= 90 ? color.amber : dark ? "#aae9ba" : color.accent }} />
+    <View style={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4, gap: 6 }} accessibilityLiveRegion="polite">
+      <Text kind="title" style={{ color: color.onDark }}>{title}</Text>
+      {children}
     </View>
   );
 }
+export const DockLine = ({ tone, children }: { tone?: "warning" | "danger"; children: ReactNode }) => (
+  <Text style={{ color: tone === "warning" ? color.amber : tone === "danger" ? color.dangerText : color.onDarkSoft, ...(tone && { fontFamily: font.semibold }) }}>{children}</Text>
+);
 
 const styles = StyleSheet.create({
-  display: { fontFamily: font.display, fontSize: 26, lineHeight: 32, color: color.text },
-  title: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: color.forest },
-  strong: { fontFamily: font.semibold, fontSize: 15, lineHeight: 21, color: color.text },
+  title: { fontFamily: font.bold, fontSize: 20, lineHeight: 27, letterSpacing: -0.3, color: color.text },
+  strong: { fontFamily: font.semibold, fontSize: 16, lineHeight: 22, color: color.text },
   body: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: color.text },
   small: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: color.textSoft },
-  card: { backgroundColor: color.card, borderRadius: 18, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
-  row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  divided: { borderTopWidth: 1, borderTopColor: color.line },
-  buttonClip: { borderRadius: 99, overflow: "hidden" },
-  button: { minHeight: 48, borderRadius: 99, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 18 },
-  stacked: { flexDirection: "column", gap: 4, borderRadius: 16, paddingHorizontal: 6, paddingVertical: 12 },
-  outline: { borderWidth: 1, borderColor: color.line, backgroundColor: color.card },
-  track: { height: 8, borderRadius: 99, backgroundColor: color.inset, overflow: "hidden" },
+  top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 24, minHeight: 58 },
+  mascot: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: "#ffffff33" },
+  card: { backgroundColor: color.card, borderRadius: 24, overflow: "hidden" },
+  row: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 10 },
+  dock: { borderRadius: 28, borderWidth: 1, borderColor: color.edge, padding: 8, gap: 10 },
+  key: { minHeight: 56, flexGrow: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, paddingHorizontal: 12, paddingVertical: 10 },
+  stacked: { flexDirection: "column", gap: 4, minHeight: 66, paddingHorizontal: 4 },
 });

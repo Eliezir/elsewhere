@@ -1,66 +1,48 @@
-import type { PhonePair } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Moon, Power as PowerIcon, RotateCcw } from "lucide-react-native";
-import { useState } from "react";
-import { View } from "react-native";
-import { power } from "./api";
-import { color } from "./theme";
-import { Button, Card, Section, Text } from "./ui";
+import { sendPower } from "./check";
+import type { Action } from "./state";
+import { DockLine, DockText, Key, Keys } from "./ui";
 
-type Action = "sleep" | "shutdown" | "restart";
-const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon; done: string }[] = [
-  { id: "sleep", label: "Sleep", ask: "Everything stays open. This phone can't wake it: use Alexa or the PC itself.", icon: Moon, done: "Going to sleep." },
-  { id: "restart", label: "Restart", ask: "Windows warns for 30 seconds, then restarts. Agents and dev servers stop.", icon: RotateCcw, done: "Restarting in 30 seconds." },
-  { id: "shutdown", label: "Shut down", ask: "Windows warns for 30 seconds, then turns off. This phone can't turn it back on.", icon: PowerIcon, done: "Shutting down in 30 seconds." },
+const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] = [
+  { id: "sleep", label: "Sleep", ask: "Everything stays open.", icon: Moon },
+  { id: "restart", label: "Restart", ask: "Windows warns for 30 seconds, then restarts. Agents and dev servers stop.", icon: RotateCcw },
+  { id: "shutdown", label: "Shut down", ask: "Windows warns for 30 seconds, then turns off. Turning it back on from far away may not work.", icon: PowerIcon },
 ];
 
-export function Power({ pair, name, onSent }: { pair: PhonePair; name: string; onSent: () => void }) {
-  const [asking, setAsking] = useState<Action | null>(null);
+/** The three power keys, or the question before one of them. */
+export function Power({ asking, choose, canWake, onSent }: { asking: Action | null; choose: (next: Action | null) => void; canWake: boolean; onSent: () => void }) {
   const send = useMutation({
-    mutationFn: (input: { action: Action; force: boolean }) => power(pair, input),
+    mutationFn: (input: { action: Action; force: boolean }) => sendPower(input.action, input.force),
     onSuccess: (result) => {
       void Haptics.notificationAsync(result.ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
-      if (result.ok) {
-        setAsking(null);
-        onSent();
-      }
+      if (!result.ok) return;
+      choose(null);
+      onSent();
     },
   });
-  const action = ACTIONS.find((a) => a.id === asking);
-  const busyReason = send.data?.busy ? send.data.reason : null;
-  const problem = send.isError ? send.error.message : send.data && !send.data.ok && !send.data.busy ? send.data.error : null;
-  const sent = send.data?.ok ? ACTIONS.find((a) => a.id === send.variables?.action)?.done : null;
-  const choose = (next: Action | null) => {
+  const pick = (next: Action | null) => {
     send.reset();
-    setAsking(next);
+    choose(next);
   };
+  const action = ACTIONS.find((a) => a.id === asking);
+  if (!action) return <Keys>{ACTIONS.map(({ id, label, icon: Icon }, i) => <Key key={id} stacked tone={i === 0 ? "main" : "plain"} label={label} icon={(ink) => <Icon size={20} color={ink} />} onPress={() => pick(id)} />)}</Keys>;
+
+  const reason = send.data?.busy ? send.data.reason : null;
+  const problem = send.isError ? send.error.message : send.data && !send.data.ok && !send.data.busy ? send.data.error : null;
+  const Icon = action.icon;
   return (
-    <Section title="Power">
-      <Card style={{ padding: 14, gap: 12 }}>
-        {action ? (
-          <View style={{ gap: 12 }} accessibilityLiveRegion="polite">
-            <View style={{ gap: 4 }}>
-              <Text kind="strong">{`${action.label} ${name}?`}</Text>
-              <Text kind="small">{action.ask}</Text>
-              {busyReason && <Text kind="small" style={{ color: color.warning }}>{`Still running: ${busyReason}. Doing this now cuts it off.`}</Text>}
-              {problem && <Text kind="small" style={{ color: color.danger }}>{problem}</Text>}
-            </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button style={{ flex: 1 }} label="Cancel" disabled={send.isPending} onPress={() => choose(null)} />
-              <Button style={{ flex: 1.4 }} tone={busyReason || action.id !== "sleep" ? "danger" : "primary"} busy={send.isPending} label={busyReason ? `${action.label} anyway` : action.label}
-                onPress={() => send.mutate({ action: action.id, force: busyReason !== null })} />
-            </View>
-          </View>
-        ) : (
-          <>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {ACTIONS.map(({ id, label, icon: Icon }) => <Button key={id} stacked style={{ flex: 1 }} label={label} icon={<Icon size={18} color={color.accent} />} onPress={() => choose(id)} />)}
-            </View>
-            {sent && <Text kind="small" accessibilityLiveRegion="polite" style={{ color: color.accent }}>{sent}</Text>}
-          </>
-        )}
-      </Card>
-    </Section>
+    <>
+      <DockText title={`${action.label} now?`}>
+        <DockLine>{action.ask}{action.id === "sleep" && !canWake ? " To wake it from here, set up Alexa first." : ""}</DockLine>
+        {reason && <DockLine tone="warning">{`Still running: ${reason}. Doing this now cuts it off.`}</DockLine>}
+        {problem && <DockLine tone="danger">{problem}</DockLine>}
+      </DockText>
+      <Keys>
+        <Key label="Cancel" disabled={send.isPending} onPress={() => pick(null)} />
+        <Key tone={reason || action.id !== "sleep" ? "danger" : "main"} busy={send.isPending} label={reason ? `${action.label} anyway` : action.label} icon={(ink) => <Icon size={19} color={ink} />} onPress={() => send.mutate({ action: action.id, force: reason !== null })} />
+      </Keys>
+    </>
   );
 }

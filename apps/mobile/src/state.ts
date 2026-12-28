@@ -1,0 +1,76 @@
+import type { PhoneStatus } from "@vmc/shared/phone";
+import type { PcError } from "./api";
+import { isWorking } from "./words";
+
+export type Action = "sleep" | "shutdown" | "restart";
+
+/** What this phone keeps between checks, because a PC that is asleep or off can't answer. */
+export interface Memory {
+  name: string | null;
+  /** The last time the PC answered. */
+  seenAt: number | null;
+  upSince: number | null;
+  /** Projects where an agent was working at the last answer. */
+  working: string[];
+  freeGb: number | null;
+  place: PhoneStatus["phone"];
+  /** The last power action the PC accepted from this phone. `gone` once the PC stopped answering after it. */
+  sent: { action: Action; at: number; gone?: boolean } | null;
+  /** When this phone last asked Alexa to wake the PC. */
+  wakeAt: number | null;
+  /** The last notification button that was handled. Android can deliver the same tap twice. */
+  handledTap: string | null;
+}
+export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], freeGb: null, place: null, sent: null, wakeAt: null, handledTap: null };
+
+export interface Net { internet: boolean; tailscale: boolean }
+export type Reply = { ok: true; status: PhoneStatus } | { ok: false; kind: PcError["kind"]; message: string };
+export type State = "on" | "asleep" | "off" | "restarting" | "waking" | "not-woken" | "no-answer" | "tailscale-off" | "no-internet" | "problem";
+
+export const WAKE_MS = 2 * 60_000;
+const NOT_WOKEN_MS = 15 * 60_000;
+const RESTART_MS = 5 * 60_000;
+/** The PC keeps answering for a while after it accepts: Windows warns for 30 seconds first. */
+const STILL_ON_MS = 90_000;
+
+export function remember(memory: Memory, reply: Reply, now: number): Memory {
+  if (!reply.ok) return reply.kind === "away" && memory.sent && !memory.sent.gone ? { ...memory, sent: { ...memory.sent, gone: true } } : memory;
+  const { name, health, agents, phone } = reply.status;
+  return {
+    ...memory,
+    name,
+    seenAt: now,
+    upSince: health ? now - health.uptimeSeconds * 1000 : null,
+    working: [...new Set(agents.filter((a) => isWorking(a.idleSeconds)).map((a) => a.project))],
+    freeGb: health ? health.diskTotalGb - health.diskUsedGb : null,
+    place: phone,
+    sent: memory.sent && !memory.sent.gone && now - memory.sent.at < STILL_ON_MS ? memory.sent : null,
+    wakeAt: null,
+  };
+}
+
+export function stateOf(memory: Memory, reply: Reply, net: Net, now: number): State {
+  if (reply.ok) return "on";
+  if (reply.kind !== "away") return "problem";
+  if (!net.internet) return "no-internet";
+  if (!net.tailscale) return "tailscale-off";
+  if (memory.wakeAt !== null) {
+    const since = now - memory.wakeAt;
+    if (since < WAKE_MS) return "waking";
+    if (since < NOT_WOKEN_MS) return "not-woken";
+  }
+  if (memory.sent?.action === "sleep") return "asleep";
+  if (memory.sent?.action === "shutdown") return "off";
+  if (memory.sent && now - memory.sent.at < RESTART_MS) return "restarting";
+  return "no-answer";
+}
+
+export type Notify = "away" | "always" | "never";
+
+/** What the fixed notification should do. The phone's place is only known while the PC answers, so an unknown place counts as away. */
+export function showsNotification(state: State, memory: Memory, notify: Notify): boolean {
+  if (notify === "never") return false;
+  if (state === "on") return notify === "always" || memory.place !== "home";
+  // Sent from this phone, so the way back belongs in the same place.
+  return state === "asleep" || state === "waking" || state === "not-woken";
+}

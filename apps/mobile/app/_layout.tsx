@@ -1,5 +1,4 @@
-import { Caprasimo_400Regular } from "@expo-google-fonts/caprasimo";
-import { Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold } from "@expo-google-fonts/figtree";
+import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold } from "@expo-google-fonts/figtree";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -7,18 +6,22 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
-import { loadPair, usePair } from "../src/pair";
+import { startBackground } from "../src/background";
+import { memoryStore, notifyStore, pairStore, wakeStore } from "../src/pair";
 import { color } from "../src/theme";
 
 void SplashScreen.preventAutoHideAsync();
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 export default function Layout() {
-  const [fonts, fontError] = useFonts({ Caprasimo_400Regular, Figtree_400Regular, Figtree_600SemiBold, Figtree_700Bold });
-  const pair = usePair();
+  const [fonts, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold });
+  const pair = pairStore.use();
   const ready = (fonts || fontError !== null) && pair !== undefined;
 
-  useEffect(() => void loadPair(), []);
+  useEffect(() => {
+    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load()]);
+    void startBackground();
+  }, []);
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);

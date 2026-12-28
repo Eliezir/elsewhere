@@ -4,24 +4,89 @@
     "slug": "elsewhere",
     "version": "0.1.0",
     "scheme": "elsewhere",
-    "platforms": ["android", "web"],
+    "platforms": [
+      "android",
+      "web"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#f8f7ef",
+    "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",
       "allowBackup": false,
-      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"],
-      "adaptiveIcon": { "foregroundImage": "./assets/mascot.png", "backgroundColor": "#10392f" }
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/mascot.png",
+        "backgroundColor": "#10392f"
+      }
     },
-    "web": { "bundler": "metro", "output": "single" },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-camera", { "recordAudioAndroid": false }],
-      ["expo-splash-screen", { "backgroundColor": "#10392f", "image": "./assets/mascot.png", "imageWidth": 160 }],
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#021f13",
+          "image": "./assets/mascot.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#14664c"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/Figtree_500Medium.ttf",
+            "./assets/fonts/Figtree_600SemiBold.ttf",
+            "./assets/fonts/Figtree_800ExtraBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Pc",
+              "label": "PC",
+              "description": "What your PC is doing, with sleep, shut down and wake. Resize it to see more.",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "700dp",
+              "maxResizeHeight": "560dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview.png"
+            }
+          ]
+        }
+      ]
     ]
   }
 }

@@ -1,6 +1,9 @@
 # Android app
 
-Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down or cancel an idle shutdown.
+Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa.
+
+- **Notification:** stays in the drawer while the PC is on and you're out, with **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
 
 ## How it works
 
@@ -12,7 +15,23 @@ The server listens only on the PC's Tailscale address, port 47615. The phone nee
 
 Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agent project names but never what an agent wrote.
 
-The phone can't wake the PC, because the server sleeps with it. Use the Alexa routine.
+### How fresh it is
+
+With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back.
+
+### At home or out
+
+The server looks up the address Tailscale reaches the phone at. A private address, or the PC's own public address, counts as home. When Tailscale goes through a relay it can't tell, and that counts as out. The app doesn't ask for your location.
+
+### Asleep, off or no answer
+
+A sleeping PC can't answer, so the app says **Asleep** or **Off** only after you did it from that phone. Otherwise it says **No answer** and checks the phone's internet and Tailscale. On carriers that use Tailscale's address range, it can't notice that Tailscale is off.
+
+## Wake it from far away
+
+The server sleeps with the PC, so the phone asks [Voice Monkey](https://voicemonkey.io) to fire an Alexa routine that wakes it. The free plan allows 200 requests a month. In the app: **Settings → Wake with Alexa**, and follow the steps there.
+
+The Voice Monkey token stays in the phone's secure storage and is sent only to Voice Monkey. Waking from sleep needs a routine that already works by voice. Turning on a PC that is fully off also depends on its BIOS.
 
 ## Turn it on
 
@@ -25,6 +44,8 @@ In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Andro
 
 ## Build the app
 
-It needs the Android SDK and Java 17 or newer: `pnpm --filter @vmc/mobile android`. It doesn't run in Expo Go, because it talks plain HTTP over Tailscale.
+It needs the Android SDK and Java 17 or newer: `pnpm --filter @vmc/mobile android`. It doesn't run in Expo Go, because it talks plain HTTP over Tailscale and has a widget.
+
+On Windows, the native code hits the 260-character path limit. What works: `node-linker=hoisted` in `.npmrc`, a clone in a short folder such as `C:\ew`, long paths turned on in Windows, and in `apps/mobile/android/local.properties` a `cmake.dir` that points to CMake 4.1.1, whose ninja takes long paths.
 
 Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
