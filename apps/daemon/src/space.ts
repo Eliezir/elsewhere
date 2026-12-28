@@ -1,7 +1,8 @@
 import type { PhoneSpace, PhoneSpaceClean, PhoneSpaceItem } from "@vmc/shared/phone";
 import type { SpaceCleanInput, SpaceCleanResult, SpaceItem, SpaceReady, SpaceScan } from "@vmc/shared";
 
-const MONTH_MS = 30 * 86_400_000;
+const DAY_MS = 86_400_000;
+const MONTH_DAYS = 30;
 /** Smaller than this isn't worth a row on a phone. */
 const MIN_BYTES = 10 * 1024 ** 2;
 
@@ -21,9 +22,13 @@ function offers(scan: SpaceReady, now: number): { row: PhoneSpaceItem; item: Spa
   const projects = scan.projects.filter((project) => project.parts.length > 0).map((project) => ({
     row: {
       id: `project:${project.id}`, kind: "project" as const, name: same(project.name) ? project.path.split("/").slice(-2).join("/") : project.name, bytes: project.parts.reduce((sum, part) => sum + part.bytes, 0), lastUsedAt: project.lastUsedAt,
-      blocked: project.inUse && `In use by ${project.inUse}`, suggested: project.inUse === null && project.lastUsedAt !== null && now - project.lastUsedAt >= MONTH_MS,
+      blocked: project.inUse && `In use by ${project.inUse}`, suggested: project.inUse === null && project.lastUsedAt !== null && now - project.lastUsedAt >= MONTH_DAYS * DAY_MS,
     },
     item: { kind: "parts" as const, id: project.id, parts: project.parts.map((part) => part.path) },
+  })).map(({ row, item }) => ({
+    row,
+    // The scan may be days old by the time someone chooses. If the project was used since, it's left alone.
+    item: row.suggested ? { ...item, minIdleDays: MONTH_DAYS } : item,
   }));
   return [...caches, ...projects].filter(({ row }) => row.bytes >= MIN_BYTES).sort((a, b) => b.row.bytes - a.row.bytes).slice(0, 200);
 }

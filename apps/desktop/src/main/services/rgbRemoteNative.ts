@@ -198,15 +198,18 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   /** The phone server in WSL can switch the lights too, under the same rules as a paired Mac. */
   async function allowPhone(): Promise<void> {
     await rgb.ready;
-    const key = await relay.allowPhone(async () => {
+    const allow = () => relay.allowPhone(async () => {
       await refreshMode();
       const { configured: setUp, lastRequest: last } = rgb.get();
       return { setUp, work: cachedMode === "work", last };
     });
-    // Another copy of Elsewhere already answers on this PC.
-    if (!key) return;
     const publish = createKeyPublisher({ running: wslRunning, shell: wslShell });
-    const attempt = async () => { if (await publish(key)) clearInterval(keyTimer); };
+    let key: string | null = null;
+    const attempt = async () => {
+      // Null while another copy of Elsewhere answers on this PC.
+      key ??= await allow();
+      if (key && await publish(key)) clearInterval(keyTimer);
+    };
     keyTimer = setInterval(() => void attempt(), KEY_RETRY_MS);
     void attempt();
   }

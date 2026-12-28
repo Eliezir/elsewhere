@@ -7,7 +7,7 @@ import { check } from "../src/check";
 import { useChecked } from "../src/checked";
 import { pairStore, wakeStore } from "../src/pair";
 import { BackButton, Dock, DockLine, DockText, Group, Headline, Key, Keys, Press, Radio, Row, Scenery, TopBar } from "../src/ui";
-import { waitOf } from "../src/words";
+import { waitOf, windowsSleep } from "../src/words";
 
 type Choice = "stay" | "sleep" | "shutdown";
 const CHOICES: { id: Choice; title: string; detail: string }[] = [
@@ -48,7 +48,7 @@ export default function Idle() {
         <Headline text="When idle." detail="Idle means no agent is writing, no build or test is running, and WSL is quiet. It doesn't notice games or videos in Windows." />
         <Group title="Then the PC should">
           <View accessibilityRole="radiogroup">
-            {CHOICES.map(({ id, title, detail }, i) => <Press key={id} role="radio" selected={action === id} disabled={!now || save.isPending} onPress={() => setChoice(id)}><Row lines={2} first={i === 0} title={title} detail={detail} end={<Radio on={now !== null && action === id} />} /></Press>)}
+            {CHOICES.map(({ id, title, detail }, i) => <Press key={id} role="radio" selected={action === id} disabled={!now || save.isPending} onPress={() => setChoice(id)}><Row lines={2} first={i === 0} title={title} detail={(id === "stay" && windowsSleep(status?.sleep ?? null)) || detail} end={<Radio on={now !== null && action === id} />} /></Press>)}
           </View>
         </Group>
         {now && action !== "stay" && (

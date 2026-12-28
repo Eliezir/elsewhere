@@ -56,7 +56,7 @@ export const PhonePowerResultSchema = GamingResultSchema;
 export type PhonePowerResult = z.infer<typeof PhonePowerResultSchema>;
 
 /** What the PC does by itself once WSL has been idle for a while. Turning it off is `stay-on`. */
-export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(10).max(240) });
+export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(5).max(240) });
 export type PhoneIdle = z.infer<typeof PhoneIdleSchema>;
 
 export const PhoneLightsInputSchema = z.object({ action: z.enum(RGB_ACTIONS) });

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { EMPTY } from "./state";
-import { agentText, clock, duration, idleText, leaving, shortText } from "./words";
+import { agentText, clock, duration, idleText, leaving, shortText, windowsSleep } from "./words";
 
 const off = { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null };
 const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, phase: "waiting" as const, hold: null, sleepInMs: 300_000, last: null };
@@ -32,4 +32,11 @@ it("fits the state in one line for the widget", () => {
   expect(shortText("no-answer", memory, now)).toBe(`Last seen ${clock(at, now)}`);
   expect(shortText("no-answer", EMPTY, now)).toBe("Not seen yet");
   expect(clock(now - 86_400_000, now)).not.toBe(clock(now, now));
+});
+
+it("says when Windows sleeps by itself, which the phone can't change", () => {
+  const sleep = { version: 1, mode: "sleep", idleMinutes: 20, phase: "held", hold: "agent", sleepInMs: null, last: null } as const;
+  expect(windowsSleep(sleep)).toBe("Windows puts it to sleep after 20 minutes");
+  expect(windowsSleep({ ...sleep, mode: "log" })).toBeNull();
+  expect(windowsSleep(null)).toBeNull();
 });

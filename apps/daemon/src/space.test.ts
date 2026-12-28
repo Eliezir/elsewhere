@@ -52,7 +52,7 @@ it("clears what was chosen from the scan on screen, and says what was skipped", 
   expect(space.clean({ at: NOW, ids: ["cache:npm", "project:old", "project:fresh", "project:old"] })).toMatchObject({ state: "cleaning" });
   expect(space.scan().state).toBe("cleaning");
   await settle();
-  expect(clean).toHaveBeenCalledExactlyOnceWith({ target: null, items: [{ kind: "cache", id: "npm" }, { kind: "parts", id: "old", parts: ["node_modules", "app/.next"] }, { kind: "parts", id: "fresh", parts: ["node_modules", "app/.next"] }] });
+  expect(clean).toHaveBeenCalledExactlyOnceWith({ target: null, items: [{ kind: "cache", id: "npm" }, { kind: "parts", id: "old", parts: ["node_modules", "app/.next"], minIdleDays: 30 }, { kind: "parts", id: "fresh", parts: ["node_modules", "app/.next"] }] });
   const { scan, result } = space.read();
   expect(result).toEqual({ at: NOW, freedBytes: 4 * GB, cleaned: 2, skipped: [{ name: "fresh-name", reason: "In use by vite" }] });
   expect(scan?.freeBytes).toBe(9 * GB);

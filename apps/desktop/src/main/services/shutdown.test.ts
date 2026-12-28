@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -112,6 +112,25 @@ describe("sleep mode", () => {
 });
 
 describe("shutdown scripts and status", () => {
+  it.each([["counting-down", true], ["watching", false]])("replacing a watcher that is %s calls Windows' shutdown off: %s", async (state, stopped) => {
+    const home = fakeHome();
+    const dir = join(home, ".vmc", "shutdown");
+    mkdirSync(dir, { recursive: true });
+    const old = spawn("sleep", ["30"], { stdio: "ignore" });
+    writeFileSync(join(dir, "pid"), String(old.pid));
+    writeFileSync(join(dir, "state"), `state=${state}\naction=shutdown\n`);
+    writeFileSync(join(home, "shutdown.exe"), `#!/bin/sh\necho "$@" > "${home}/called"\n`, { mode: 0o755 });
+    const script = buildArmScript({ idleMinutes: 240, graceSeconds: 60 }).replaceAll("/mnt/c/Windows/System32/shutdown.exe", join(home, "shutdown.exe"));
+    const output = execFileSync("sh", ["-s"], { input: script, encoding: "utf8", env: { ...process.env, HOME: home } });
+    try {
+      expect(parseShutdownStatus(output)).toMatchObject({ state: "watching", idleMinutes: 240 });
+      expect(existsSync(join(home, "called"))).toBe(stopped);
+    } finally {
+      old.kill();
+      killGroup(Number(readFileSync(join(dir, "pid"), "utf8")));
+    }
+  }, 15000);
+
   it("embeds the watcher and the numbers in the arm script", () => {
     const script = buildArmScript({ idleMinutes: 15, graceSeconds: 120 });
     expect(script).toContain("<<'VMC_WATCHER'");

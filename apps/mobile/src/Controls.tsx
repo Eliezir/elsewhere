@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { lights, space } from "./api";
 import { color, font } from "./theme";
 import { Card, Press, Row, Text } from "./ui";
-import { waitOf } from "./words";
+import { waitOf, windowsSleep } from "./words";
 
 const LIGHTS: Record<PhoneLights["state"], string> = {
   ready: "Your OpenRGB profiles",
@@ -28,7 +28,7 @@ export function Controls({ pair, status }: { pair: PhonePair; status: PhoneStatu
     <Card>
       {can.includes("lights") && <Lights pair={pair} />}
       {can.includes("space") && <Press onPress={() => router.push("/cleanup")}><Row first={!can.includes("lights")} icon={<HardDrive size={20} color={color.accent} />} title="Free up space" detail={working === "scanning" ? "Looking…" : working === "cleaning" ? "Clearing…" : "Old downloads and build files"} end={more} /></Press>}
-      {can.includes("idle") && <Press onPress={() => router.push("/idle")}><Row first={can.length === 1} icon={<Hourglass size={20} color={color.accent} />} title="When it's idle" detail={idle.state === "off" ? "Stays on" : `${verb} after ${waitOf(idle.idleMinutes)}`} end={more} /></Press>}
+      {can.includes("idle") && <Press onPress={() => router.push("/idle")}><Row first={can.length === 1} icon={<Hourglass size={20} color={color.accent} />} title="When it's idle" detail={idle.state === "off" ? windowsSleep(status.sleep) ?? "Stays on" : `${verb} after ${waitOf(idle.idleMinutes)}`} end={more} /></Press>}
     </Card>
   );
 }

@@ -30,6 +30,9 @@ export function agentText(idleSeconds: number): string {
   return isWorking(idleSeconds) ? "Working now" : `Quiet for ${duration(idleSeconds)}`;
 }
 
+/** Windows' own automatic sleep, which the phone only shows. Null when it's off. */
+export const windowsSleep = (sleep: PhoneStatus["sleep"]): string | null => (sleep?.mode === "sleep" ? `Windows puts it to sleep after ${waitOf(sleep.idleMinutes)}` : null);
+
 /** What the PC will do by itself, in one sentence. */
 export function idleText({ idle, sleep }: Pick<PhoneStatus, "idle" | "sleep">): string {
   const verb = idle.action === "sleep" ? "Sleeps" : "Shuts down";

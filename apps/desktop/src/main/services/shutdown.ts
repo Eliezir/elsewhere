@@ -96,7 +96,11 @@ export function buildArmScript(input: Pick<ShutdownArm, "idleMinutes" | "graceSe
   if (!Number.isFinite(idle) || !Number.isFinite(grace)) throw new Error("Invalid shutdown settings");
   return `D="$HOME/.vmc/shutdown"
 mkdir -p "$D"
-if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then kill "$(cat "$D/pid")" 2>/dev/null; fi
+if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then
+  kill "$(cat "$D/pid")" 2>/dev/null
+  # Windows already has the shutdown the old watcher asked for, and would carry on without it.
+  if grep -q '^state=counting-down' "$D/state" 2>/dev/null; then /mnt/c/Windows/System32/shutdown.exe /a >/dev/null 2>&1; fi
+fi
 cat > "$D/watch.sh" <<'VMC_WATCHER'
 ${WATCHER_SCRIPT}VMC_WATCHER
 if command -v setsid >/dev/null 2>&1; then

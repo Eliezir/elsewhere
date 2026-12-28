@@ -61,7 +61,7 @@ Windows: it asks the [phone server](MOBILE.md) in WSL, which uses Windows' own
 
 Each time Elsewhere starts on Windows it makes a new key and, if WSL is already
 running, saves it in WSL as `~/.vmc/lights-key`, readable only by your WSL user.
-It never starts WSL for this. The key only reads the state and switches between
+It never starts WSL for this, and tries again until it works. The key only reads the state and switches between
 the two profiles. It is separate from Mac pairing, so pairing or revoking a Mac
 doesn't change it. As with a Mac, it works in Work Mode only and counts as a
 change made by hand.

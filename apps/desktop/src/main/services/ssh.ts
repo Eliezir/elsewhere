@@ -17,12 +17,17 @@ export function sshBaseArgs(target: VmTarget): string[] {
   return ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=10", `${target.user}@${target.host}`];
 }
 
-export function runLocal(command: string, args: readonly string[], options: { input?: Buffer | string; timeout?: number; cwd?: string; stopOnApproval?: boolean; maxOutputBytes?: number } = {}): Promise<SshResult> {
+export function runLocal(command: string, args: readonly string[], options: { input?: Buffer | string; timeout?: number; cwd?: string; stopOnApproval?: boolean; maxOutputBytes?: number; /** The timeout also ends what the command started. */ group?: boolean } = {}): Promise<SshResult> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"], detached: options.group });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
-    const timer = options.timeout ? setTimeout(() => child.kill("SIGKILL"), options.timeout) : null;
+    const timer = options.timeout ? setTimeout(() => {
+      try {
+        if (options.group && child.pid) process.kill(-child.pid, "SIGKILL");
+        else child.kill("SIGKILL");
+      } catch { /* It ended by itself. */ }
+    }, options.timeout) : null;
     const limit = options.maxOutputBytes;
     let totalBytes = 0;
     let exceededOutput = false;

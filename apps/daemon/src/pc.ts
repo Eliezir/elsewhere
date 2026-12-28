@@ -59,6 +59,14 @@ function idleOf(output: string): PhoneStatus["idle"] {
   return { state, action, idleMinutes, secondsLeft };
 }
 
+/** Silence isn't "off": without an answer, or with the wrong one, the phone has to hear that it didn't work. */
+export async function changeIdle(script: string, armed: boolean, run = sh): Promise<PhoneStatus["idle"]> {
+  const { stdout } = await run(script, 20_000);
+  const idle = idleOf(stdout);
+  if (!/^@@ALIVE [01]/m.test(stdout) || (idle.state !== "off") !== armed) throw new Error("The idle watcher didn't change");
+  return idle;
+}
+
 export interface Pc {
   /** `from` is the address of the phone that asked. */
   status(from?: string): Promise<PhoneStatus>;
@@ -97,12 +105,8 @@ export const realPc: Pc = {
     const started = (await sh(launchScript(action), 20_000)).stdout.includes("@@STARTED");
     return { ok: started, busy: false, reason: null, error: started ? null : "The PC didn't confirm it started." };
   },
-  async stayOn() {
-    return idleOf((await sh(DISARM_SCRIPT, 20_000)).stdout);
-  },
-  async whenIdle({ action, idleMinutes }) {
-    return idleOf((await sh(buildArmScript({ action, idleMinutes, graceSeconds: GRACE_SECONDS }), 20_000)).stdout);
-  },
+  stayOn: () => changeIdle(DISARM_SCRIPT, false),
+  whenIdle: ({ action, idleMinutes }) => changeIdle(buildArmScript({ action, idleMinutes, graceSeconds: GRACE_SECONDS }), true),
   lights,
   space,
 };
