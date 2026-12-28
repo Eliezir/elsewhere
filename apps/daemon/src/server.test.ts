@@ -47,17 +47,18 @@ it("lists recent agents by folder name only", async () => {
   const home = mkdtempSync(join(tmpdir(), "phone-home-"));
   try {
     const now = Date.now();
-    const session = (path: string, cwd: string, minutesAgo: number) => {
+    const session = (path: string, cwd: string, minutesAgo: number, first = "") => {
       const file = join(home, path);
       mkdirSync(join(file, ".."), { recursive: true });
-      writeFileSync(file, `${JSON.stringify({ type: "summary" })}\n${JSON.stringify({ cwd, message: "private text" })}\n`);
+      writeFileSync(file, `${JSON.stringify({ type: "summary", first })}\n${JSON.stringify({ cwd, message: "private text" })}\n`);
       utimesSync(file, new Date(now - minutesAgo * 60_000), new Date(now - minutesAgo * 60_000));
     };
     session(".claude/projects/a/1.jsonl", "/home/dev/atlas", 2);
     session(".claude/projects/a/2.jsonl", "/home/dev/atlas", 1);
     session(".claude/projects/b/3.jsonl", "/home/dev/old", 120);
     session(".codex/sessions/2026/12/x.jsonl", "/home/dev/cayenne", 5);
-    expect(await recentAgents(home, now)).toEqual([{ tool: "claude", project: "atlas", idleSeconds: 60 }, { tool: "codex", project: "cayenne", idleSeconds: 300 }]);
+    session(".claude/projects/c/4.jsonl", "/home/dev/long-start", 10, "a".repeat(200_000));
+    expect(await recentAgents(home, now)).toEqual([{ tool: "claude", project: "atlas", idleSeconds: 60 }, { tool: "codex", project: "cayenne", idleSeconds: 300 }, { tool: "claude", project: "long-start", idleSeconds: 600 }]);
     expect(await recentAgents(join(home, "missing"), now)).toEqual([]);
   } finally {
     rmSync(home, { recursive: true, force: true });

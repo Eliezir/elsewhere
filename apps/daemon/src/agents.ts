@@ -3,7 +3,8 @@ import { basename, join } from "node:path";
 import type { PhoneStatus } from "@vmc/shared/phone";
 
 const RECENT_MS = 60 * 60 * 1000;
-const HEAD_BYTES = 64 * 1024;
+// A session can start with a long first message, before the folder is written.
+const HEAD_BYTES = 512 * 1024;
 
 /** The folder a session runs in. Only this field is read out of the file. */
 async function folderOf(path: string): Promise<string | null> {
