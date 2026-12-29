@@ -4,6 +4,7 @@ import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPre
 import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResult, RgbStatus, RgbRelayRequest, RgbRelayStatus, RgbRemoteClientRequest, RgbRemoteClientStatus } from "./rgb";
 import type { LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
+import type { PhoneControl, PhoneServer } from "./phoneServer";
 import type { AutoSleepSettings, AutoSleepStatus, PublishedSleep } from "./hostSleep";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
@@ -85,6 +86,7 @@ export const IPC = {
   lanMouse: "lanmouse:control",
   gamingMode: "pcmode:gaming",
   power: "pcmode:power",
+  phoneControl: "phone:control",
   shutdownArm: "shutdown:arm",
   shutdownDisarm: "shutdown:disarm",
 } as const;
@@ -162,6 +164,8 @@ export interface Api {
   /** What the selected PC last said about its automatic sleep, or null without a recent report. */
   getHostSleep(): Promise<PublishedSleep | null>;
   setPcModeSelection(mode: PcOperatingMode): Promise<PcModeSelection>;
+  /** The server in WSL that the Android app talks to. */
+  controlPhone(input: PhoneControl): Promise<PhoneServer>;
   getShutdownStatus(input: ShutdownTarget): Promise<ShutdownStatus>;
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;
   disarmShutdown(input: ShutdownTarget): Promise<ShutdownStatus>;

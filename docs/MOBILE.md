@@ -1,0 +1,71 @@
+# Android app
+
+Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa.
+
+- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
+
+## How it works
+
+- `apps/mobile` is an Expo (React Native) app.
+- `apps/daemon` is a small server that runs in WSL. It runs the same scripts the Mac app runs over SSH.
+- `packages/shared/src/phone.ts` is the contract between the two.
+
+The server listens only on the PC's Tailscale address, port 47615. The phone needs Tailscale turned on. Traffic is plain HTTP inside Tailscale's encrypted connection, and the app refuses addresses outside Tailscale's range. Mobile carriers use the same range, so with Tailscale turned off a request, with its secret, can go to the carrier's network instead. The secret is useless without access to your Tailscale network.
+
+Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agents' project names and icons but never what an agent wrote.
+
+### How fresh it is
+
+With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back.
+
+### The notification card
+
+Android 12 and newer put their own frame around custom notifications, except for apps made for Android 11 or older. So `plugins/older-android.js` marks the app as made for Android 11 (API 30). The cost: Android may warn when you install it, and the Play Store wouldn't take it.
+
+`modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
+
+An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 512 KB. Other projects get a letter.
+
+### At home or out
+
+The server looks up the address Tailscale reaches the phone at. A private address, or the PC's own public address, counts as home. When Tailscale goes through a relay it can't tell, and that counts as out. The app doesn't ask for your location.
+
+### Asleep, off or no answer
+
+A sleeping PC can't answer, so the app says **Asleep** or **Off** only after you did it from that phone. Otherwise it says **No answer** and checks the phone's internet and Tailscale. On carriers that use Tailscale's address range, it can't notice that Tailscale is off.
+
+## Wake it from far away
+
+The server sleeps with the PC, so the phone asks [Voice Monkey](https://voicemonkey.io) to fire an Alexa routine that wakes it. The free plan allows 200 requests a month. In the app: **Settings → Wake with Alexa**, and follow the steps there.
+
+The Voice Monkey token stays in the phone's secure storage and is sent only to Voice Monkey. Waking from sleep needs a routine that already works by voice. Turning on a PC that is fully off also depends on its BIOS.
+
+## Turn it on
+
+In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Android app → Turn on**, then **Show pairing code** and scan it with the app. The code hides after 2 minutes.
+
+- The server is installed as a user service in WSL and starts with it. WSL needs Tailscale, systemd and Node.js 22 or newer. Turning it on also turns on `loginctl enable-linger` for your WSL user, so the server keeps running with no WSL window open. Turning it off leaves that setting as it is.
+- **Unpair all phones** makes every earlier code useless.
+- **Turn off** stops and removes the server. Phones you paired work again if you turn it back on.
+- After an update of Elsewhere, the row says when the server is from another version. Choose **Update phone server**. Paired phones stay paired.
+
+## Build the app
+
+It needs the Android SDK and Java 17 or newer: `pnpm --filter @vmc/mobile android`. It doesn't run in Expo Go, because it talks plain HTTP over Tailscale and has a widget.
+
+On Windows, the native code hits the 260-character path limit. What works: `node-linker=hoisted` in `.npmrc`, a clone in a short folder such as `C:\ew`, long paths turned on in Windows, and in `apps/mobile/android/local.properties` a `cmake.dir` that points to CMake 4.1.1, whose ninja takes long paths. CMake 4 also needs `CMAKE_POLICY_VERSION_MINIMUM=3.5` in the environment, because `expo-updates` asks for an older one.
+
+Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
+
+## Send an update
+
+The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update when it opens, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
+
+From `apps/mobile`, signed in to Expo or with `EXPO_TOKEN` set:
+
+`npx eas-cli update --branch production --platform android --message "What changed"`
+
+- **Leave `version` in `app.json` alone.** An update only reaches apps with the same version.
+- **Native changes need a new install:** a new native package, `modules/pc-card`, `plugins/`, a permission, the launcher icon or an Expo upgrade. Raise `version` and `versionCode` for those, so older apps don't get code they can't run.
+- The `test` branch is for test copies, which are built with `expo-channel-name` set to `test`.

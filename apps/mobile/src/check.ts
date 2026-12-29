@@ -1,0 +1,60 @@
+import type { PhonePowerResult, PhoneStatus } from "@vmc/shared/phone";
+import { getStatus, PcError, power } from "./api";
+import { readNet } from "./net";
+import { memoryStore, pairStore, wakeStore } from "./pair";
+import { remember, stateOf, type Action, type Memory, type Net, type Reply, type State } from "./state";
+import { triggerWake } from "./wake";
+
+export interface Checked { state: State; memory: Memory; net: Net; status: PhoneStatus | null; problem: string | null; at: number }
+
+type Listener = (checked: Checked) => Promise<void>;
+let show: Listener = async () => {};
+/** The widget and the notification follow every check, wherever it came from. A check in the background waits for them, or Android could stop the app first. */
+export const followChecks = (listener: Listener) => { show = listener; };
+
+let running: Promise<Checked | null> | null = null;
+
+/** Asks the PC and works out what its answer, or its silence, means. Null when no PC is paired. */
+export function check(timeout?: number): Promise<Checked | null> {
+  return (running ??= ask(timeout).finally(() => { running = null; }));
+}
+
+async function ask(timeout?: number): Promise<Checked | null> {
+  const pair = await pairStore.load();
+  if (!pair) return null;
+  const reply = await getStatus(pair, timeout).then((status): Reply => ({ ok: true, status }), (error: unknown): Reply => (
+    error instanceof PcError ? { ok: false, kind: error.kind, message: error.message } : { ok: false, kind: "failed", message: "Something went wrong in the app." }));
+  const net = reply.ok ? { internet: true, tailscale: true } : await readNet();
+  const at = Date.now();
+  // Forgotten while the PC was answering.
+  if ((await pairStore.load()) !== pair) return null;
+  const memory = await memoryStore.update((current) => remember(current, reply, at));
+  const checked: Checked = { state: stateOf(memory, reply, net, at), memory, net, status: reply.ok ? reply.status : null, problem: reply.ok ? null : reply.message, at };
+  await show(checked).catch(() => {});
+  return checked;
+}
+
+/** Keeps asking for a while: after a wake, or right after an action. */
+export async function checkUntil(done: (checked: Checked) => boolean, ms: number): Promise<Checked | null> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const checked = await check(4_000);
+    if (!checked || done(checked) || Date.now() + 3_000 > end) return checked;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+}
+
+export async function sendPower(action: Action, force: boolean): Promise<PhonePowerResult> {
+  const pair = await pairStore.load();
+  if (!pair) throw new PcError("unpaired", "Pair your PC first.");
+  const result = await power(pair, { action, force });
+  if (result.ok) await memoryStore.update((memory) => ({ ...memory, sent: { action, at: Date.now() }, wakeAt: null }));
+  return result;
+}
+
+export async function wakePc(): Promise<void> {
+  const key = await wakeStore.load();
+  if (!key) throw new Error("Set up Alexa first.");
+  await triggerWake(key);
+  await memoryStore.update((memory) => ({ ...memory, wakeAt: Date.now() }));
+}

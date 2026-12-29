@@ -1,0 +1,112 @@
+import type { ReactNode } from "react";
+import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from "react-native-android-widget";
+import dawn from "../assets/scenes/dawn-wide.jpg";
+import fog from "../assets/scenes/fog-wide.jpg";
+import night from "../assets/scenes/night-wide.jpg";
+import on from "../assets/scenes/on-wide.jpg";
+import type { Checked } from "./check";
+import { sceneOf } from "./theme";
+import { clock, HEADLINE, leaving, shortText } from "./words";
+
+const pictures = { on, night, fog, dawn };
+const ICONS = {
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  retry: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  yes: '<path d="M20 6 9 17l-5-5"/>',
+  no: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+};
+interface Key { icon: keyof typeof ICONS; label: string; action: string; uri?: string }
+
+const retry: Key = { icon: "retry", label: "Check again", action: "CHECK" };
+/** Shutting down always asks in the app. Sleep is one tap, because the phone can undo it. */
+function keysOf(view: WidgetView): Key[] {
+  if (!view.checked) return [];
+  const { state, memory } = view.checked;
+  const wake: Key = view.canWake ? { icon: "sun", label: "Wake", action: "WAKE" } : { icon: "sun", label: "Wake", action: "OPEN_URI", uri: "elsewhere:///wake" };
+  if (view.question) return [{ icon: "yes", label: "Sleep anyway", action: "SLEEP_ANYWAY" }, { icon: "no", label: "Cancel", action: "CHECK" }];
+  if (leaving(state, memory) || state === "waking" || state === "restarting") return [retry];
+  if (state === "on") return [{ icon: "moon", label: "Sleep", action: "SLEEP" }, { icon: "power", label: "Shut down", action: "OPEN_URI", uri: "elsewhere:///?ask=shutdown" }];
+  if (state === "asleep" || state === "off") return [wake];
+  if (state === "no-answer" || state === "not-woken") return [wake, retry];
+  return [retry];
+}
+
+export interface WidgetView {
+  /** Null when no PC is paired. */
+  checked: Checked | null;
+  canWake: boolean;
+  /** Asked in the widget itself, after the PC said it's busy. */
+  question?: string;
+  /** Replaces the short line, when an action failed. */
+  problem?: string;
+}
+
+/** The picture's own size. The library stretches it to the size it's given, so that size must keep this shape. */
+const PICTURE = { width: 824, height: 730 };
+const white = "#ffffff";
+const extrabold = "Figtree_800ExtraBold";
+const semibold = "Figtree_600SemiBold";
+const Line = ({ text, size = 13, bold = false, lines = 1 }: { text: string; size?: number; bold?: boolean; lines?: number }) => <TextWidget text={text} maxLines={lines} truncate="END" style={{ color: white, fontSize: size, fontFamily: bold ? semibold : "Figtree_500Medium" }} />;
+
+function RoundKey({ item, main }: { item: Key; main: boolean }) {
+  return (
+    <FlexWidget accessibilityLabel={item.label} clickAction={item.action} clickActionData={item.uri ? { uri: item.uri } : {}}
+      style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: main ? "#fffefa" : "#08201fd9" }}>
+      <SvgWidget style={{ width: 21, height: 21 }} svg={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${main ? "#142f27" : white}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[item.icon]}</svg>`} />
+    </FlexWidget>
+  );
+}
+
+/**
+ * One widget for every size. It drops to one line and fewer buttons when small, and adds what the PC is doing when large.
+ * It only shows what the last check found, so the time of that check is on it whenever there's room.
+ */
+export function PcWidget({ view, width, height }: { view: WidgetView; width: number; height: number }): React.JSX.Element {
+  const { checked } = view;
+  const bar = height < 120;
+  const narrow = width < 250;
+  const tall = height >= 260 && !narrow;
+  const keys = keysOf(view).slice(0, bar && narrow ? 1 : 2);
+  const headline = checked ? HEADLINE[checked.state] : "No PC yet.";
+  const line = view.question ?? view.problem ?? (checked ? shortText(checked.state, checked.memory, checked.at) : "Open the app to pair it");
+  const room = width - 40 - (bar ? keys.length * 56 : 0);
+  // About half the letter height per letter, so the longest state still fits a small widget.
+  const size = Math.round(Math.min(tall ? 52 : bar ? 25 : narrow ? 30 : 42, room / (headline.length * 0.53)));
+  const words = (
+    <FlexWidget style={{ flexDirection: "column", width: room }}>
+      {!bar && <Line bold text={checked?.memory.name ?? "Elsewhere"} />}
+      <TextWidget text={headline} maxLines={1} allowFontScaling={false} style={{ color: white, fontSize: size, fontFamily: extrabold, letterSpacing: -0.04 }} />
+      {!(bar && narrow) && <Line text={line} lines={bar ? 1 : 2} />}
+    </FlexWidget>
+  );
+  const buttons: ReactNode = <FlexWidget style={{ flexDirection: "row", flexGap: 8 }}>{keys.map((item, i) => <RoundKey key={item.action} item={item} main={i === 0} />)}</FlexWidget>;
+  const cover = Math.max(width / PICTURE.width, height / PICTURE.height);
+  const details = tall && checked?.state === "on" ? checked : null;
+  return (
+    <OverlapWidget clickAction="OPEN_APP" accessibilityLabel={`${checked?.memory.name ?? "Your PC"}: ${headline} ${line}`} style={{ width: "match_parent", height: "match_parent", borderRadius: 28, overflow: "hidden", backgroundColor: "#021f13" }}>
+      <ImageWidget image={pictures[checked ? sceneOf(checked.state) : "on"]} imageWidth={Math.ceil(PICTURE.width * cover)} imageHeight={Math.ceil(PICTURE.height * cover)} resizeMode="cover" radius={28} style={{ width: "match_parent", height: "match_parent" }} />
+      <FlexWidget style={{ width: "match_parent", height: "match_parent", borderRadius: 28, backgroundGradient: { from: "rgba(0, 13, 13, 0.62)", to: bar ? "rgba(0, 13, 13, 0.35)" : "rgba(0, 13, 13, 0.15)", orientation: bar ? "LEFT_RIGHT" : "TOP_BOTTOM" } }} />
+      {bar ? (
+        <FlexWidget style={{ width: "match_parent", height: "match_parent", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>{words}{buttons}</FlexWidget>
+      ) : (
+        <FlexWidget style={{ width: "match_parent", height: "match_parent", padding: 18, flexDirection: "column", justifyContent: "space-between" }}>
+          {words}
+          <FlexWidget style={{ width: "match_parent", flexDirection: "column", flexGap: 12 }}>
+            {details && (
+              <FlexWidget style={{ width: "match_parent", flexDirection: "column", flexGap: 3, padding: 14, borderRadius: 18, backgroundColor: "#08201fd9" }}>
+                {details.memory.freeGb !== null && <Line bold size={15} text={`${Math.round(details.memory.freeGb)} GB free on disk`} />}
+                <Line lines={2} text={details.memory.working.length ? `Working: ${details.memory.working.join(", ")}` : "No agent is working"} />
+              </FlexWidget>
+            )}
+            <FlexWidget style={{ width: "match_parent", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              {narrow ? buttons : <Line size={12} text={checked ? `Checked ${clock(checked.at)}` : ""} />}
+              {narrow ? <Line size={12} text="" /> : buttons}
+            </FlexWidget>
+          </FlexWidget>
+        </FlexWidget>
+      )}
+    </OverlapWidget>
+  );
+}

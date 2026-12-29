@@ -34,6 +34,7 @@ import { HostAppsRow } from "@/components/HostAppsCard";
 import { RgbRelayRow, RgbRemoteRow } from "@/components/RgbRemoteCards";
 import { RgbRow } from "@/components/RgbCard";
 import { PcModeRow } from "@/components/PcModeSelectionCard";
+import { PhoneRow } from "@/components/PhoneRow";
 import { ShutdownRow } from "@/components/ShutdownCard";
 import { VmTerminalButton } from "@/components/TerminalButtons";
 import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
@@ -331,6 +332,7 @@ function PeripheralsTab() {
       {window.api.platform === "win32" && <RgbRelayRow />}
       {window.api.platform === "darwin" && <RgbRemoteRow />}
       <HostAppsRow />
+      <PhoneRow />
     </Section>
   );
 }

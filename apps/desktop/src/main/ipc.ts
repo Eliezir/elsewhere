@@ -35,8 +35,9 @@ import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { wakeHost } from "./services/wake";
 import { checkWakeConnection } from "./services/wakeConnection";
-import { DevPreviewRequestSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
+import { DevPreviewRequestSchema, PhoneControlSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
 import { listDevPreviews, openDevPreview } from "./services/devPreview";
+import { controlPhone } from "./services/phone";
 import { resizePopover } from "./windows";
 import { cleanSpace, scanSpace, spaceKey } from "./services/space";
 import { reviewSpace } from "./services/spaceReview";
@@ -227,6 +228,11 @@ export function registerIpc(actions: IpcActions) {
     if (!isTrustedAppMainFrame(event)) return { status: "unsupported" };
     rgbRelay.modeChanged();
     return pcMode.set(mode).finally(rgbRelay.modeChanged);
+  });
+  ipcMain.handle(IPC.phoneControl, (event, input: unknown) => {
+    // The pairing code gives control of the PC's power, so only the main window can ask for it.
+    if (!isTrustedAppMainFrame(event)) return { state: "unavailable", message: "Open Elsewhere to manage phones." };
+    return controlPhone(PhoneControlSchema.parse(input));
   });
   ipcMain.handle(IPC.shutdownStatus, (_event, input: unknown) => getShutdownStatus(ShutdownTargetSchema.parse(input).target));
   ipcMain.handle(IPC.shutdownArm, (_event, input: unknown) => {

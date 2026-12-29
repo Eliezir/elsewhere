@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.elsewhere.card'
+version = '1.0.0'
+
+android {
+  namespace "dev.elsewhere.card"
+}
+
+dependencies {
+  implementation project(':expo-notifications')
+  implementation 'androidx.core:core:1.17.0'
+}

@@ -1,0 +1,110 @@
+{
+  "expo": {
+    "name": "Elsewhere",
+    "slug": "elsewhere",
+    "version": "0.3.0",
+    "scheme": "elsewhere",
+    "platforms": [
+      "android",
+      "web"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/34455787-6d42-4300-92ba-0dbc5c26b428",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#021f13",
+    "android": {
+      "package": "dev.elsewhere.mobile",
+      "versionCode": 4,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-front.png",
+        "monochromeImage": "./assets/icon-themed.png",
+        "backgroundColor": "#012f27"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#021f13",
+          "image": "./assets/splash.png",
+          "imageWidth": 144
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "./plugins/older-android",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#14664c"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/Figtree_500Medium.ttf",
+            "./assets/fonts/Figtree_600SemiBold.ttf",
+            "./assets/fonts/Figtree_800ExtraBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Pc",
+              "label": "PC",
+              "description": "What your PC is doing, with sleep, shut down and wake. Resize it to see more.",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "700dp",
+              "maxResizeHeight": "560dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview.png"
+            }
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "34455787-6d42-4300-92ba-0dbc5c26b428"
+      }
+    },
+    "owner": "eliezirmoreira"
+  }
+}

@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- expo-notifications registers its own receiver with priority -1 and uses the first one found, so this one takes over. -->
+    <receiver
+      android:name="dev.elsewhere.card.CardNotificationsService"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter android:priority="1">
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>
