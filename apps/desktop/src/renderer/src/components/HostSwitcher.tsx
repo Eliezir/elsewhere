@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { AlexaWakeSetup } from "@/components/AlexaWakeSetup";
 import { Plus } from "lucide-react";
 import { Button, Segmented, SwitchControl, TextField } from "@/components/controls";
@@ -14,8 +15,13 @@ export function HostSwitcher() {
   const [settings, update] = useSettings();
   const profiles = profilesOf(settings);
   const active = activeOf(settings);
-  const wakeMethod = active.wakeMethod === "alexa" ? "alexa" : "lan";
+  const queryClient = useQueryClient();
   const options = profiles.map((profile) => ({ value: profile.id, label: profile.name || "Host" }));
+
+  const remove = () => {
+    void window.api.removeAlexaWake(active.id).finally(() => queryClient.removeQueries({ queryKey: ["alexa-wake", active.id] }));
+    update(removeActive(settings));
+  };
 
   return (
     <div className="space-y-3">
@@ -25,7 +31,7 @@ export function HostSwitcher() {
           Add
         </Button>
         {profiles.length > 1 && (
-          <Button size="sm" variant="ghost" onClick={() => update(removeActive(settings))} aria-label="Remove this host">
+          <Button size="sm" variant="ghost" onClick={remove} aria-label="Remove this host">
             Remove
           </Button>
         )}
@@ -33,21 +39,12 @@ export function HostSwitcher() {
       <p className="text-xs text-[var(--text-secondary)]">The primary host is the one the menu bar, Home and Dev Preview follow. Switch it any time.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented id="host-kind" label="Type" options={KINDS} value={hostKind(active)} onChange={(kind) => update(editActive(settings, { kind }))} />
-        {hostKind(active) === "pc" && (
-          <Segmented
-            id="wake-method"
-            label="Wake method"
-            options={[{ value: "lan", label: "Local network" }, { value: "alexa", label: "Existing Alexa routine" }]}
-            value={wakeMethod}
-            onChange={(method) => update(editActive(settings, { wakeMethod: method }))}
-          />
-        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <TextField label="Name" value={active.name} onChange={(value) => update(editActive(settings, { name: value }))} />
-        {wakeMethod === "lan" && <TextField label="MAC address (for Wake)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
+        {hostKind(active) === "pc" && <TextField label="MAC address (to wake it at home)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
       </div>
-      {hostKind(active) === "pc" && wakeMethod === "alexa" && <AlexaWakeSetup profile={active} />}
+      {hostKind(active) === "pc" && <AlexaWakeSetup profile={active} />}
       {hostKind(active) === "pc" && <WakeButton profile={active} />}
     </div>
   );

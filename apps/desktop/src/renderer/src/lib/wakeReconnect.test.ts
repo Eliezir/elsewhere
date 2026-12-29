@@ -4,7 +4,7 @@ import { WAKE_RECONNECT_TIMEOUT_MS, wakeThenWaitForConnection, waitForWakeConnec
 
 type Check = () => Promise<WakeCheckResult>;
 type Send = () => Promise<WakeResult>;
-const packetSent = { ok: true, sent: 1, error: null } as const;
+const packetSent = { ok: true, alexa: false, error: null } as const;
 const unconfirmed = { status: "unconfirmed", message: "Starting", retryable: true } as const;
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -28,13 +28,13 @@ describe("sending a local wake request and checking SSH", () => {
   });
 
   it.each([
-    { ok: false, sent: 0, error: "fixture" },
-    { ok: true, sent: 0, error: null },
-  ])("doesn't check SSH when no packet is sent ($ok, $sent)", async (packet) => {
+    [{ ok: false, alexa: false, error: "fixture" }, "fixture"],
+    [{ ok: false, alexa: false, error: null }, "Couldn't send the wake request."],
+  ])("doesn't check SSH when nothing was sent, and says why", async (packet, message) => {
     const check = vi.fn<Check>();
     const onPacketSent = vi.fn();
     await expect(wakeThenWaitForConnection(vi.fn<Send>().mockResolvedValue(packet), check, new AbortController().signal, onPacketSent))
-      .resolves.toEqual({ status: "send-failed" });
+      .resolves.toEqual({ status: "send-failed", message });
     expect(check).not.toHaveBeenCalled();
     expect(onPacketSent).not.toHaveBeenCalled();
   });
@@ -44,7 +44,7 @@ describe("sending a local wake request and checking SSH", () => {
     const onPacketSent = vi.fn();
     const send = vi.fn<Send>().mockRejectedValue(new Error("fixture"));
     await expect(wakeThenWaitForConnection(send, check, new AbortController().signal, onPacketSent))
-      .resolves.toEqual({ status: "send-failed" });
+      .resolves.toMatchObject({ status: "send-failed" });
     expect(check).not.toHaveBeenCalled();
     expect(onPacketSent).not.toHaveBeenCalled();
   });
@@ -110,12 +110,12 @@ describe("waiting for the selected host's wake connection", () => {
     expect(check).toHaveBeenCalledOnce();
   });
 
-  it("bounds repeated failures to one minute without claiming a wake outcome", async () => {
+  it("bounds repeated failures to three minutes without claiming a wake outcome", async () => {
     const check = vi.fn<Check>().mockResolvedValue(unconfirmed);
     const result = waitForWakeConnection(check, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(WAKE_RECONNECT_TIMEOUT_MS);
-    await expect(result).resolves.toMatchObject({ status: "unconfirmed", message: expect.stringContaining("wake state is unknown") });
-    expect(check).toHaveBeenCalledTimes(15);
+    await expect(result).resolves.toMatchObject({ status: "unconfirmed", message: expect.stringContaining("within 3 minutes") });
+    expect(check).toHaveBeenCalledTimes(45);
   });
 
   it("times out an unresolved check and ignores any later reply", async () => {

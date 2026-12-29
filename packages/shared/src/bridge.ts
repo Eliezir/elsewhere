@@ -13,7 +13,7 @@ import type { HostAppInput, HostAppResult } from "./hostApp";
 import type { LanMouseInput, LanMouseStatus } from "./lanMouse";
 import type { GamingInput, GamingResult, PowerInput } from "./pcMode";
 import type { ShutdownArm, ShutdownStatus, ShutdownTarget } from "./shutdown";
-import type { AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeCheckResult, WakeInput, WakeResult } from "./ports";
+import type { AlexaWakeInput, AlexaWakeSaved, AppPrefs, ForwardConfig, LinkStatus, VmStorage, VmStorageInput, WakeCheckResult, WakeInput, WakeResult } from "./ports";
 import type { T3Threads, ToolOpenInput, ToolOpenResult, RemoteT3Input, RemoteT3Result, ToolsInfo, DeleteRequest, DeleteResult, IconChoiceResult, IconInput, ProjectIcons, PruneInput, PruneResult, SizeInput, SizeResult, VmInput, VmSnapshot, Worktree, TerminalInput, VmTarget } from "./worktree";
 
 export const IPC = {
@@ -33,6 +33,10 @@ export const IPC = {
   openDevPreview: "dev-preview:open",
   wakeHost: "host:wake",
   checkWakeConnection: "host:wake:check",
+  alexaWake: "host:wake:alexa",
+  openVoiceMonkey: "host:wake:voice-monkey",
+  alexaWakeSave: "host:wake:alexa-save",
+  alexaWakeRemove: "host:wake:alexa-remove",
   remoteT3Open: "tools:remote-t3-open",
   openApproval: "app:open-approval",
   projectIcons: "icons:get",
@@ -109,6 +113,12 @@ export interface Api {
   openDevPreview(input: DevPreviewRequest): Promise<DevPreviewOpen>;
   wakeHost(input: WakeInput): Promise<WakeResult>;
   checkWakeConnection(target: VmTarget): Promise<WakeCheckResult>;
+  /** The saved Voice Monkey trigger ID. The token never comes back to the page. */
+  getAlexaWake(profileId: string): Promise<string | null>;
+  /** Runs the routine once and saves the key only if Alexa took it. */
+  saveAlexaWake(input: AlexaWakeInput): Promise<AlexaWakeSaved>;
+  removeAlexaWake(profileId: string): Promise<void>;
+  openVoiceMonkey(): Promise<void>;
   openInRemoteT3(input: RemoteT3Input): Promise<RemoteT3Result>;
   openApproval(url: string): Promise<boolean>;
   getProjectIcons(input: IconInput): Promise<ProjectIcons>;

@@ -1,6 +1,7 @@
 import { createSocket } from "node:dgram";
 import { networkInterfaces } from "node:os";
 import type { WakeResult } from "@vmc/shared";
+import { triggerWake, type WakeKey } from "@vmc/shared/voice-monkey";
 
 const PORTS = [9, 7];
 
@@ -44,11 +45,25 @@ function sendOnce(packet: Buffer, address: string, port: number): Promise<boolea
   });
 }
 
-export async function wakeHost(mac: string): Promise<WakeResult> {
+/** Reaches the PC only on its own network. Throws when nothing could be sent. */
+async function sendPacket(mac: string): Promise<void> {
   const packet = magicPacket(mac);
-  if (packet === null) return { ok: false, sent: 0, error: "That MAC address isn't valid." };
+  if (packet === null) throw new Error("That MAC address isn't valid.");
   const targets = broadcastAddresses(networkInterfaces());
   const results = await Promise.all(targets.flatMap((address) => PORTS.map((port) => sendOnce(packet, address, port))));
-  const sent = results.filter(Boolean).length;
-  return sent > 0 ? { ok: true, sent, error: null } : { ok: false, sent: 0, error: "Couldn't send the wake packet. Is this Mac on a network?" };
+  if (!results.some(Boolean)) throw new Error("Couldn't send the wake packet. Is this Mac on a network?");
+}
+
+/**
+ * Tries every way that is set up, at the same time: a packet for the PC's own network and Alexa for anywhere.
+ * A packet sent on the wrong network looks the same as one that arrived, so Alexa's problem is always reported.
+ */
+export async function wakeHost(ways: { mac: string | null; key: WakeKey | null }, send = { packet: sendPacket, alexa: triggerWake }): Promise<WakeResult> {
+  if (ways.mac === null && ways.key === null) return { ok: false, alexa: false, error: "Set up Wake with Alexa or save the PC's MAC address in Settings." };
+  const attempt = (request: Promise<void> | null) => request?.then(() => null, (error: unknown) => (error instanceof Error ? error.message : "Couldn't send the wake request.")) ?? undefined;
+  const [packet, alexa] = await Promise.all([
+    attempt(ways.mac === null ? null : send.packet(ways.mac)),
+    attempt(ways.key === null ? null : send.alexa(ways.key)),
+  ]);
+  return { ok: packet === null || alexa === null, alexa: alexa === null, error: alexa ?? (alexa === null ? null : packet ?? null) };
 }

@@ -10,7 +10,8 @@
     "./bridge": "./src/bridge.ts",
     "./rgb": "./src/rgb.ts",
     "./phone": "./src/phone.ts",
-    "./move-plan": "./src/move-plan.ts"
+    "./move-plan": "./src/move-plan.ts",
+    "./voice-monkey": "./src/voiceMonkey.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

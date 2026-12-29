@@ -87,15 +87,13 @@ describe("selected host link", () => {
     expect(mocks.reset).toHaveBeenCalledTimes(2);
   });
 
-  it("clears a prior connection on a failed probe or a host identity error", async () => {
-    const { setForwardConfig, refreshLink } = await import("./forwardLoop");
-    await setForwardConfig({ ...A, kind: "pc", mac: "aa:bb:cc:dd:ee:ff" });
-    mocks.ports.mockResolvedValueOnce(READY).mockRejectedValueOnce(new Error("probe failed"));
-    expect(await refreshLink()).toMatchObject({ state: "ok" });
+  it("doesn't offer Wake while another machine, or one that refuses us, answers at that address", async () => {
+    const { setForwardConfig, refreshLink, wakeableHost } = await import("./forwardLoop");
+    await setForwardConfig({ ...A, kind: "pc" });
+    mocks.ports.mockResolvedValueOnce({ ...OFFLINE, error: "Host key verification failed." }).mockResolvedValueOnce(OFFLINE);
     expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
-    mocks.ports.mockResolvedValueOnce(READY).mockResolvedValueOnce({ ...OFFLINE, error: "Host key verification failed." });
-    expect(await refreshLink()).toMatchObject({ state: "ok" });
-    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
+    expect(wakeableHost("a")).toBeNull();
+    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: true });
   });
 
   it("serializes concurrent config saves so the newest configuration wins", async () => {
@@ -106,28 +104,25 @@ describe("selected host link", () => {
     expect(getForwardConfig().name).toBe("Final");
   });
 
-  it("allows Wake only after a verified connection becomes offline for the same PC and MAC", async () => {
-    const { setForwardConfig, refreshLink, canWakeCurrentHost } = await import("./forwardLoop");
+  it("offers Wake whenever the selected PC doesn't answer, even right after the app starts", async () => {
+    const { setForwardConfig, refreshLink, wakeableHost } = await import("./forwardLoop");
     const config: ForwardConfig = { ...A, kind: "pc", mac: "aa:bb:cc:dd:ee:ff" };
     await setForwardConfig(config);
     mocks.ports.mockResolvedValueOnce(OFFLINE);
-    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
-    expect(canWakeCurrentHost(config.mac!)).toBe(false);
-    mocks.ports.mockResolvedValueOnce(READY);
-    expect(await refreshLink()).toMatchObject({ state: "ok", canWake: false });
-    mocks.ports.mockResolvedValueOnce(APPROVAL);
-    expect(await refreshLink()).toMatchObject({ state: "approval", canWake: false });
-    mocks.ports.mockResolvedValueOnce(OFFLINE);
     expect(await refreshLink()).toMatchObject({ state: "offline", canWake: true });
-    expect(canWakeCurrentHost("AA-BB-CC-DD-EE-FF")).toBe(true);
-    expect(canWakeCurrentHost("aa:bb:cc:dd:ee:00")).toBe(false);
-    await setForwardConfig({ ...config, mac: "aa:bb:cc:dd:ee:00" });
+    expect(wakeableHost("a")).toEqual({ mac: "aa:bb:cc:dd:ee:ff" });
+    expect(wakeableHost("b")).toBeNull();
+    for (const answer of [READY, APPROVAL]) {
+      mocks.ports.mockResolvedValueOnce(answer);
+      expect(await refreshLink()).toMatchObject({ canWake: false });
+      expect(wakeableHost("a")).toBeNull();
+    }
+    await setForwardConfig({ ...config, mac: " " });
+    mocks.ports.mockResolvedValueOnce(OFFLINE);
+    await refreshLink();
+    expect(wakeableHost("a")).toEqual({ mac: null });
+    await setForwardConfig({ ...config, kind: "vm" });
     mocks.ports.mockResolvedValueOnce(OFFLINE);
     expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
-    await setForwardConfig(B);
-    await setForwardConfig(config);
-    mocks.ports.mockResolvedValueOnce(OFFLINE);
-    expect(await refreshLink()).toMatchObject({ state: "offline", canWake: false });
-    expect(canWakeCurrentHost(config.mac!)).toBe(false);
   });
 });

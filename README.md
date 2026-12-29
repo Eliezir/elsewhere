@@ -73,7 +73,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 | Task | Where to start |
 | --- | --- |
 | Sleep, shut down or restart | Open **Home → Power** and hold the relevant button. Review any warning about active work. |
-| Wake the PC | [Set up local Wake-on-LAN](docs/wol/README.md) or run an existing Alexa routine yourself. **Wait for SSH** checks for reconnection. |
+| Wake the PC | **Wake** works from any network through Alexa, and directly on the PC's own network. [Set it up](docs/wol/README.md). |
 | Switch to gaming | The Mac’s **PC mode** action can stop WSL and Lan Mouse. The Windows app stores its own Work, Game or Unknown preference separately. |
 | Share a keyboard and mouse | Open **Home → Lan Mouse** on the Mac. Both computers need [Lan Mouse](https://github.com/feschber/lan-mouse). |
 | Control lighting | Configure two [OpenRGB profiles](docs/OPENRGB.md) on Windows. One switch turns the lights off and on. Pair the Mac for remote control in Work Mode. |
@@ -86,7 +86,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 - **No SSH response** — Check that the selected address and user work from Terminal with `ssh -o BatchMode=yes <user>@<host> echo ok`. Review Tailscale connectivity and SSH approval in Connection settings.
 - **Project missing** — Confirm the server runs under the selected SSH user, inside a Git checkout, with a supported launcher. Check that WSL has `ss`, `curl`, `git` and, for headless TSX detection, `python3`.
 - **Preview opens but edits do not appear** — Check the project's hot-reload WebSocket configuration. Hardcoded hostnames and ports can bypass the forwarded origin. See the [Dev Preview guide](docs/DEV-PREVIEW.md).
-- **No local Wake button** — Check the configured MAC address. The selected PC must have connected successfully over SSH before going offline. Local Wake also requires the same local network.
+- **Wake is greyed out** — Set up **Wake with Alexa** or save the PC's MAC address, in **Settings → Connection → Manage computers**. A MAC address alone only works on the PC's own network.
 
 ## Development
 

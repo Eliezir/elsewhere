@@ -5,12 +5,13 @@ import { Field } from "../src/Field";
 import { wakeStore } from "../src/pair";
 import { color, font } from "../src/theme";
 import { BackButton, Card, Dock, DockLine, Headline, Key, Keys, Scenery, Text, TopBar } from "../src/ui";
-import { triggerWake } from "../src/wake";
+import { triggerWake } from "@vmc/shared/voice-monkey";
 
 const STEPS = [
   "In Voice Monkey, sign in with your Amazon account and add a Routine Trigger. Call it “Wake PC” and copy its ID.",
   "In API Tokens, create a token called “Elsewhere” and copy it.",
-  "In the Alexa app, open the routine that wakes your PC, or make one. Under When this happens, choose Smart Home, Alexa Voice Monkey v3, VM Routines, then Wake PC.",
+  "In the Alexa app, make a routine. Under When this happens, choose Smart Home, Alexa Voice Monkey v3, VM Routines, then Wake PC.",
+  "Under Add action, choose Smart Home, your PC, then Power On. Your PC is a device in Alexa, so the routine only turns it on.",
   "Paste the ID and the token below.",
 ];
 

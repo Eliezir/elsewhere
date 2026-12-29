@@ -152,6 +152,11 @@ export function useTwinSync(mac: Worktree | null, vm: Worktree | null, enabled: 
   });
 }
 
+/** The saved Voice Monkey trigger for this PC. Null when Wake with Alexa isn't set up, undefined until known. */
+export function useAlexaWake(profileId: string): string | null | undefined {
+  return useQuery({ queryKey: ["alexa-wake", profileId], queryFn: () => window.api.getAlexaWake(profileId), staleTime: 5_000, retry: false }).data;
+}
+
 export function useLinkStatus(): LinkStatus {
   const [settings] = useSettings();
   const [status, setStatus] = useState<LinkStatus>(pendingLink);

@@ -92,24 +92,34 @@ export const AppPrefsSchema = z.object({
 });
 export type AppPrefs = z.infer<typeof AppPrefsSchema>;
 
-export type WakeMethod = "lan" | "alexa";
-
 export type WakeCheckResult =
   | { status: "confirmed" }
   | { status: "approval"; url: string }
   | { status: "unconfirmed"; message: string; retryable?: true };
 
-export const WakeInputSchema = z.object({
-  mac: z.string().regex(/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/, "Use the format aa:bb:cc:dd:ee:ff"),
-});
+export const MacAddressSchema = z.string().trim().regex(/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/, "Use the format aa:bb:cc:dd:ee:ff");
+
+export const WakeInputSchema = z.object({ profileId: z.string().min(1).max(200) });
 export type WakeInput = z.infer<typeof WakeInputSchema>;
 
 export const WakeResultSchema = z.object({
+  /** At least one request went out. It doesn't mean the PC woke up. */
   ok: z.boolean(),
-  sent: z.number(),
+  /** Alexa took the request. */
+  alexa: z.boolean(),
+  /** What went wrong, also when the other way worked. */
   error: z.string().nullable(),
 });
 export type WakeResult = z.infer<typeof WakeResultSchema>;
+
+/** An empty token keeps the saved one. */
+export const AlexaWakeInputSchema = z.object({
+  profileId: z.string().min(1).max(200),
+  device: z.string().trim().min(1).max(200),
+  token: z.string().trim().max(1000),
+});
+export type AlexaWakeInput = z.infer<typeof AlexaWakeInputSchema>;
+export interface AlexaWakeSaved { ok: boolean; error: string | null }
 
 export const PortPinSchema = z.object({
   key: z.string().min(1).max(400),

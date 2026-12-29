@@ -1,35 +1,72 @@
-import { useLinkStatus } from "@/data/hooks";
-import { alexaSshReadiness, type AlexaSshReadiness } from "@/lib/alexaWakeSetup";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button, TextField } from "@/components/controls";
+import { ResultLine } from "@/components/ui";
+import { useAlexaWake } from "@/data/hooks";
 import type { HostProfile } from "@/lib/settings";
-import { VmTargetSchema } from "@vmc/shared";
+import { useAction } from "@/lib/useAction";
 
-const guidance = {
-  "needs-target": "Add the SSH host and user for this PC before testing.",
-  unchecked: "No SSH result for this profile yet.",
-  responded: "The last SSH check reached this profile. That does not verify Alexa.",
-  approval: "SSH asks for approval. Complete approval and check again before leaving home.",
-  "no-response": "The last SSH check got no connection. The PC’s power state is unknown.",
-} satisfies Record<AlexaSshReadiness, string>;
+const STEPS = [
+  "In Voice Monkey, sign in with your Amazon account and add a Routine Trigger. Call it “Wake PC” and copy its ID.",
+  "In API Tokens, create a token called “Elsewhere” and copy it. The one from your phone works too.",
+  "In the Alexa app, make a routine. Under When this happens, choose Smart Home, Alexa Voice Monkey v3, VM Routines, then Wake PC.",
+  "Under Add action, choose Smart Home, your PC, then Power On. Your PC is a device in Alexa, so the routine only turns it on.",
+];
 
+/** Lets Wake work from any network: Voice Monkey runs an Alexa routine, and the Echo at home wakes the PC. */
 export function AlexaWakeSetup({ profile }: { profile: HostProfile }) {
-  const link = useLinkStatus();
-  const configured = VmTargetSchema.safeParse({
-    host: profile.host.trim(), user: profile.user.trim(),
-  }).success;
-  const state = alexaSshReadiness(profile, configured, link);
+  // Another PC starts with empty fields, never with this one's token.
+  return <Setup key={profile.id} profile={profile} />;
+}
+
+function Setup({ profile }: { profile: HostProfile }) {
+  const queryClient = useQueryClient();
+  const saved = useAlexaWake(profile.id);
+  const [device, setDevice] = useState<string | null>(null);
+  const [token, setToken] = useState("");
+  const trigger = (device ?? saved ?? "").trim();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["alexa-wake", profile.id] });
+
+  const save = useAction(async () => {
+    const result = await window.api.saveAlexaWake({ profileId: profile.id, device: trigger, token: token.trim() });
+    if (!result.ok) throw new Error(result.error ?? "Voice Monkey couldn't run the routine.");
+    setToken("");
+    setDevice(null);
+    await refresh();
+  }, { loadingMessage: "Asking Alexa…", resolve: () => "Saved. Alexa got it, so your routine should have run." });
+
+  const remove = async () => {
+    await window.api.removeAlexaWake(profile.id);
+    setDevice(null);
+    setToken("");
+    save.reset();
+    await refresh();
+  };
 
   return (
-    <div className="space-y-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-      <p><strong>Away from home:</strong> Run your existing routine in Alexa. Elsewhere can check SSH afterward, but cannot start or verify the routine.</p>
-      <p role="status">{guidance[state]}</p>
-      <details>
-        <summary className="cursor-pointer">How to test before relying on it</summary>
-        <ol className="list-decimal space-y-1 pl-5 pt-1">
-          <li>While the PC is awake, use Check SSH below for a fresh baseline.</li>
-          <li>With a way to recover locally, test from outside your home network. Run the Alexa routine yourself and choose Wait for SSH.</li>
-          <li>If Windows starts but SSH does not reconnect, check whether WSL and its Tailscale connection started. No SSH response does not mean the PC is off.</li>
-        </ol>
+    <section aria-label="Wake with Alexa" className="flex flex-col gap-3 rounded-[14px] border border-[var(--hairline)] bg-[var(--inset)] p-4">
+      <div>
+        <div className="text-sm font-medium">Wake with Alexa</div>
+        <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          {saved ? "On. Wake works from any network." : "Wakes the PC from any network, through a free service called Voice Monkey and an Echo at home."}
+        </p>
+      </div>
+      <details open={saved === null ? true : undefined} className="text-xs leading-relaxed text-[var(--text-secondary)]">
+        <summary className="cursor-pointer">How to set it up</summary>
+        <ol className="list-decimal space-y-1 pl-5 pt-1.5">{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
+        <Button size="sm" variant="outline" className="mt-2.5" onClick={() => void window.api.openVoiceMonkey()}>Open Voice Monkey</Button>
       </details>
-    </div>
+      <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void save.run(); }}>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField label="Trigger ID" placeholder="wake-pc-3f7k2" autoComplete="off" spellCheck={false} value={device ?? saved ?? ""} onChange={(value) => { save.reset(); setDevice(value); }} />
+          <TextField label={saved ? "Token (saved)" : "Token"} placeholder={saved ? "Paste a new one to replace it" : ""} type="password" autoComplete="off" value={token} onChange={(value) => { save.reset(); setToken(value); }} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" size="sm" variant="primary" state={save.buttonState} loadingLabel="Testing…" successLabel="Saved" disabled={trigger === "" || (token.trim() === "" && !saved)}>Save and test</Button>
+          {saved && <Button type="button" size="sm" variant="ghost" disabled={save.busy} onClick={() => void remove()}>Remove</Button>}
+        </div>
+      </form>
+      <ResultLine className="empty:hidden" state={save.state} message={save.message} />
+    </section>
   );
 }

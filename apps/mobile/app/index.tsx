@@ -123,7 +123,7 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
     off: `${since || "It was set to shut down when everything finished. "}Windows needs to start and log in before it answers.`,
     restarting: "It usually answers again in a few minutes.",
     waking: "Request sent. Waiting for the PC to answer.",
-    "not-woken": "The PC didn't answer in 2 minutes. It may have no power, or be waiting at the Windows login.",
+    "not-woken": "The PC didn't answer in 3 minutes. It may have no power, or be waiting at the Windows login.",
     "no-answer": "The problem seems to be the PC.",
     "tailscale-off": "Turn it on to reach your PC again.",
     "no-internet": "This phone is offline. The PC may still be on.",
