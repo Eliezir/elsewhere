@@ -21,10 +21,10 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 - **Separate pending milestone:** A native Mac launcher that runs each trusted project's own Electron main/preload with an isolated data directory. Pilot with Apresenta.AI and verify a real native file-picker flow and per-project restarts before expanding to ADT Studio and Lip Reader. Renderer-only hot reload can pass without this milestone.
 
 ### 2. Cleanup
-- **Available since v0.4.8:** One scan per computer (WSL and this Mac) for package caches, projects and other large folders, with advice from that computer's Claude Code. Clears caches, dependencies and build files after confirmation, and removes a whole project after typing its name. Weekly or monthly routines, off by default. Rules: [Cleanup](docs/CLEANUP.md).
-- **Since v0.5.0:** Tabs per computer and per section, an overview with one-click choices, and deleting several projects with one review.
-- **Android app:** Clears caches and project files in WSL, never whole projects.
-- **Changed rule:** Whole projects can now be deleted, but only one at a time, never by a routine, and only when everything is committed, on the remote and not in use.
+- **Available since v0.4.8:** One scan per computer (WSL and this Mac) for package caches, projects and other large folders, with advice from that computer's Claude Code. Clears caches, dependencies and build files after confirmation, and removes whole projects. Weekly or monthly routines, off by default. Rules: [Cleanup](docs/CLEANUP.md).
+- **New in v0.4.9:** Tabs per computer and per section, an overview with one-click choices, and deleting several projects with one review.
+- **Android app (since v0.5.0):** Clears caches and project files in WSL, never whole projects.
+- **Changed rule:** Whole projects can now be deleted, one or several with one review and a hold to confirm, never by a routine, and only when nothing would be lost and nothing uses them.
 - **Out of scope:** The Windows drive, Downloads and temporary files. The focus is work files. Folders under **Other large folders** are shown only.
 - **Accept:** Clear a cache and one old project's files on the PC and the Mac, reinstall that project, remove a finished worktree and check that its branch is still there. Leave a routine on for a full period and check its result line and notification.
 

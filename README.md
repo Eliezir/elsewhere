@@ -32,7 +32,7 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.5.0). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Elsewhere scans WSL and this Mac with Claude Code to find caches and old projects to clean up, with weekly or monthly routines that are off by default. Your existing Git worktrees stay on disk.
+Version 0.5.0 adds the [Android app](docs/MOBILE.md), and **Shut down when finished** on Home and in the menu bar: it turns the PC off one time, once no agent or build is left running. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
