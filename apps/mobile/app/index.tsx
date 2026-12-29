@@ -2,22 +2,25 @@ import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Check, Ellipsis, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { Check, ChevronRight, Ellipsis, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
-import { keepOn, wakePc, type Checked } from "../src/check";
+import { tapOf } from "../src/chats";
+import { checkUntil, keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
+import { native } from "../src/native";
+import { Now } from "../src/Now";
 import { memoryStore, pairStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
 import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { color, font, sceneOf } from "../src/theme";
-import { Card, Dock, DockLine, DockText, Headline, Key, Keys, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
-import { agentText, clock, countdown, duration, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
+import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
+import { agentLine, clock, countdown, duration, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
   const pair = pairStore.use();
@@ -134,14 +137,6 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
-/** "Claude is working in atlas-fix", or without the folder when it's the project itself. */
-function agentLine({ tool, project, repo, working, idleSeconds }: PhoneStatus["agents"][number]): string {
-  const name = tool === "claude" ? "Claude" : "Codex";
-  const place = repo && repo !== project ? ` in ${project}` : "";
-  if (!isWorking(idleSeconds)) return `${name} · ${agentText(idleSeconds)}${place}`;
-  return working && working > 1 ? `${working} ${name} agents${place}` : `${name} is working${place}`;
-}
-
 function Live({ pair, status }: { pair: PhonePair; status: PhoneStatus }) {
   const { health, agents } = status;
   const projects = status.projects ?? [];
@@ -158,10 +153,16 @@ function Live({ pair, status }: { pair: PhonePair; status: PhoneStatus }) {
       )}
       <Controls pair={pair} status={status} />
       <Card>
-        {agents.map((agent, i) => (
-          <Row key={`${agent.tool}:${agent.project}:${i}`} first={i === 0} icon={<ProjectIcon name={agent.repo ?? agent.project} icon={agent.icon} />} title={agent.repo ?? agent.project} detail={agentLine(agent)}
-            end={isWorking(agent.idleSeconds) ? <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent }} /><Text kind="small" style={{ color: color.accent, fontFamily: font.semibold }}>Now</Text></View> : undefined} />
-        ))}
+        {agents.map((agent, i) => {
+          const tap = tapOf(agent);
+          const asks = agent.chats?.some(({ state }) => state === "waiting") ?? false;
+          const row = (
+            <Row first={i === 0} icon={<ProjectIcon name={agent.repo ?? agent.project} icon={agent.icon} />} title={agent.repo ?? agent.project} detail={agentLine(agent)}
+              end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>{(asks || isWorking(agent.idleSeconds)) && <Now asks={asks} />}{tap && <ChevronRight size={20} color={color.textSoft} />}</View>} />
+          );
+          const key = agent.id ?? `${agent.tool}:${agent.project}:${i}`;
+          return tap ? <Press key={key} onPress={tap}>{row}</Press> : <Fragment key={key}>{row}</Fragment>;
+        })}
         {projects.map((project, i) => <Row key={project.port} first={i === 0 && agents.length === 0} icon={<ProjectIcon name={project.repo ?? project.name} icon={project.icon} />} title={project.repo ?? project.name} detail={project.ref ? `Running on ${project.ref}` : "Running"} end={<Text kind="small">{`:${project.port}`}</Text>} />)}
         {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
       </Card>
@@ -200,7 +201,7 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
 
   if (state === "waking") return <Waiting since={memory.wakeAt ?? at} />;
   if (state === "restarting") return <><DockText title="Waiting for it to come back"><View style={{ paddingVertical: 8 }}><Bar label="Waiting for the PC to come back" from={at} /></View></DockText><Keys>{again}</Keys></>;
-  if (state === "tailscale-off") return <>{error}<Keys>{again}<Key tone="main" label="Open Tailscale" onPress={() => open("tailscale://", "Tailscale")} /></Keys></>;
+  if (state === "tailscale-off") return <TailscaleOff again={again} onDone={retry} />;
   if (state === "problem") return <Keys>{again}<Key tone="main" label="Pair again" onPress={() => router.push("/pair")} /></Keys>;
   if (state === "asleep") return <>{error}<Keys>{wakeKey}</Keys></>;
   if (state === "off") return <>{error}<Keys>{again}<Key tone="main" label="Turn it on" icon={(ink) => <PowerIcon size={19} color={ink} />} busy={waking} onPress={wake} /></Keys></>;
@@ -215,6 +216,33 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
       </View>
       {error}
       <Keys>{again}{wakeKey}</Keys>
+    </>
+  );
+}
+
+/** Turns Tailscale on from here. Opening it is the way out when it refuses, for example because it's logged out. */
+function TailscaleOff({ again, onDone }: { again: ReactNode; onDone: () => void }) {
+  const [missing, setMissing] = useState(false);
+  const turnOn = useMutation({
+    mutationFn: async () => {
+      if (!native?.turnOnTailscale()) {
+        setMissing(true);
+        throw new Error("Tailscale isn't on this phone.");
+      }
+      const checked = await checkUntil(({ state }) => state !== "tailscale-off", 20_000);
+      if (!checked || checked.state === "tailscale-off") throw new Error("Tailscale didn't turn on. Open it to see why.");
+    },
+    onSuccess: onDone,
+  });
+  const open = () => void (native?.openTailscale() || Linking.openURL("https://play.google.com/store/apps/details?id=com.tailscale.ipn").catch(() => {}));
+  if (turnOn.isPending) return <DockText title="Turning Tailscale on"><View style={{ paddingVertical: 8 }}><Bar label="Turning Tailscale on" from={0} /></View></DockText>;
+  return (
+    <>
+      {turnOn.isError && <DockText title="That didn't work"><DockLine tone="danger">{turnOn.error.message}</DockLine></DockText>}
+      <Keys>
+        {turnOn.isError ? <Key label={missing ? "Get Tailscale" : "Open Tailscale"} onPress={open} /> : again}
+        <Key tone="main" label={turnOn.isError ? "Try again" : "Turn it on"} icon={(ink) => <PowerIcon size={19} color={ink} />} onPress={() => turnOn.mutate()} />
+      </Keys>
     </>
   );
 }

@@ -1,9 +1,9 @@
-import { requireOptionalNativeModule } from "expo";
 import * as Notifications from "expo-notifications";
 import { AppRegistry, AppState } from "react-native";
 import { check, checkUntil, keepOn, sendPower, wakePc, type Checked } from "./check";
 import { busyCard, cardOf, questionCard, type Category, type Shown } from "./card";
 import { fetchIcons, iconFile } from "./icons";
+import { native } from "./native";
 import { memoryStore, notifyStore, wakeStore } from "./pair";
 import { leavesAt, showsNotification } from "./state";
 
@@ -67,7 +67,6 @@ export async function showNotification({ state, memory, at }: Pick<Checked, "sta
   if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
 }
 
-const native = requireOptionalNativeModule<{ keepRunning(): boolean }>("PcCard");
 let leaving: Promise<void> | null = null;
 /** Follows the PC until it's gone, also after the app is put away. Keeps the countdown moving and says how it ended. */
 export function seeOff(): Promise<void> {

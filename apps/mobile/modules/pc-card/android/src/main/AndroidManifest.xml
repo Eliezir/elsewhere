@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <queries>
+    <package android:name="com.tailscale.ipn" />
+  </queries>
   <application>
     <service android:name="dev.elsewhere.card.KeepRunningService" android:exported="false" />
     <!-- expo-notifications registers its own receiver with priority -1 and uses the first one found, so this one takes over. -->

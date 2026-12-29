@@ -12,6 +12,16 @@ export const PHONE_PORT = 47_615;
 /** An agent that wrote something this recently counts as working. */
 export const WORKING_SECONDS = 120;
 
+/** A chat in T3 Code. Only its title, never what's in it. */
+export const PhoneChatSchema = z.object({
+  /** Only T3's own address, because the phone opens it. */
+  link: z.string().regex(/^https:\/\/app\.t3\.codes\/threads\/[\w%-]+\/[\w%-]+$/),
+  title: z.string(),
+  /** `waiting`: it asked something and needs an answer. */
+  state: z.enum(["working", "waiting", "quiet"]),
+});
+export type PhoneChat = z.infer<typeof PhoneChatSchema>;
+
 const IconNameSchema = z.string().regex(/^[a-f0-9]{16}$/);
 export const PhoneStatusSchema = z.object({
   version: z.literal(1),
@@ -24,7 +34,7 @@ export const PhoneStatusSchema = z.object({
     diskTotalGb: z.number(),
     uptimeSeconds: z.number(),
   }).nullable(),
-  /** Coding agents that wrote something in the last hour. Never what they wrote. */
+  /** Coding agents that wrote something in the last hour. Never what they wrote, apart from the titles T3 Code gave their chats. */
   agents: z.array(z.object({
     tool: z.enum(["claude", "codex"]),
     /** The folder's name. */
@@ -36,6 +46,10 @@ export const PhoneStatusSchema = z.object({
     repo: z.string().nullable().optional(),
     /** Ask for the picture at /v1/icon/<icon>. */
     icon: IconNameSchema.nullable().optional(),
+    /** The same folder and tool keep the same one. */
+    id: z.string().optional(),
+    /** T3 Code chats in this folder, newest first. A phone that can't read them still shows the agent. */
+    chats: z.array(PhoneChatSchema).optional().catch(undefined),
   })),
   /** The first look for projects is still going. */
   scanning: z.boolean(),

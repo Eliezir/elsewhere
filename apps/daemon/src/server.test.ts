@@ -99,9 +99,9 @@ it("counts working agents per folder, with the repository and its icon", async (
     session(".claude/projects/c/4.jsonl", `${home}/long-start`, 10, "a".repeat(200_000));
     const agents = await recentAgents(home, now);
     expect(agents).toEqual([
-      { tool: "claude", project: "src", idleSeconds: 30, working: 2, repo: "atlas", icon: expect.stringMatching(/^[a-f0-9]{16}$/) as string },
-      { tool: "codex", project: "fake", idleSeconds: 300, working: 0, repo: "fake", icon: null },
-      { tool: "claude", project: "long-start", idleSeconds: 600, working: 0, repo: null, icon: null },
+      { tool: "claude", project: "src", idleSeconds: 30, working: 2, repo: "atlas", icon: expect.stringMatching(/^[a-f0-9]{16}$/) as string, id: expect.stringMatching(/^[a-f0-9]{16}$/) as string, chats: [] },
+      { tool: "codex", project: "fake", idleSeconds: 300, working: 0, repo: "fake", icon: null, id: expect.stringMatching(/^[a-f0-9]{16}$/) as string, chats: [] },
+      { tool: "claude", project: "long-start", idleSeconds: 600, working: 0, repo: null, icon: null, id: expect.stringMatching(/^[a-f0-9]{16}$/) as string, chats: [] },
     ]);
     const answer = await call(`/v1/icon/${agents[0]?.icon}`);
     expect(answer.headers.get("content-type")).toBe("image/png");

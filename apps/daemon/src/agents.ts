@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { open, readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { WORKING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
+import { chatsOf } from "./chats";
 import { iconOf } from "./icons";
 import { repoOf } from "./repo";
 
@@ -25,9 +27,12 @@ async function folderOf(path: string): Promise<string | null> {
 /** One session can write several files: its helpers get their own, in a folder named after the session. */
 const sessionOf = (name: string) => name.replace(/\.jsonl$/, "").replace(/\/subagents\/.*$/, "");
 
+/** The name the tool itself gives the session. Codex puts the time in front of it. */
+const nameOf = (session: string) => /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.exec(session)?.[0] ?? session;
+
 /** Sessions written to in the last hour, newest first, one entry per tool and folder. */
 export async function recentAgents(home: string, now = Date.now()): Promise<PhoneStatus["agents"]> {
-  const sessions = new Map<string, { tool: "claude" | "codex"; path: string; at: number }>();
+  const sessions = new Map<string, { tool: "claude" | "codex"; name: string; path: string; at: number }>();
   for (const [tool, root] of [["claude", ".claude/projects"], ["codex", ".codex/sessions"]] as const) {
     const names = await readdir(join(home, root), { recursive: true }).catch(() => []);
     for (const name of names.filter((n) => n.endsWith(".jsonl"))) {
@@ -35,22 +40,26 @@ export async function recentAgents(home: string, now = Date.now()): Promise<Phon
       const at = await stat(path).then((s) => s.mtimeMs, () => 0);
       if (now - at >= RECENT_MS) continue;
       const key = `${tool}:${sessionOf(name)}`;
-      if (at > (sessions.get(key)?.at ?? 0)) sessions.set(key, { tool, path, at });
+      if (at > (sessions.get(key)?.at ?? 0)) sessions.set(key, { tool, name: nameOf(sessionOf(name)), path, at });
     }
   }
+  const chats = await chatsOf([...sessions.values()].map(({ name }) => name), home);
   const agents = new Map<string, PhoneStatus["agents"][number]>();
-  for (const { tool, path, at } of [...sessions.values()].sort((a, b) => b.at - a.at)) {
+  for (const { tool, name, path, at } of [...sessions.values()].sort((a, b) => b.at - a.at)) {
     const folder = await folderOf(path).catch(() => null);
     const idleSeconds = Math.max(0, Math.round((now - at) / 1000));
     const working = idleSeconds < WORKING_SECONDS ? 1 : 0;
     const key = `${tool}:${folder ?? path}`;
+    const chat = chats.get(name);
     const known = agents.get(key);
     if (known) {
       known.working = (known.working ?? 0) + working;
+      if (chat && !known.chats?.some(({ link }) => link === chat.link)) known.chats = [...(known.chats ?? []), chat];
       continue;
     }
     const repo = folder ? await repoOf(folder) : null;
-    agents.set(key, { tool, project: folder ? basename(folder) || "/" : "Unknown folder", idleSeconds, working, repo: repo?.name ?? null, icon: repo ? await iconOf(repo) : null });
+    agents.set(key, { tool, project: folder ? basename(folder) || "/" : "Unknown folder", idleSeconds, working, repo: repo?.name ?? null, icon: repo ? await iconOf(repo) : null,
+      id: createHash("sha256").update(key).digest("hex").slice(0, 16), chats: chat ? [chat] : [] });
   }
   return [...agents.values()].slice(0, 20);
 }

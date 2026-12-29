@@ -23,6 +23,33 @@ class PcCardModule : Module() {
         false
       }
     }
+
+    // False when Tailscale isn't on this phone. It can still refuse, for example when nobody logged in to it yet.
+    Function("turnOnTailscale") { turnOnTailscale(appContext.reactContext ?: return@Function false) }
+
+    // Only recent versions have an address of their own to open them with.
+    Function("openTailscale") { openTailscale(appContext.reactContext ?: return@Function false) }
+  }
+
+  private fun openTailscale(context: Context): Boolean {
+    context.startActivity(context.packageManager.getLaunchIntentForPackage(TAILSCALE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return false)
+    return true
+  }
+
+  private fun turnOnTailscale(context: Context): Boolean {
+    val connect = Intent("com.tailscale.ipn.CONNECT_VPN").setPackage(TAILSCALE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // A screen without looks, which also starts a Tailscale that was stopped. Versions before November 2026 only listen for a broadcast.
+    if (context.packageManager.resolveActivity(connect, 0) != null) {
+      context.startActivity(connect)
+      return true
+    }
+    if (context.packageManager.getLaunchIntentForPackage(TAILSCALE) == null) return false
+    context.sendBroadcast(Intent("com.tailscale.ipn.CONNECT_VPN").setClassName(TAILSCALE, "$TAILSCALE.IPNReceiver").addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND))
+    return true
+  }
+
+  private companion object {
+    const val TAILSCALE = "com.tailscale.ipn"
   }
 }
 

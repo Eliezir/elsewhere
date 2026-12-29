@@ -30,6 +30,20 @@ export function agentText(idleSeconds: number): string {
   return isWorking(idleSeconds) ? "Working now" : `Quiet for ${duration(idleSeconds)}`;
 }
 
+type Chats = NonNullable<PhoneStatus["agents"][number]["chats"]>;
+export const chatText = (state: Chats[number]["state"]): string => ({ working: "Working", waiting: "Waiting for your answer", quiet: "Not working now" })[state];
+export const waitingFirst = (chats: Chats): Chats => [...chats].sort((a, b) => Number(b.state === "waiting") - Number(a.state === "waiting"));
+
+/** "Claude is working in atlas-fix", or without the folder when it's the project itself. */
+export function agentLine({ tool, project, repo, working, idleSeconds, chats = [] }: PhoneStatus["agents"][number]): string {
+  const name = tool === "claude" ? "Claude" : "Codex";
+  const place = repo && repo !== project ? ` in ${project}` : "";
+  const asking = chats.filter(({ state }) => state === "waiting").length;
+  if (asking > 0) return `${asking > 1 ? `${asking} chats wait` : `${name} waits`} for your answer${place}`;
+  if (!isWorking(idleSeconds)) return `${name} · ${agentText(idleSeconds)}${place}`;
+  return working && working > 1 ? `${working} ${name} agents${place}` : `${name} is working${place}`;
+}
+
 /** Windows' own automatic sleep, which the phone only shows. Null when it's off. */
 export const windowsSleep = (sleep: PhoneStatus["sleep"]): string | null => (sleep?.mode === "sleep" ? `Windows puts it to sleep after ${waitOf(sleep.idleMinutes)}` : null);
 

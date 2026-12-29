@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { EMPTY } from "./state";
-import { agentText, clock, duration, headline, idleText, leavingText, shortText, windowsSleep } from "./words";
+import { agentLine, agentText, clock, duration, headline, idleText, leavingText, shortText, waitingFirst, windowsSleep } from "./words";
 
 const off = { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null };
 const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, phase: "waiting" as const, hold: null, sleepInMs: 300_000, last: null };
@@ -42,4 +42,15 @@ it("says when Windows sleeps by itself, which the phone can't change", () => {
   expect(windowsSleep(sleep)).toBe("Windows puts it to sleep after 20 minutes");
   expect(windowsSleep({ ...sleep, mode: "log" })).toBeNull();
   expect(windowsSleep(null)).toBeNull();
+});
+
+it("says what an agent is doing, and first of all that it's waiting for you", () => {
+  const chat = (state: "working" | "waiting" | "quiet", title: string) => ({ link: `https://app.t3.codes/threads/a/${title}`, title, state });
+  const agent = { tool: "claude" as const, project: "atlas-fix", repo: "atlas", idleSeconds: 5, working: 1 };
+  expect(agentLine(agent)).toBe("Claude is working in atlas-fix");
+  expect(agentLine({ ...agent, project: "atlas", working: 3 })).toBe("3 Claude agents");
+  expect(agentLine({ ...agent, idleSeconds: 600, chats: [chat("quiet", "a")] })).toBe("Claude · Quiet for 10 min in atlas-fix");
+  expect(agentLine({ ...agent, idleSeconds: 600, chats: [chat("working", "a"), chat("waiting", "b")] })).toBe("Claude waits for your answer in atlas-fix");
+  expect(agentLine({ ...agent, chats: [chat("waiting", "a"), chat("waiting", "b")] })).toBe("2 chats wait for your answer in atlas-fix");
+  expect(waitingFirst([chat("working", "a"), chat("quiet", "b"), chat("waiting", "c")]).map(({ title }) => title)).toEqual(["c", "a", "b"]);
 });

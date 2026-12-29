@@ -83,12 +83,12 @@ export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.card, style]} />;
 }
 
-export function Row({ first, icon, title, detail, end, dark = false, lines = dark ? 2 : 1 }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode; dark?: boolean; /** Room for the detail before it's cut. */ lines?: number }) {
+export function Row({ first, icon, title, detail, end, dark = false, lines = dark ? 2 : 1, titleLines = 1 }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode; dark?: boolean; /** Room for the detail before it's cut. */ lines?: number; titleLines?: number }) {
   return (
     <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: dark ? color.edge : color.line }]}>
       {icon}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text kind="strong" numberOfLines={1} style={dark && { color: color.onDark }}>{title}</Text>
+        <Text kind="strong" numberOfLines={titleLines} style={dark && { color: color.onDark }}>{title}</Text>
         <Text kind="small" numberOfLines={lines} style={dark && { color: color.onDarkSoft }}>{detail}</Text>
       </View>
       {end}
