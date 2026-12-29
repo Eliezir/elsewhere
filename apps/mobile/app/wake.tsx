@@ -10,7 +10,7 @@ import { triggerWake } from "../src/wake";
 const STEPS = [
   "In Voice Monkey, sign in with your Amazon account and add a Routine Trigger. Call it “Wake PC” and copy its ID.",
   "In API Tokens, create a token called “Elsewhere” and copy it.",
-  "In the Alexa app, open the routine that wakes your PC, or make one. Under When, choose Smart Home, Voice Monkey, then Wake PC.",
+  "In the Alexa app, open the routine that wakes your PC, or make one. Under When this happens, choose Smart Home, Alexa Voice Monkey v3, VM Routines, then Wake PC.",
   "Paste the ID and the token below.",
 ];
 
