@@ -5,8 +5,9 @@ import fog from "../assets/scenes/fog-wide.jpg";
 import night from "../assets/scenes/night-wide.jpg";
 import on from "../assets/scenes/on-wide.jpg";
 import type { Checked } from "./check";
+import { secondsLeft } from "./state";
 import { sceneOf } from "./theme";
-import { clock, HEADLINE, leaving, shortText } from "./words";
+import { clock, headline as headlineOf, shortText } from "./words";
 
 const pictures = { on, night, fog, dawn };
 const ICONS = {
@@ -15,9 +16,11 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   retry: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   yes: '<path d="M20 6 9 17l-5-5"/>',
+  "power-off": '<path d="M18.36 6.64A9 9 0 0 1 20.77 15"/><path d="M6.16 6.16a9 9 0 1 0 12.68 12.68"/><path d="M12 2v4"/><path d="m2 2 20 20"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   no: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
-interface Key { icon: keyof typeof ICONS; label: string; action: string; uri?: string }
+interface Key { icon: keyof typeof ICONS; label: string; action: string; uri?: string; /** Filled. The first one always is. */ lit?: boolean }
 
 const retry: Key = { icon: "retry", label: "Check again", action: "CHECK" };
 /** Shutting down always asks in the app. Sleep is one tap, because the phone can undo it. */
@@ -26,8 +29,11 @@ function keysOf(view: WidgetView): Key[] {
   const { state, memory } = view.checked;
   const wake: Key = view.canWake ? { icon: "sun", label: "Wake", action: "WAKE" } : { icon: "sun", label: "Wake", action: "OPEN_URI", uri: "elsewhere:///wake" };
   if (view.question) return [{ icon: "yes", label: "Sleep anyway", action: "SLEEP_ANYWAY" }, { icon: "no", label: "Cancel", action: "CHECK" }];
-  if (leaving(state, memory) || state === "waking" || state === "restarting") return [retry];
-  if (state === "on") return [{ icon: "moon", label: "Sleep", action: "SLEEP" }, { icon: "power", label: "Shut down", action: "OPEN_URI", uri: "elsewhere:///?ask=shutdown" }];
+  if (state === "leaving" && memory.sent && memory.sent.action !== "sleep" && memory.canCancel && secondsLeft(memory.sent, view.checked.at) > 1) return [{ icon: "sun", label: "Keep it on", action: "KEEP" }];
+  if (state === "leaving" || state === "waking" || state === "restarting") return [retry];
+  if (state === "on") return [{ icon: "moon", label: "Sleep", action: "SLEEP" }, { icon: "power", label: "Shut down", action: "OPEN_URI", uri: "elsewhere:///?ask=shutdown" },
+    ...(memory.finish ? [{ icon: "power-off", label: "Don't shut down when finished", action: "UNFINISH", lit: true } as const] : memory.canFinish ? [{ icon: "power-off", label: "Shut down when finished", action: "FINISH" } as const] : []),
+    ...(memory.lights ? [{ icon: "bulb", label: "Lights", action: "LIGHTS" } as const] : [])];
   if (state === "asleep" || state === "off") return [wake];
   if (state === "no-answer" || state === "not-woken") return [wake, retry];
   return [retry];
@@ -68,20 +74,20 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
   const bar = height < 120;
   const narrow = width < 250;
   const tall = height >= 260 && !narrow;
-  const keys = keysOf(view).slice(0, bar && narrow ? 1 : 2);
-  const headline = checked ? HEADLINE[checked.state] : "No PC yet.";
+  const keys = keysOf(view).slice(0, bar && narrow ? 1 : bar || narrow ? 2 : 4);
+  const headline = checked ? headlineOf(checked.state, checked.memory) : "No PC yet.";
   const line = view.question ?? view.problem ?? (checked ? shortText(checked.state, checked.memory, checked.at) : "Open the app to pair it");
   const room = width - 40 - (bar ? keys.length * 56 : 0);
   // About half the letter height per letter, so the longest state still fits a small widget.
   const size = Math.round(Math.min(tall ? 52 : bar ? 25 : narrow ? 30 : 42, room / (headline.length * 0.53)));
   const words = (
     <FlexWidget style={{ flexDirection: "column", width: room }}>
-      {!bar && <Line bold text={checked?.memory.name ?? "Elsewhere"} />}
+      {!bar && <Line bold text={`${checked?.memory.name ?? "Elsewhere"}${checked && !narrow ? ` · Checked ${clock(checked.at)}` : ""}`} />}
       <TextWidget text={headline} maxLines={1} allowFontScaling={false} style={{ color: white, fontSize: size, fontFamily: extrabold, letterSpacing: -0.04 }} />
       {!(bar && narrow) && <Line text={line} lines={bar ? 1 : 2} />}
     </FlexWidget>
   );
-  const buttons: ReactNode = <FlexWidget style={{ flexDirection: "row", flexGap: 8 }}>{keys.map((item, i) => <RoundKey key={item.action} item={item} main={i === 0} />)}</FlexWidget>;
+  const buttons: ReactNode = <FlexWidget style={{ flexDirection: "row", flexGap: 8 }}>{keys.map((item, i) => <RoundKey key={item.action} item={item} main={i === 0 || item.lit === true} />)}</FlexWidget>;
   const cover = Math.max(width / PICTURE.width, height / PICTURE.height);
   const details = tall && checked?.state === "on" ? checked : null;
   return (
@@ -101,8 +107,7 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
               </FlexWidget>
             )}
             <FlexWidget style={{ width: "match_parent", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              {narrow ? buttons : <Line size={12} text={checked ? `Checked ${clock(checked.at)}` : ""} />}
-              {narrow ? <Line size={12} text="" /> : buttons}
+              {buttons}
             </FlexWidget>
           </FlexWidget>
         </FlexWidget>

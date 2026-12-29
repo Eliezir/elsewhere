@@ -24,15 +24,15 @@ Elsewhere connects your Mac to a development PC over SSH. See which projects are
 
 **For Dev Preview and WSL storage review, install Elsewhere on the Mac.** The PC needs a reachable SSH session into WSL. Add the Windows app for local Work/Game preferences, OpenRGB lighting and turning the lights off when you leave home.
 
-| Computer | Download v0.4.9 |
+| Computer | Download v0.5.0 |
 | --- | --- |
-| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-arm64.zip) |
-| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.zip) |
-| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.4.9/Elsewhere-0.4.9-x64.exe) |
+| Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.5.0/Elsewhere-0.5.0-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.5.0/Elsewhere-0.5.0-arm64.zip) |
+| Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.5.0/Elsewhere-0.5.0-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.5.0/Elsewhere-0.5.0-x64.zip) |
+| Windows x64 preview | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.5.0/Elsewhere-0.5.0-x64.exe) |
 
-The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.4.9). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The packages are unsigned. Download them from the [GitHub release](https://github.com/Eliezir/elsewhere/releases/tag/v0.5.0). On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
 
-Version 0.4.9 gives Cleanup a tab per computer and section, deletes several projects with one review, and puts running projects and quick controls in the menu bar. Your existing Git worktrees stay on disk.
+Version 0.5.0 adds the [Android app](docs/MOBILE.md), and **Shut down when finished** on Home and in the menu bar: it turns the PC off one time, once no agent or build is left running. Your existing Git worktrees stay on disk.
 
 ## Connect your Mac to WSL
 
@@ -79,7 +79,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 | Control lighting | Configure two [OpenRGB profiles](docs/OPENRGB.md) on Windows. Pair the Mac for remote control in Work Mode. |
 | Lights off when you leave | On Windows, enter your Mac's local name under **PC lighting** and turn on **Turn lights off when I'm away**. The PC watches for the Mac on the home network; see [OpenRGB](docs/OPENRGB.md#lights-off-when-you-leave). |
 
-[Automatic sleep](docs/WORK-MODE-IDLE-SLEEP.md) runs in the Windows app and is off by default. Start with **Only log** to see when it would sleep. The separate idle shutdown in **Settings → PC & Peripherals** on the Mac only looks at WSL and can turn the PC off while someone is using Windows.
+[Automatic sleep](docs/WORK-MODE-IDLE-SLEEP.md) runs in the Windows app and is off by default. Start with **Only log** to see when it would sleep. To turn the PC off one time after the work is done, use **Shut down when finished** on Home, in the menu bar or in the [phone app](docs/MOBILE.md). The separate idle shutdown in **Settings → PC & Peripherals** on the Mac only looks at WSL and can turn the PC off while someone is using Windows.
 
 ## Troubleshooting
 

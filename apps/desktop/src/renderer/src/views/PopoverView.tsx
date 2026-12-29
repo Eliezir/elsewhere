@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
+import { FinishShutdown } from "@/components/FinishShutdown";
 import { PopoverGamingMode } from "@/components/PopoverGamingMode";
 import { PowerControls } from "@/components/PowerControls";
 import { useProjectsModel, type ProjectsModel } from "@/components/projects/model";
@@ -148,8 +149,9 @@ function PowerRow({ name, host, user }: { name: string; host: string; user: stri
   const [expanded, setExpanded] = useState(false);
   const watcher = useShutdownStatus(host, user).data;
   const report = useHostSleep().data ?? null;
-  const armed = watcher !== undefined && watcher.state !== "off";
-  const counting = watcher?.state === "counting-down";
+  // Its own row above shows the one-time shutdown.
+  const armed = watcher !== undefined && watcher.state !== "off" && !watcher.once;
+  const counting = armed && watcher.state === "counting-down";
   const verb = watcher?.action === "sleep" ? "Sleeps" : "Shuts down";
   const cancel = useAction(async () => {
     const result = await window.api.disarmShutdown({ target: { host: host.trim(), user: user.trim() } });
@@ -226,6 +228,7 @@ export function PopoverView() {
           <section aria-label="Controls" className="tray-group">
             {pc && mac && <KeyboardRow name={name} />}
             {mac && profileKey && <LightsRow key={profileKey} profileKey={profileKey} />}
+            {pc && <FinishShutdown tray host={profile.host} user={profile.user} name={name} />}
             {pc && <PowerRow name={name} host={profile.host} user={profile.user} />}
             <button type="button" className="tray-row" onClick={() => open("storage")}>
               <HardDrive size={17} aria-hidden />

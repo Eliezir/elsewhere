@@ -54,6 +54,44 @@ describe("paired RGB over the loopback listener", () => {
     }
   });
 
+  it("lets the phone switch the lights with its own key, apart from the Mac's pairing", async () => {
+    const apply = makeApply();
+    const relay = createRgbRelay(apply, 0);
+    try {
+      let last: RgbAction | null = null;
+      apply.mockImplementation(async (action, allowed) => { if (allowed()) last = action; return { status: allowed() ? "requested" : "cancelled", state }; });
+      const key = await relay.allowPhone(async () => ({ setUp: true, work: true, last }));
+      const address = relay.address();
+      if (!key || !address || typeof address === "string") throw new Error("Relay startup failed");
+      const { port } = address;
+      expect(address.address).toBe("127.0.0.1");
+      expect(await post(port, "phone/status", key)).toEqual({ code: 200, setUp: true, work: true, last: null });
+      expect(await post(port, "phone/off", key)).toMatchObject({ code: 200, last: "off" });
+      // Nobody counts as using the lights from a Mac, and the key opens nothing else.
+      expect(relay.session.presence()).toBe("unknown");
+      expect(relay.getCode()).toBeNull();
+      expect((await post(port, "connect", key)).code).toBe(403);
+      expect((await post(port, "phone/shell", key)).code).toBe(403);
+      expect((await post(port, "phone/off", "x".repeat(43))).code).toBe(403);
+      expect((await post(port, "phone/off", key, "", "https://other.example")).code).toBe(403);
+      expect(apply).toHaveBeenCalledOnce();
+      // The Mac pairs on the same port. Its code isn't the phone's, and revoking it leaves the phone alone.
+      expect(await relay.start()).toBe(true);
+      const code = relay.getCode()!;
+      expect((await post(port, "phone/status", code)).code).toBe(403);
+      expect((await post(port, "connect", code)).code).toBe(200);
+      relay.stop();
+      expect((await post(port, "connect", code)).code).toBe(403);
+      expect((await post(port, "phone/restore", key)).code).toBe(200);
+      apply.mockResolvedValueOnce({ status: "server-unavailable", state });
+      expect((await post(port, "phone/off", key)).code).toBe(409);
+      relay.close();
+      expect(relay.address()).toBeNull();
+    } finally {
+      relay.close();
+    }
+  });
+
   it("a network timeout never becomes disconnected evidence", () => {
     let now = 0;
     const session = createRgbSession(() => now, () => "X".repeat(43));

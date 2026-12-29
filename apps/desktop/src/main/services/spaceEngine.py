@@ -591,7 +591,7 @@ def remove_project(item, procs, mounts):
 
 
 def clean(request):
-    procs, mounts = processes(), mount_points()
+    mounts = mount_points()
     actions = {"cache": clean_cache, "parts": clean_parts, "project": remove_project}
     results = []
     # Stops by itself before the app gives up waiting, so nothing is deleted after the app says it ended.
@@ -601,7 +601,8 @@ def clean(request):
             results.append({"kind": item.get("kind"), "id": item.get("id"), **skipped("Not reached in time")})
             continue
         try:
-            outcome = actions[item["kind"]](item, procs, mounts)
+            # Read again for each one: something may have started while the others were deleted.
+            outcome = actions[item["kind"]](item, processes(), mounts)
         except Exception as error:
             outcome = {"state": "failed", "reason": clean_text(getattr(error, "strerror", None) or "Couldn't finish"), "freedBytes": 0}
         results.append({"kind": item.get("kind"), "id": item.get("id"), **outcome})

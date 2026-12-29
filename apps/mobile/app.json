@@ -2,7 +2,7 @@
   "expo": {
     "name": "Elsewhere",
     "slug": "elsewhere",
-    "version": "0.3.0",
+    "version": "0.5.0",
     "scheme": "elsewhere",
     "platforms": [
       "android",
@@ -23,7 +23,7 @@
     "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",
-      "versionCode": 4,
+      "versionCode": 6,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",

@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -20,7 +21,7 @@ import kotlin.math.max
 object PcCard {
   private const val ICON_PX = 114
   private val icons = intArrayOf(R.id.icon1, R.id.icon2, R.id.icon3, R.id.icon4)
-  private val buttons = intArrayOf(R.id.button1, R.id.button2)
+  private val buttons = intArrayOf(R.id.button1, R.id.button2, R.id.button3)
 
   fun draw(context: Context, card: JSONObject, taps: List<PendingIntent>, big: Boolean): RemoteViews {
     val views = RemoteViews(context.packageName, if (big) R.layout.pc_card_big else R.layout.pc_card_small)
@@ -29,7 +30,15 @@ object PcCard {
     // Android draws a new card over the old one's views, so everything the card can show is set or hidden every time.
     // Closed, there is one line for either the projects or the words.
     val text = card.optString(if (big) "detail" else "text")
-    show(views, R.id.text, text)
+    // Counts down by itself, so it stays right while the app is paused.
+    val left = if (card.has("until")) card.getLong("until") - System.currentTimeMillis() else 0
+    show(views, R.id.text, if (left > 0) "" else text)
+    views.setChronometerCountDown(R.id.clock, true)
+    views.setChronometer(R.id.clock, SystemClock.elapsedRealtime() + left, "In %s", left > 0)
+    views.setViewVisibility(R.id.clock, visible(left > 0))
+    val progress = card.opt("progress")
+    views.setProgressBar(R.id.bar, 1000, ((progress as? Number)?.toDouble()?.times(1000))?.toInt() ?: 0, progress == "busy")
+    views.setViewVisibility(R.id.bar, visible(progress != null))
     if (big) show(views, R.id.time, card.optString("time"))
     val projects = card.optJSONArray("projects")
     val count = if (big || text.isEmpty()) projects?.length() ?: 0 else 0
@@ -40,7 +49,7 @@ object PcCard {
     }
     show(views, R.id.more, if (count > icons.size) "+${count - icons.size}" else "")
     val labels = card.optJSONArray(if (big) "buttons" else "short")
-    buttons.take(if (big) 2 else 1).forEachIndexed { index, view ->
+    buttons.take(if (big) buttons.size else 1).forEachIndexed { index, view ->
       val tap = taps.getOrNull(index)
       show(views, view, if (tap == null) "" else labels?.optString(index).orEmpty())
       if (tap != null) views.setOnClickPendingIntent(view, tap)

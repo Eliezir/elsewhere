@@ -1,9 +1,11 @@
+import { FINISH_MINUTES } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { Moon, Power as PowerIcon, RotateCcw } from "lucide-react-native";
-import { sendPower } from "./check";
+import { Hourglass, Moon, Power as PowerIcon, RotateCcw, ChevronRight } from "lucide-react-native";
+import { sendPower, shutDownWhenFinished } from "./check";
 import type { Action } from "./state";
-import { DockLine, DockText, Key, Keys } from "./ui";
+import { color } from "./theme";
+import { DockLine, DockText, Key, Keys, Press, Row } from "./ui";
 
 const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] = [
   { id: "sleep", label: "Sleep", ask: "Everything stays open.", icon: Moon },
@@ -12,7 +14,7 @@ const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] =
 ];
 
 /** The three power keys, or the question before one of them. */
-export function Power({ asking, choose, canWake, onSent }: { asking: Action | null; choose: (next: Action | null) => void; canWake: boolean; onSent: () => void }) {
+export function Power({ asking, choose, canWake, canFinish, onSent }: { /** The PC can wait for everything to finish, and isn't doing that yet. */ canFinish: boolean; asking: Action | null; choose: (next: Action | null) => void; canWake: boolean; onSent: () => void }) {
   const send = useMutation({
     mutationFn: (input: { action: Action; force: boolean }) => sendPower(input.action, input.force),
     onSuccess: (result) => {
@@ -22,8 +24,17 @@ export function Power({ asking, choose, canWake, onSent }: { asking: Action | nu
       onSent();
     },
   });
+  const finish = useMutation({
+    mutationFn: () => shutDownWhenFinished(true),
+    onSuccess: () => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      choose(null);
+      onSent();
+    },
+  });
   const pick = (next: Action | null) => {
     send.reset();
+    finish.reset();
     choose(next);
   };
   const action = ACTIONS.find((a) => a.id === asking);
@@ -36,12 +47,19 @@ export function Power({ asking, choose, canWake, onSent }: { asking: Action | nu
     <>
       <DockText title={`${action.label} now?`}>
         <DockLine>{action.ask}{action.id === "sleep" && !canWake ? " To wake it from here, set up Alexa first." : ""}</DockLine>
+        {send.isPending && <DockLine>Checking what it's doing…</DockLine>}
         {reason && <DockLine tone="warning">{`Still running: ${reason}. Doing this now cuts it off.`}</DockLine>}
         {problem && <DockLine tone="danger">{problem}</DockLine>}
+        {finish.isError && <DockLine tone="danger">{finish.error.message}</DockLine>}
       </DockText>
+      {action.id === "shutdown" && canFinish && (
+        <Press disabled={send.isPending || finish.isPending} onPress={() => finish.mutate()}>
+          <Row dark first icon={<Hourglass size={20} color={color.mint} />} title={finish.isPending ? "Telling your PC…" : "When everything finishes"} detail={`Not now, but once no agent or build has run for ${FINISH_MINUTES} minutes`} end={<ChevronRight size={20} color={color.onDarkSoft} />} />
+        </Press>
+      )}
       <Keys>
-        <Key label="Cancel" disabled={send.isPending} onPress={() => pick(null)} />
-        <Key tone={reason || action.id !== "sleep" ? "danger" : "main"} busy={send.isPending} label={reason ? `${action.label} anyway` : action.label} icon={(ink) => <Icon size={19} color={ink} />} onPress={() => send.mutate({ action: action.id, force: reason !== null })} />
+        <Key label="Cancel" disabled={send.isPending || finish.isPending} onPress={() => pick(null)} />
+        <Key tone={reason || action.id !== "sleep" ? "danger" : "main"} busy={send.isPending} disabled={finish.isPending} label={reason ? `${action.label} anyway` : action.label} icon={(ink) => <Icon size={19} color={ink} />} onPress={() => send.mutate({ action: action.id, force: reason !== null })} />
       </Keys>
     </>
   );

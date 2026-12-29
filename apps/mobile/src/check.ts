@@ -1,11 +1,15 @@
-import type { PhonePowerResult, PhoneStatus } from "@vmc/shared/phone";
-import { getStatus, PcError, power } from "./api";
+import { FINISH_MINUTES, type PhoneLights, type PhonePair, type PhonePowerResult, type PhoneStatus } from "@vmc/shared/phone";
+import { cancelPower, getStatus, lights, PcError, power, stayOn, whenIdle } from "./api";
 import { readNet } from "./net";
 import { memoryStore, pairStore, wakeStore } from "./pair";
 import { remember, stateOf, type Action, type Memory, type Net, type Reply, type State } from "./state";
 import { triggerWake } from "./wake";
+import { LIGHTS } from "./words";
 
 export interface Checked { state: State; memory: Memory; net: Net; status: PhoneStatus | null; problem: string | null; at: number }
+
+/** While the PC is going, silence is the answer, so it doesn't wait long for one. */
+const LEAVING_TIMEOUT_MS = 3_000;
 
 type Listener = (checked: Checked) => Promise<void>;
 let show: Listener = async () => {};
@@ -22,7 +26,8 @@ export function check(timeout?: number): Promise<Checked | null> {
 async function ask(timeout?: number): Promise<Checked | null> {
   const pair = await pairStore.load();
   if (!pair) return null;
-  const reply = await getStatus(pair, timeout).then((status): Reply => ({ ok: true, status }), (error: unknown): Reply => (
+  const { sent } = await memoryStore.load();
+  const reply = await getStatus(pair, timeout ?? (sent && !sent.gone ? LEAVING_TIMEOUT_MS : undefined)).then((status): Reply => ({ ok: true, status }), (error: unknown): Reply => (
     error instanceof PcError ? { ok: false, kind: error.kind, message: error.message } : { ok: false, kind: "failed", message: "Something went wrong in the app." }));
   const net = reply.ok ? { internet: true, tailscale: true } : await readNet();
   const at = Date.now();
@@ -44,12 +49,51 @@ export async function checkUntil(done: (checked: Checked) => boolean, ms: number
   }
 }
 
-export async function sendPower(action: Action, force: boolean): Promise<PhonePowerResult> {
+async function paired(): Promise<PhonePair> {
   const pair = await pairStore.load();
   if (!pair) throw new PcError("unpaired", "Pair your PC first.");
+  return pair;
+}
+
+/** Sets the PC to shut down one time, once everything finishes, or takes that back. */
+export async function shutDownWhenFinished(on: boolean): Promise<Checked | null> {
+  const pair = await paired();
+  await (on ? whenIdle(pair, { action: "shutdown", idleMinutes: FINISH_MINUTES, once: true }) : stayOn(pair));
+  // A check that was already running may have read the old choice, so the one after it counts.
+  await check();
+  return check();
+}
+
+/** Without an action it only looks. Remembers whether they can be switched, for the widget and the notification. */
+export async function readLights(action?: "off" | "restore"): Promise<PhoneLights> {
+  const now = await lights(await paired(), action);
+  const ready = now.state === "ready";
+  if ((await memoryStore.load()).lights !== ready) await memoryStore.update((memory) => ({ ...memory, lights: ready }));
+  return now;
+}
+
+/** Off when they're on, or when nobody knows. */
+export const otherLights = ({ last }: PhoneLights): "off" | "restore" => (last === "off" ? "restore" : "off");
+
+/** From the widget and the notification, which don't know how the lights are. */
+export async function switchLights(): Promise<void> {
+  const now = await readLights();
+  const after = now.state === "ready" ? await readLights(otherLights(now)) : now;
+  if (after.state !== "ready") throw new Error(`${LIGHTS[after.state]}.`);
+}
+
+export async function sendPower(action: Action, force: boolean): Promise<PhonePowerResult> {
+  const pair = await paired();
   const result = await power(pair, { action, force });
-  if (result.ok) await memoryStore.update((memory) => ({ ...memory, sent: { action, at: Date.now() }, wakeAt: null }));
+  if (result.ok) await memoryStore.update((memory) => ({ ...memory, sent: { action, at: Date.now() }, stayed: null, wakeAt: null }));
   return result;
+}
+
+/** Keeps the PC on after all. */
+export async function keepOn(): Promise<void> {
+  const pair = await paired();
+  if (!(await cancelPower(pair))) throw new PcError("failed", "It was too late to stop it.");
+  await memoryStore.update((memory) => ({ ...memory, sent: null }));
 }
 
 export async function wakePc(): Promise<void> {

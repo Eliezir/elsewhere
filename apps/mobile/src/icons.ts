@@ -17,7 +17,7 @@ export async function fetchIcons(icons: string[]): Promise<void> {
   if (missing.length === 0 || !pair) return;
   folder.create({ intermediates: true, idempotent: true });
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 5_000);
+  const timer = setTimeout(() => abort.abort(), 10_000);
   await Promise.allSettled(missing.map(async (icon) => {
     // Under another name until it is whole, so a cut connection doesn't leave half a picture.
     const part = await File.downloadFileAsync(`http://${pair.host}:${pair.port}/v1/icon/${icon}`, new File(folder, `${icon}.part`), { headers: { authorization: `Bearer ${pair.token}` }, idempotent: true, signal: abort.signal });

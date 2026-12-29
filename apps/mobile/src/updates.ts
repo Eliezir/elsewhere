@@ -4,28 +4,38 @@ import { AppState } from "react-native";
 import { memoryStore } from "./pair";
 import { clock } from "./words";
 
-const CHECK_EVERY_MS = 15 * 60_000;
+const CHECK_EVERY_MS = 60_000;
 /** After a power button, the app may still be waiting for the PC in the background. */
 const BUSY_MS = 2 * 60_000;
+
+/**
+ * When this copy of the app last looked. It starts at zero because Android may have started the app hours ago, only to draw the widget or
+ * answer the notification, so the time the screens appear says nothing about when it last looked.
+ */
+let checkedAt = 0;
+
+function look(): void {
+  if (Date.now() - checkedAt < CHECK_EVERY_MS) return;
+  checkedAt = Date.now();
+  // Without internet it looks again the next time.
+  void download().catch(() => { checkedAt = 0; });
+}
 
 async function download(): Promise<boolean> {
   return (await Updates.checkForUpdateAsync()).isAvailable && (await Updates.fetchUpdateAsync()).isNew;
 }
 
 /**
- * Android looks for an update when the app starts, but the app can stay alive for days. So it also looks when it comes back to the
- * front, and changes to a downloaded update when it leaves, where nobody is in the middle of something.
+ * Android looks for an update when the app starts, but the app can stay alive for days. So it also looks each time someone opens it,
+ * and changes to a downloaded update when they leave, where nobody is in the middle of something.
  */
 export function useAppUpdates(): void {
   const { isUpdatePending } = Updates.useUpdates();
   useEffect(() => {
     if (!Updates.isEnabled) return;
-    let checkedAt = Date.now();
+    if (!isUpdatePending && AppState.currentState === "active") look();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active" && !isUpdatePending && Date.now() - checkedAt > CHECK_EVERY_MS) {
-        checkedAt = Date.now();
-        void download().catch(() => {});
-      }
+      if (state === "active" && !isUpdatePending) look();
       if (state !== "background" || !isUpdatePending) return;
       void memoryStore.load().then(({ sent, wakeAt }) => {
         const busy = Math.max(sent?.at ?? 0, wakeAt ?? 0) > Date.now() - BUSY_MS;

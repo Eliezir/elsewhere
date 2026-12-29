@@ -18,6 +18,8 @@ Every 30 seconds it checks the following. Any "yes", or anything it can't read, 
 | Load on Windows | 15% of the processors or more |
 | Video, a call or a game | An app is keeping the screen on (checked in the last 5 minutes of the wait) |
 
+With more than one WSL distribution running, work in any of them counts. A stopped one is never started.
+
 Open SSH sessions and idle dev servers don't count. Neither do Windows requests that only keep the system on, because some drivers hold one all the time. A quiet download may therefore be interrupted.
 
 The checks run again right before sleep. After waking, a full wait starts over, and Elsewhere asks Windows to stay awake that long, because Windows otherwise returns a PC woken over the network to sleep after about two minutes.

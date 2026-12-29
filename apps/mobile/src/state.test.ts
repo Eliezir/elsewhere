@@ -1,12 +1,12 @@
 import type { PhoneStatus } from "@vmc/shared/phone";
 import { expect, it } from "vitest";
-import { EMPTY, remember, showsNotification, stateOf, type Memory, type Reply } from "./state";
+import { EMPTY, leavesAt, remember, secondsLeft, showsNotification, stateOf, type Memory, type Reply } from "./state";
 
 const now = 1_800_000_000_000;
 const status: PhoneStatus = {
   version: 1, name: "pc", health: { cpu: 1, memUsedGb: 6, memTotalGb: 32, diskUsedGb: 86, diskTotalGb: 100, uptimeSeconds: 60 }, scanning: false, projects: null, sleep: null,
   agents: [{ tool: "claude", project: "atlas", idleSeconds: 5 }, { tool: "codex", project: "atlas", idleSeconds: 9 }, { tool: "codex", project: "old", idleSeconds: 900 }],
-  idle: { state: "off", action: null, idleMinutes: null, secondsLeft: null }, phone: "away",
+  idle: { state: "off", action: null, idleMinutes: null, secondsLeft: null }, phone: "away", can: [],
 };
 const on: Reply = { ok: true, status };
 const away: Reply = { ok: false, kind: "away", message: "" };
@@ -15,16 +15,29 @@ const state = (memory: Partial<Memory>, reply: Reply = away, n = net) => stateOf
 
 it("names the cause before blaming the PC", () => {
   expect(state({})).toBe("no-answer");
-  expect(state({ sent: { action: "sleep", at: now } }, away, { internet: false, tailscale: true })).toBe("no-internet");
+  expect(state({ sent: { action: "sleep", at: now - 60_000 } }, away, { internet: false, tailscale: true })).toBe("no-internet");
   expect(state({ wakeAt: now }, away, { internet: true, tailscale: false })).toBe("tailscale-off");
   expect(state({}, { ok: false, kind: "unpaired", message: "" })).toBe("problem");
 });
 
 it("only says asleep or off when this phone asked for it", () => {
   expect(state({ sent: { action: "sleep", at: now - 9e7 } })).toBe("asleep");
-  expect(state({ sent: { action: "shutdown", at: now } })).toBe("off");
+  expect(state({ sent: { action: "shutdown", at: now - 60_000 } })).toBe("off");
   expect(state({ sent: { action: "restart", at: now - 60_000 } })).toBe("restarting");
   expect(state({ sent: { action: "restart", at: now - 600_000 } })).toBe("no-answer");
+});
+
+it("takes silence for off when it was set to shut down once everything finished", () => {
+  const idle = { state: "watching", action: "shutdown", idleMinutes: 10, secondsLeft: null, once: true } as const;
+  const armed = remember(EMPTY, { ok: true, status: { ...status, idle } }, now);
+  expect(armed.finish).toBe(true);
+  expect(stateOf(armed, away, net, now + 3e7)).toBe("off");
+  expect(stateOf(armed, away, { internet: false, tailscale: true }, now)).toBe("no-internet");
+  expect(stateOf({ ...armed, wakeAt: now }, away, net, now)).toBe("waking");
+  // Put to sleep from here before everything finished.
+  expect(stateOf({ ...armed, sent: { action: "sleep", at: now - 60_000, gone: true } }, away, net, now)).toBe("asleep");
+  expect(remember(armed, on, now).finish).toBe(false);
+  expect(remember(EMPTY, { ok: true, status: { ...status, idle: { ...idle, once: undefined } } }, now).finish).toBe(false);
 });
 
 it("gives up on a wake that never answered", () => {
@@ -32,7 +45,7 @@ it("gives up on a wake that never answered", () => {
   expect(state({ sent, wakeAt: now - 10_000 })).toBe("waking");
   expect(state({ sent, wakeAt: now - 130_000 })).toBe("not-woken");
   expect(state({ sent, wakeAt: now - 3_600_000 })).toBe("asleep");
-  expect(state({ sent, wakeAt: now }, on)).toBe("on");
+  expect(state({ sent: { ...sent, gone: true }, wakeAt: now }, on)).toBe("on");
 });
 
 it("keeps what the PC last said and forgets actions it came back from", () => {
@@ -50,6 +63,38 @@ it("keeps what the PC last said and forgets actions it came back from", () => {
   expect(remember(quiet, on, now + 20_000).sent).toBeNull();
 });
 
+it("counts down before a shutdown, and doesn't take a bad connection for the end", () => {
+  const sent = { action: "shutdown" as const, at: now };
+  const going = { ...EMPTY, upSince: now - 3_600_000, seenAt: now, sent };
+  expect(leavesAt(sent)).toBe(now + 33_000);
+  expect([secondsLeft(sent, now), secondsLeft(sent, now + 32_100), secondsLeft(sent, now + 40_000)]).toEqual([33, 1, 0]);
+  expect(leavesAt({ ...sent, action: "sleep" })).toBe(now + 3_000);
+  for (const reply of [on, away]) {
+    const memory = remember(going, reply, now + 20_000);
+    expect(memory.sent).toEqual(sent);
+    expect(stateOf(memory, reply, net, now + 20_000)).toBe("leaving");
+  }
+  // Windows takes a while to close, and still answers.
+  expect(stateOf(remember(going, { ok: true, status: { ...status, health: null } }, now + 50_000), on, net, now + 50_000)).toBe("leaving");
+  const gone = remember(going, away, now + 40_000);
+  expect(gone.sent).toEqual({ ...sent, gone: true });
+  expect(stateOf(gone, away, net, now + 40_000)).toBe("off");
+});
+
+it("says so when the PC never went, but only if it was watched the whole time", () => {
+  const up: Reply = { ok: true, status: { ...status, can: ["cancel"], health: { cpu: 1, memUsedGb: 6, memTotalGb: 32, diskUsedGb: 86, diskTotalGb: 100, uptimeSeconds: 72_000 } } };
+  const sent = { action: "shutdown" as const, at: now };
+  const late = now + 95_000;
+  const stayed = remember({ ...EMPTY, sent, seenAt: late - 3_000 }, up, late);
+  expect(stayed).toMatchObject({ sent: null, stayed: { action: "shutdown", at: late }, canCancel: true });
+  expect(remember(stayed, up, late + 60_000).stayed).toEqual({ action: "shutdown", at: late });
+  expect(remember(stayed, up, late + 700_000).stayed).toBeNull();
+  // Hours without a check: it may have slept and come back.
+  expect(remember({ ...EMPTY, sent, seenAt: now }, up, now + 9e6)).toMatchObject({ sent: null, stayed: null });
+  // Started after the request: it came back.
+  expect(remember({ ...EMPTY, sent, seenAt: late - 3_000 }, on, late)).toMatchObject({ sent: null, stayed: null });
+});
+
 it("shows the fixed notification away from home, with a way back after sleep", () => {
   const at = (place: Memory["place"]) => ({ ...EMPTY, place });
   expect(showsNotification("on", at("away"), "away")).toBe(true);
@@ -58,6 +103,7 @@ it("shows the fixed notification away from home, with a way back after sleep", (
   expect(showsNotification("on", at("home"), "always")).toBe(true);
   expect(showsNotification("on", at("away"), "never")).toBe(false);
   expect(showsNotification("asleep", at("home"), "away")).toBe(true);
+  for (const state of ["leaving", "restarting", "off"] as const) expect([showsNotification(state, at("home"), "away"), showsNotification(state, at("home"), "never")]).toEqual([true, false]);
   expect(showsNotification("no-answer", at("away"), "always")).toBe(false);
 });
 

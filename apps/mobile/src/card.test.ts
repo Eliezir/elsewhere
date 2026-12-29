@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cardOf, questionCard } from "./card";
+import { busyCard, cardOf, questionCard } from "./card";
 import { EMPTY, type Memory, type State } from "./state";
 import { clock } from "./words";
 
@@ -23,12 +23,43 @@ it("says how long it has been quiet", () => {
   expect(show("on", { agents: 0, projects: [], upSince: null, freeGb: null, name: null }).card).toMatchObject({ title: "Your PC is on", text: "" });
 });
 
+it("says it will shut down when everything finishes, and that it did", () => {
+  expect(show("on", { finish: true }).card).toMatchObject({ title: "3 agents working", detail: "Shuts down when finished" });
+  expect(show("on", { finish: true, agents: 0, projects: [], quietSince: now - 720_000 }).card).toMatchObject({ title: "PC is on", text: "Shuts down when finished" });
+  expect(show("on", { finish: true })).toMatchObject({ category: "pc_finish", card: { buttons: ["Sleep", "Keep it on"] } });
+  expect(show("on", { finish: true, lights: true })).toMatchObject({ category: "pc_finish_lights", card: { buttons: ["Sleep", "Keep it on", "Lights"] } });
+  expect(show("on", { lights: true })).toMatchObject({ category: "pc_on_lights", card: { buttons: ["Sleep", "Shut down", "Lights"] } });
+  expect(questionCard("shutdown", null, { ...memory, canFinish: true }, picture)).toMatchObject({ category: "pc_ask_shutdown_finish", card: { buttons: ["Shut down", "When finished", "Cancel"] } });
+  expect(show("off", { finish: true }).card).toMatchObject({ title: "PC is off", text: "When everything finished", buttons: ["Turn on"] });
+});
+
+it("counts down with a way back, then waits for Windows", () => {
+  const sent = { action: "shutdown" as const, at: now - 11_000 };
+  const warning = show("leaving", { sent, canCancel: true });
+  expect(warning).toMatchObject({ category: "pc_leaving", card: { title: "Shutting down PC", text: "In 22 s", until: now + 22_000, short: ["Keep it on"], buttons: ["Keep it on"] } });
+  expect(warning.card.progress).toBeCloseTo(1 / 3);
+  // An older server can't stop it.
+  expect(show("leaving", { sent })).toMatchObject({ category: undefined, card: { text: "In 22 s" } });
+  const closing = show("leaving", { sent: { ...sent, at: now - 40_000 }, canCancel: true });
+  expect(closing).toMatchObject({ category: undefined, card: { text: "Closing Windows", progress: "busy" } });
+  expect(closing.card.until).toBeUndefined();
+  expect(show("leaving", { sent: { action: "sleep", at: now }, canCancel: true })).toMatchObject({ category: undefined, card: { title: "Putting PC to sleep", progress: "busy" } });
+  expect(show("off", { sent })).toMatchObject({ category: "pc_asleep", card: { scene: "night", title: "PC is off", buttons: ["Turn on"] } });
+  expect(show("on", { stayed: { action: "shutdown", at: now } })).toMatchObject({ category: "pc_on", card: { title: "PC is still on", text: "It didn't shut down" } });
+});
+
+it("answers a tap before the PC does", () => {
+  expect(busyCard("shutdown", memory)).toMatchObject({ card: { title: "Shutting down PC", text: "Asking PC", progress: "busy" } });
+  expect(busyCard("wake", memory).card).toMatchObject({ scene: "dawn", title: "Waking PC", text: "Asking Alexa" });
+  expect(busyCard("keep", memory)).toEqual({ card: expect.not.objectContaining({ buttons: expect.anything() }) as unknown });
+});
+
 it("offers one button after sleep and none while something is under way", () => {
   const sent = { action: "sleep" as const, at: now };
   expect(show("asleep", { sent })).toMatchObject({ card: { scene: "night", title: "PC is asleep", text: `Since ${clock(now, now)}`, buttons: ["Wake"] }, category: "pc_asleep" });
   expect(show("asleep", { sent }, false).category).toBe("pc_asleep_alexa");
   expect(show("not-woken")).toMatchObject({ card: { scene: "fog", title: "PC didn't wake" }, category: "pc_asleep" });
-  for (const shown of [show("waking"), show("on", { sent })]) expect([shown.category, shown.card.buttons, shown.card.projects]).toEqual([undefined, undefined, undefined]);
+  for (const shown of [show("waking"), show("restarting"), show("leaving", { sent })]) expect([shown.category, shown.card.buttons, shown.card.projects]).toEqual([undefined, undefined, undefined]);
 });
 
 it("asks before cutting work off", () => {

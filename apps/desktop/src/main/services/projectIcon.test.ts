@@ -49,6 +49,11 @@ describe("findProjectIcon", () => {
     expect(await findProjectIcon("/r", d)).toBeNull();
   });
 
+  it("finds a large app icon in a repository with a single app", async () => {
+    const { deps: d } = deps({ "/r/frontend/build/icon.png": 700_000, "/r/assets/logo.svg": 700_000 });
+    expect(await findProjectIcon("/r", d)).toBe("png:/r/frontend/build/icon.png");
+  });
+
   it("returns null when nothing matches", async () => {
     expect(await findProjectIcon("/r", deps({}).deps)).toBeNull();
   });

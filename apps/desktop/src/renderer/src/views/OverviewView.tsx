@@ -10,6 +10,7 @@ import { clockTime, connectionLabels, connectionState, lastReading } from "@/lib
 import { useNavigate } from "@/lib/nav-context";
 import { Button } from "@/components/controls";
 import { SkeletonBar, useToast } from "@/components/ui";
+import { FinishShutdown } from "@/components/FinishShutdown";
 import { PowerControls } from "@/components/PowerControls";
 import { useGamingMode } from "@/lib/useGamingMode";
 import { GamingModeCard } from "@/components/GamingModeCard";
@@ -207,6 +208,7 @@ export function OverviewView() {
             <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" onClick={() => setPanel("Power")} />
             <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tone="amber" onClick={() => setPanel("OpenRGB")} />
             <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tone="blue" onClick={() => setPanel("Lan Mouse")} />
+            <div className="col-span-full"><FinishShutdown host={host.host} user={host.user} name={host.name || "the PC"} /></div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[var(--hairline)] px-4 py-3">

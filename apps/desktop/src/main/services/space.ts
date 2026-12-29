@@ -11,7 +11,7 @@ const MARK = "@@SPACE ";
 export type SpaceRunner = (target: SpaceTarget, script: string, timeout: number) => Promise<SshResult>;
 
 export const runOn: SpaceRunner = (target, script, timeout) =>
-  target === null ? runLocal("/bin/sh", ["-s"], { input: script, timeout }) : runSsh(target, script, { timeout });
+  target === null ? runLocal("/bin/sh", ["-s"], { input: script, timeout, group: true }) : runSsh(target, script, { timeout });
 
 export function spaceKey(target: SpaceTarget): string {
   return target === null ? "local" : JSON.stringify([target.host, target.user]);

@@ -10,6 +10,8 @@ import type { createNativeOpenRgbControl } from "./openRgb";
 import type { createPcModeSelectionStore } from "./pcModeSelection";
 import { createRgbAutomation, type RgbEligibility, type RgbObservation } from "./rgbAutomation";
 import { MAC_PROBE_MS, createMacHomeDetector, probeMacName } from "./macHome";
+import { wslRunning, wslShell } from "./autoSleepNative";
+import { createKeyPublisher } from "./rgbPhoneKey";
 import { createRgbRelay, requestRgb, rgbOrigin } from "./rgbRelay";
 import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from "./rgbRemoteClient";
 import { createRgbPairStore, createRgbRelayStore } from "./rgbPairingStore";
@@ -20,7 +22,7 @@ const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | 
   disabled: "Lights off when away is turned off.",
   "no-mac": "Enter your Mac's name to detect when you leave.",
   "no-setup": "Choose OpenRGB and both profiles first.",
-  "manual-override": "You changed the lights by hand. Automatic Lights Off resumes the next time you leave.",
+  "manual-override": "You changed the lights yourself. Automatic Lights Off resumes the next time you leave.",
   "game-mode": "Game Mode keeps the lights as they are.",
   "mac-connected": "A paired Mac is controlling the lights.",
   "at-home": "Your Mac is home. The lights stay as they are.",
@@ -31,6 +33,7 @@ const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | 
   "request-failed": "OpenRGB did not confirm Lights Off. It won't retry until you leave again.",
   ready: "Your Mac is away and this PC is idle. Sending Lights Off…",
 };
+const KEY_RETRY_MS = 60_000;
 const PORT_BUSY = "The local relay port is unavailable.";
 type Control = ReturnType<typeof createNativeOpenRgbControl>;
 type Store = ReturnType<typeof createPcModeSelectionStore>;
@@ -75,6 +78,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   let reason = REASONS.disabled;
   let tickTimer: ReturnType<typeof setInterval> | undefined;
   let probeTimer: ReturnType<typeof setInterval> | undefined;
+  let keyTimer: ReturnType<typeof setInterval> | undefined;
 
   function saveSettings(): void {
     const tmp = settingsFile + ".tmp";
@@ -191,6 +195,25 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     return { running: code !== null, code, presence: relay.session.presence(), reason: relayReason };
   }
 
+  /** The phone server in WSL can switch the lights too, under the same rules as a paired Mac. */
+  async function allowPhone(): Promise<void> {
+    await rgb.ready;
+    const allow = () => relay.allowPhone(async () => {
+      await refreshMode();
+      const { configured: setUp, lastRequest: last } = rgb.get();
+      return { setUp, work: cachedMode === "work", last };
+    });
+    const publish = createKeyPublisher({ running: wslRunning, shell: wslShell });
+    let key: string | null = null;
+    const attempt = async () => {
+      // Null while another copy of Elsewhere answers on this PC.
+      key ??= await allow();
+      if (key && await publish(key)) clearInterval(keyTimer);
+    };
+    keyTimer = setInterval(() => void attempt(), KEY_RETRY_MS);
+    void attempt();
+  }
+
   ipcMain.handle(IPC.rgbAwayStatus, (event) => isTrustedAppMainFrame(event) ? awayState() : { supported: false });
   ipcMain.handle(IPC.rgbAwayControl, async (event, input: unknown) => {
     if (!isTrustedAppMainFrame(event) || process.platform !== "win32" || !input || typeof input !== "object") return awayState();
@@ -243,9 +266,10 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   if (process.platform === "win32") {
     powerMonitor.on("suspend", () => { relay.session.invalidate(); modeChanged(); detector.reset(); });
     powerMonitor.on("resume", () => { relay.session.invalidate(); modeChanged(); detector.reset(); void probe(); });
-    app.on("will-quit", () => { relay.stop(); clearInterval(probeTimer); clearInterval(tickTimer); });
+    app.on("will-quit", () => { relay.close(); clearInterval(probeTimer); clearInterval(tickTimer); clearInterval(keyTimer); });
     schedule();
     void resumeRelay();
+    void allowPhone();
   }
   return { stop: stopRelay, modeChanged, holdManual };
 }

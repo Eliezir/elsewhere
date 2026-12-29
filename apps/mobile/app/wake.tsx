@@ -1,12 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { KeyboardAvoidingView, Linking, ScrollView, View } from "react-native";
 import { Field } from "../src/Field";
 import { wakeStore } from "../src/pair";
 import { color, font } from "../src/theme";
-import { Card, Dock, DockLine, Headline, Key, Keys, RoundButton, Scenery, Text, TopBar } from "../src/ui";
+import { BackButton, Card, Dock, DockLine, Headline, Key, Keys, Scenery, Text, TopBar } from "../src/ui";
 import { triggerWake } from "../src/wake";
 
 const STEPS = [
@@ -38,7 +36,7 @@ export default function Wake() {
   };
   return (
     <Scenery scene="dawn" dim>
-      <TopBar name="Wake with Alexa" action={<RoundButton label="Back" icon={<ChevronLeft size={22} color={color.onDark} />} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />} />
+      <TopBar name="Wake with Alexa" action={<BackButton />} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18, paddingBottom: 12 }}>
           <Headline text="Wake it." detail="A sleeping PC can't hear this phone. A free service called Voice Monkey asks Alexa to run your wake routine instead." />

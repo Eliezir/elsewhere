@@ -1,8 +1,19 @@
 # Android app
 
-Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa.
+Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
 
-- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Shutting down or restarting:** the phone counts down the 30 seconds Windows gives, in the app, the notification and the widget. **Keep it on** stops it until then. After that it follows the PC until it stops answering, then says it's off, or that it didn't shut down. **Keep it on** needs an up to date phone server on the PC.
+- **Agent chats:** tap an agent to open its chat in T3 Code. With more than one chat in a folder, you pick from a list, and one that waits for your answer comes first. T3 Code's app opens them when it's on the phone, or else its website. Agents that run in a terminal have no link.
+- **Tailscale:** when it's off, **Turn it on** does it from the app. If Tailscale refuses, for example because it's logged out, you can open it from there. Settings opens it too.
+- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. A tap answers at once, and the card shows a moving bar until the PC is gone. After sleep it offers **Wake**, after a shutdown **Turn on**. Change when it shows in the app's settings.
+- **Lights:** loads the **Lights off** or **Restore** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
+- **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
+- **When it's idle:** stay on, sleep or shut down after 15 minutes to 2 hours with WSL idle. It replaces what the Mac app set.
+- **Shut down when finished:** for going to bed while agents still work. Tap **Shut down when finished** at the top of the app, its button in the widget, or **Shut down → When finished** in the notification. The PC turns off one time, after 10 minutes in a row with:
+  - no agent writing, no T3 Code chat running and none waiting for a background command (a command left running counts for two hours after its chat went quiet, because a dev server never ends);
+  - no build or test, and WSL quiet.
+
+  A chat that waits for your answer doesn't keep the PC on. Windows warns for a minute first, and work that starts in that minute calls it off. The app says what it's waiting for, and the same button takes it back. If the PC sleeps or restarts before that, it's off again. It doesn't notice games, videos or downloads in Windows.
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
 
 ## How it works
@@ -13,7 +24,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
 The server listens only on the PC's Tailscale address, port 47615. The phone needs Tailscale turned on. Traffic is plain HTTP inside Tailscale's encrypted connection, and the app refuses addresses outside Tailscale's range. Mobile carriers use the same range, so with Tailscale turned off a request, with its secret, can go to the carrier's network instead. The secret is useless without access to your Tailscale network.
 
-Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. The server can't delete files, and it sends agents' project names and icons but never what an agent wrote.
+Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. They can also clear caches and rebuildable project files, but never your code. The server sends project names, icons and the titles of your T3 Code chats, but never what's in them.
 
 ### How fresh it is
 
@@ -25,7 +36,13 @@ Android 12 and newer put their own frame around custom notifications, except for
 
 `modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
 
-An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 512 KB. Other projects get a letter.
+The card's clock is Android's own, so it keeps counting while the app sleeps. Android pauses an app that's put away, so `KeepRunningService` keeps it going (2 minutes at most) while the PC leaves. If Android stops it anyway, the card takes itself down instead of showing something old.
+
+An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 4 MB. Other projects get a letter.
+
+### Which chat an agent belongs to
+
+T3 Code has no public way to ask this, so the server looks in T3's own database in WSL (`~/.t3/userdata`), read only, for the chat of each session from the last hour. A helper's chat gives way to the chat it works for, unless the helper is the one with a question. If a T3 update changes how it keeps chats, the links disappear and the rest keeps working.
 
 ### At home or out
 
@@ -48,7 +65,7 @@ In Elsewhere on the Mac or on Windows: **Settings → PC & Peripherals → Andro
 - The server is installed as a user service in WSL and starts with it. WSL needs Tailscale, systemd and Node.js 22 or newer. Turning it on also turns on `loginctl enable-linger` for your WSL user, so the server keeps running with no WSL window open. Turning it off leaves that setting as it is.
 - **Unpair all phones** makes every earlier code useless.
 - **Turn off** stops and removes the server. Phones you paired work again if you turn it back on.
-- After an update of Elsewhere, the row says when the server is from another version. Choose **Update phone server**. Paired phones stay paired.
+- After an update of Elsewhere, the row says when the server is from another version. Choose **Update phone server**. Paired phones stay paired. The app hides what an older server can't do.
 
 ## Build the app
 
@@ -60,7 +77,7 @@ Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
 
 ## Send an update
 
-The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update when it opens, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
+The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update each time you open it, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
 
 From `apps/mobile`, signed in to Expo or with `EXPO_TOKEN` set:
 

@@ -1,16 +1,22 @@
 import { homedir, hostname } from "node:os";
 import { basename } from "node:path";
-import type { PhonePowerResult, PhoneStatus } from "@vmc/shared/phone";
+import type { PhoneIdle, PhoneLights, PhonePowerResult, PhoneSpace, PhoneSpaceClean, PhoneStatus } from "@vmc/shared/phone";
 import type { PowerAction } from "@vmc/shared";
+import type { RgbAction } from "@vmc/shared/rgb";
 import { DEV_PREVIEW_SCRIPT, parseDevPreviewList } from "../../desktop/src/main/services/devPreviewDiscovery";
 import { HOST_SLEEP_SCRIPT, parseHostSleep } from "../../desktop/src/main/services/hostSleep";
 import { BUSY_SCRIPT, parseBusy } from "../../desktop/src/main/services/pcMode";
-import { launchScript } from "../../desktop/src/main/services/power";
-import { DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
+import { CANCEL_SCRIPT, launchScript } from "../../desktop/src/main/services/power";
+import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
+import { cleanSpace, scanSpace } from "../../desktop/src/main/services/space";
 import { runLocal } from "../../desktop/src/main/services/ssh";
 import { HEALTH_SCRIPT, parseHealth } from "../../desktop/src/main/services/vmSnapshot";
 import { recentAgents } from "./agents";
+import { iconOf } from "./icons";
+import { createLights } from "./lights";
 import { placeOfPhone } from "./place";
+import { repoOf } from "./repo";
+import { createSpace } from "./space";
 
 /** The same scripts the Mac runs over SSH, run here. */
 const sh = (script: string, timeout: number) => runLocal("/bin/sh", ["-s"], { input: script, timeout, maxOutputBytes: 200_000 });
@@ -36,20 +42,44 @@ export function createScanner<T>(load: () => Promise<T | null>, everyMs = SCAN_E
 const projects = createScanner(async () => {
   const result = await sh(DEV_PREVIEW_SCRIPT, 32_000);
   const list = result.code === 0 ? parseDevPreviewList(result.stdout) : null;
-  return list?.map(({ cwd, gitRef, port }) => ({ name: basename(cwd), port, ref: gitRef.kind === "branch" ? gitRef.name : gitRef.kind === "detached" ? gitRef.commit.slice(0, 8) : null })) ?? null;
+  return list && Promise.all(list.map(async ({ cwd, gitRef, port }) => {
+    const repo = await repoOf(cwd);
+    return { name: basename(cwd), port, ref: gitRef.kind === "branch" ? gitRef.name : gitRef.kind === "detached" ? gitRef.commit.slice(0, 8) : null, repo: repo?.name ?? null, icon: repo && await iconOf(repo) };
+  }));
 });
 
+const lights = createLights(async (script) => (await sh(script, 15_000)).stdout);
+/** Quick: without the size of whole projects, which the phone doesn't show. */
+const space = createSpace({ scan: () => scanSpace(null, true), clean: cleanSpace });
+/** The warning Windows shows before an idle shutdown. */
+const GRACE_SECONDS = 60;
+
 function idleOf(output: string): PhoneStatus["idle"] {
-  const { state, action, idleMinutes, secondsLeft } = parseShutdownStatus(output);
-  return { state, action, idleMinutes, secondsLeft };
+  const { state, action, idleMinutes, secondsLeft, once, waitsFor, idleForMinutes } = parseShutdownStatus(output);
+  return { state, action, idleMinutes, secondsLeft, once, waitsFor, idleForMinutes };
+}
+
+/** Silence isn't "off": without an answer, or with the wrong one, the phone has to hear that it didn't work. */
+export async function changeIdle(script: string, armed: boolean, run = sh): Promise<PhoneStatus["idle"]> {
+  const { stdout } = await run(script, 20_000);
+  const idle = idleOf(stdout);
+  if (!/^@@ALIVE [01]/m.test(stdout) || (idle.state !== "off") !== armed) throw new Error("The idle watcher didn't change");
+  return idle;
 }
 
 export interface Pc {
   /** `from` is the address of the phone that asked. */
   status(from?: string): Promise<PhoneStatus>;
   power(action: PowerAction, force: boolean): Promise<PhonePowerResult>;
+  /** Stops a shutdown or restart asked for with `power`. The idle watcher stays as it is. */
+  cancel(): Promise<{ cancelled: boolean }>;
   /** Turns the idle watcher off and stops a shutdown that is counting down. */
   stayOn(): Promise<PhoneStatus["idle"]>;
+  /** Sleeps or shuts down by itself once WSL has been idle that long. */
+  whenIdle(input: PhoneIdle): Promise<PhoneStatus["idle"]>;
+  /** Without an action it only looks. */
+  lights(action?: RgbAction): Promise<PhoneLights>;
+  space: { read(): PhoneSpace; scan(): PhoneSpace; clean(input: PhoneSpaceClean): PhoneSpace | null };
 }
 
 export const realPc: Pc = {
@@ -66,6 +96,7 @@ export const realPc: Pc = {
       sleep: parseHostSleep(quick.stdout)?.status ?? null,
       idle: idleOf(quick.stdout),
       phone,
+      can: ["idle", "lights", "space", "cancel", "finish"],
     };
   },
   async power(action, force) {
@@ -76,7 +107,13 @@ export const realPc: Pc = {
     const started = (await sh(launchScript(action), 20_000)).stdout.includes("@@STARTED");
     return { ok: started, busy: false, reason: null, error: started ? null : "The PC didn't confirm it started." };
   },
-  async stayOn() {
-    return idleOf((await sh(DISARM_SCRIPT, 20_000)).stdout);
+  async cancel() {
+    const { stdout } = await sh(CANCEL_SCRIPT, 15_000);
+    if (!/^@@(CANCELLED|NOTHING)$/m.test(stdout)) throw new Error("No answer from the cancel script");
+    return { cancelled: stdout.includes("@@CANCELLED") };
   },
+  stayOn: () => changeIdle(DISARM_SCRIPT, false),
+  whenIdle: ({ action, idleMinutes, once }) => changeIdle(buildArmScript({ action, idleMinutes, once, graceSeconds: GRACE_SECONDS }), true),
+  lights,
+  space,
 };

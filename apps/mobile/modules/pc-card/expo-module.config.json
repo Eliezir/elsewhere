@@ -1,4 +1,6 @@
 {
   "platforms": ["android"],
-  "android": {}
+  "android": {
+    "modules": ["dev.elsewhere.card.PcCardModule"]
+  }
 }

@@ -1,5 +1,7 @@
+import { router } from "expo-router";
+import { Check, ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import mascot from "../assets/mascot.png";
@@ -7,6 +9,7 @@ import dawn from "../assets/scenes/dawn.jpg";
 import fog from "../assets/scenes/fog.jpg";
 import night from "../assets/scenes/night.jpg";
 import on from "../assets/scenes/on.jpg";
+import { useBetween } from "./Progress";
 import { color, font, scenes, type Scene } from "./theme";
 
 const pictures = { on, night, fog, dawn };
@@ -17,16 +20,26 @@ export function Text({ kind = "body", style, ...props }: TextProps & { kind?: Ki
 }
 
 /** The full-screen landscape. `lift` moves it up to make room for what is on top. */
-export function Scenery({ scene, lift = 0, dim = false, children }: { scene: Scene; lift?: number; dim?: boolean; children: ReactNode }) {
+export function Scenery({ scene, lift = 0, dim = false, turning, children }: { scene: Scene; lift?: number; dim?: boolean; /** Slowly becomes another scene between two moments. */ turning?: { into: Scene; from: number; to: number } | null; children: ReactNode }) {
   const { width, height } = useWindowDimensions();
   const tall = Math.max(height, width * 2.22);
   return (
     <View style={{ flex: 1, backgroundColor: scenes[scene].base, overflow: "hidden" }}>
       <StatusBar style="light" />
       <Image source={pictures[scene]} resizeMode="cover" fadeDuration={0} accessible={false} style={{ position: "absolute", top: -lift, left: 0, width, height: tall }} />
+      {turning && <Turning {...turning} width={width} height={tall} />}
       {dim && <View style={[StyleSheet.absoluteFill, { backgroundColor: `${scenes[scene].base}99` }]} />}
       {children}
     </View>
+  );
+}
+
+function Turning({ into, from, to, width, height }: { into: Scene; from: number; to: number; width: number; height: number }) {
+  const opacity = useBetween(from, to);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scenes[into].base, opacity }]}>
+      <Image source={pictures[into]} resizeMode="cover" fadeDuration={0} accessible={false} style={{ width, height }} />
+    </Animated.View>
   );
 }
 
@@ -49,6 +62,8 @@ export function RoundButton({ label, icon, onPress }: { label: string; icon: Rea
   );
 }
 
+export const BackButton = () => <RoundButton label="Back" icon={<ChevronLeft size={22} color={color.onDark} />} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />;
+
 /** The state in one or two huge words. */
 export function Headline({ text, detail, live = false }: { text: string; detail?: string; live?: boolean }) {
   const { width } = useWindowDimensions();
@@ -68,18 +83,39 @@ export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.card, style]} />;
 }
 
-export function Row({ first, icon, title, detail, end, dark = false, lines = dark ? 2 : 1 }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode; dark?: boolean; /** Room for the detail before it's cut. */ lines?: number }) {
+export function Row({ first, icon, title, detail, end, dark = false, lines = dark ? 2 : 1, titleLines = 1 }: { first?: boolean; icon?: ReactNode; title: string; detail: string; end?: ReactNode; dark?: boolean; /** Room for the detail before it's cut. */ lines?: number; titleLines?: number }) {
   return (
     <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: dark ? color.edge : color.line }]}>
       {icon}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text kind="strong" numberOfLines={1} style={dark && { color: color.onDark }}>{title}</Text>
+        <Text kind="strong" numberOfLines={titleLines} style={dark && { color: color.onDark }}>{title}</Text>
         <Text kind="small" numberOfLines={lines} style={dark && { color: color.onDarkSoft }}>{detail}</Text>
       </View>
       {end}
     </View>
   );
 }
+
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ paddingHorizontal: 16, gap: 8 }}>
+      <Text kind="strong" accessibilityRole="header" style={{ color: color.onDark, paddingHorizontal: 8 }}>{title}</Text>
+      <Card>{children}</Card>
+    </View>
+  );
+}
+
+export function Press({ role = "button", selected, disabled = false, onPress, children }: { role?: "button" | "radio" | "checkbox"; selected?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
+  return <Pressable accessibilityRole={role} accessibilityState={{ disabled, ...(selected !== undefined && { checked: selected }) }} disabled={disabled} android_ripple={{ color: "#14664c22" }} onPress={onPress}>{children}</Pressable>;
+}
+
+export const Radio = ({ on }: { on: boolean }) => (
+  <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.accent }} />}</View>
+);
+
+export const Tick = ({ on }: { on: boolean }) => (
+  <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, backgroundColor: on ? color.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on && <Check size={15} strokeWidth={3} color={color.card} />}</View>
+);
 
 /** The dark panel at the bottom: what you can do now. */
 export function Dock({ scene, children }: { scene: Scene; children: ReactNode }) {

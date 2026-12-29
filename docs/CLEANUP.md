@@ -38,6 +38,12 @@ The app decides what can be deleted. Claude's advice can only make it more caref
 - Files git ignores, such as `.env`, are listed first. If they change after the scan, you have to scan again.
 - A worktree is removed with `git worktree remove`. Its branch stays in the main checkout, with any commits you haven't pushed.
 
+## From the Android app
+
+**Free up space** scans WSL only and offers package caches, dependencies and build files, with the same rules and the same check right before deleting. It can't delete whole projects, set routines or ask Claude.
+
+The work runs on the PC, so it continues if you close the app. If the list changed since you ticked it, nothing is deleted and the app shows the new list.
+
 ## Routines
 
 Off by default, set per computer, and run by Elsewhere while it is open and the computer is reachable. They never wake a PC. The first run is one full period after you turn a routine on.

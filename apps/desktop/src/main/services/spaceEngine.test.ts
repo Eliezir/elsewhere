@@ -113,6 +113,23 @@ describe("space engine", { timeout: 60_000 }, () => {
     expect(existsSync(join(path, "node_modules"))).toBe(true);
   });
 
+  it("leaves a project alone when something starts in it while the others are cleared", async () => {
+    const [first, last] = [project("queue-a"), project("queue-z")];
+    const names = ["queue-a", "queue-b", "queue-c", "queue-d", "queue-e", "queue-z"];
+    names.slice(1, -1).forEach((name) => project(name));
+    const data = await scan();
+    const { spawn } = await import("node:child_process");
+    const child = spawn("sh", ["-c", 'while [ -e "$FIRST/node_modules" ]; do :; done; cd "$LAST" && exec sleep 30'], { cwd: "/", env: { ...process.env, FIRST: first, LAST: last } });
+    try {
+      const results = await clean(...names.map((name) => partsOf(find(data, name))));
+      expect(results[0]).toMatchObject({ state: "cleaned" });
+      expect(results.at(-1)).toMatchObject({ state: "skipped", reason: "In use by sleep" });
+    } finally {
+      child.kill();
+    }
+    expect(existsSync(join(last, "node_modules"))).toBe(true);
+  });
+
   it("refuses to remove a project that holds work found nowhere else", async () => {
     write(join(project("changed"), "new.txt"));
     const stashed = project("stashed");
