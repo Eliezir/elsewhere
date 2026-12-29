@@ -77,7 +77,7 @@ Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
 
 ## Send an update
 
-The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update when it opens, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
+The installed app gets new screens, words and pictures by itself, through Expo's update service (project `elsewhere`). It looks for an update each time you open it, and changes to it when you leave the app or the next time it starts. Settings shows the version and can look right away.
 
 From `apps/mobile`, signed in to Expo or with `EXPO_TOKEN` set:
 
