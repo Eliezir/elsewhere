@@ -131,6 +131,7 @@ export function registerIpc(actions: IpcActions) {
   });
   ipcMain.handle(IPC.linkStatus, () => getLinkStatus());
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
+  ipcMain.handle(IPC.appVersion, () => app.getVersion());
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));

@@ -100,7 +100,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     holdManual();
     const modeAt = modeGeneration;
     return rgb.apply(action, () => allowed() && cachedMode === "work" && modeAt === modeGeneration);
-  });
+  }, undefined, () => rgb.get().lastRequest);
   const manualOverride = () => overrideGeneration !== null && overrideGeneration === detector.read().awayGeneration;
   function observe(): RgbObservation {
     const { home, awayGeneration } = detector.read();

@@ -2,12 +2,16 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { request as requestHttps } from "node:https";
 import { performance } from "node:perf_hooks";
-import { RGB_RELAY_PORT, type RgbAction, type RgbPhoneLights, type RgbPresence, type RgbRemoteOperation, type RgbResult } from "@vmc/shared/rgb";
+import { RGB_RELAY_PORT, rgbLast, type RgbAction, type RgbPhoneLights, type RgbPresence, type RgbRemoteOperation, type RgbResult } from "@vmc/shared/rgb";
 
 const LOCATION = "/elsewhere-rgb/v1/";
 const SESSION_FRESH_MS = 45_000;
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 const makeCode = () => randomBytes(32).toString("base64url");
+/** The lights part of an answer. An older PC doesn't send it. */
+export function answeredLights(body: unknown): Pick<RelayResponse, "last"> {
+  return body && typeof body === "object" && "last" in body ? { last: rgbLast(body.last) } : {};
+}
 /** The phone's requests, relayed by the server in WSL. */
 const PHONE = "phone/";
 const OPERATIONS = ["connect", "heartbeat", "disconnect", "off", "restore"] as const;
@@ -23,7 +27,7 @@ function matches(left: string, right: string): boolean {
   return left.length === 43 && right.length === 43 && CODE.test(left) && CODE.test(right) && timingSafeEqual(Buffer.from(left), Buffer.from(right));
 }
 
-type RelayResponse = { code: 200 | 403 | 409; session?: string };
+export type RelayResponse = { code: 200 | 403 | 409; session?: string; last?: RgbAction | null };
 export type RelayRequest = (operation: RgbRemoteOperation, token: string, session: string) => Promise<RelayResponse>;
 
 export function createRgbSession(now = () => performance.now(), key = makeCode) {
@@ -62,7 +66,7 @@ export function createRgbSession(now = () => performance.now(), key = makeCode) 
   return { connect, touch, invalidate, presence, revision: () => revision };
 }
 
-export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean) => Promise<RgbResult>, port = RGB_RELAY_PORT) {
+export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean) => Promise<RgbResult>, port = RGB_RELAY_PORT, last: () => RgbAction | null = () => null) {
   const session = createRgbSession();
   let server: Server | null = null;
   let listening: Promise<boolean> | null = null;
@@ -101,7 +105,7 @@ export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean
       return;
     }
     if (op === "connect") {
-      send(res, 200, { session: session.connect() });
+      send(res, 200, { session: session.connect(), last: last() });
       return;
     }
     const id = req.headers["x-elsewhere-rgb-session"];
@@ -110,13 +114,13 @@ export function createRgbRelay(apply: (action: RgbAction, allowed: () => boolean
       return;
     }
     if (op === "disconnect" || op === "heartbeat") {
-      send(res, 200);
+      send(res, 200, { last: last() });
       return;
     }
     const boundToken = token;
     const revision = session.revision();
     const outcome = await apply(op, () => token === boundToken && session.revision() === revision && session.presence() === "connected");
-    send(res, outcome.status === "requested" ? 200 : 409);
+    send(res, outcome.status === "requested" ? 200 : 409, { last: last() });
   }
   function listen(): Promise<boolean> {
     if (server) return Promise.resolve(true);
@@ -198,15 +202,15 @@ export async function requestRgb(origin: URL, token: string, operation: RgbRemot
       response.on("error", () => resolve({ code: 409 }));
       response.on("aborted", () => resolve({ code: 409 }));
       response.on("end", () => {
-        if (operation !== "connect") { resolve({ code: 200 }); return; }
         try {
           const decoded: unknown = JSON.parse(data);
+          if (operation !== "connect") { resolve({ code: 200, ...answeredLights(decoded) }); return; }
           if (decoded && typeof decoded === "object" && "session" in decoded && typeof decoded.session === "string" && CODE.test(decoded.session)) {
-            resolve({ code: 200, session: decoded.session });
+            resolve({ code: 200, session: decoded.session, ...answeredLights(decoded) });
             return;
           }
         } catch { /* Only accept the documented result. */ }
-        resolve({ code: 409 });
+        resolve({ code: operation === "connect" ? 409 : 200 });
       });
     });
     const deadline = setTimeout(() => req.destroy(), 5_000);

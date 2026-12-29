@@ -4,13 +4,14 @@ import type { MacHomePresence, RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResu
 import { Rainbow } from "lucide-react";
 import { Button, FIELD, SwitchControl, TextField } from "@/components/controls";
 import { ExpandableRow, PanelHeading, StatusBadge, useBackgroundAction, type BadgeTone } from "@/components/ExpandableRow";
+import { LightsSwitch } from "@/components/LightsSwitch";
 import { Pill, Tile } from "@/components/Tile";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar, SkeletonGroup, SkeletonRow } from "@/components/ui/Skeleton";
 import type { ActionOutcome } from "@/lib/useAction";
 
 const KEY = ["local-pc-rgb"];
-const ROLES: Array<[RgbAction, string]> = [["off", "Lights off profile"], ["restore", "Restore profile"]];
+const ROLES: Array<[RgbAction, string]> = [["off", "Lights off profile"], ["restore", "Lights on profile"]];
 const STATUS: Record<RgbResult["status"], string> = {
   updated: "Saved on this PC.",
   cancelled: "",
@@ -36,7 +37,7 @@ const SERVER_BADGE: Record<RgbServerState, [BadgeTone, string]> = {
 const UNAVAILABLE = "Lighting controls are unavailable.";
 
 function useRgbStatus() {
-  return useQuery({ queryKey: KEY, queryFn: () => window.api.getRgbStatus(), retry: false });
+  return useQuery({ queryKey: KEY, queryFn: () => window.api.getRgbStatus(), refetchInterval: 15_000, retry: false });
 }
 
 function rgbOutcome(result: RgbResult, success?: string): ActionOutcome | string | undefined {
@@ -69,7 +70,7 @@ export function RgbRow() {
   ) : state.server === "unsupported" ? (
     "Update OpenRGB to load profiles from Elsewhere."
   ) : state.configured ? (
-    `OpenRGB ready. Lights off: ${state.selected.off ?? "–"} · Restore: ${state.selected.restore ?? "–"}`
+    `OpenRGB ready. Off: ${state.selected.off ?? "–"} · On: ${state.selected.restore ?? "–"}`
   ) : (
     "Pick two OpenRGB profiles to control the lights."
   );
@@ -80,7 +81,7 @@ export function RgbRow() {
   );
 }
 
-type RgbKey = "choose" | "off" | "restore" | "refresh" | "clear";
+type RgbKey = "choose" | "lights" | "refresh" | "clear";
 
 function RgbPanel() {
   const client = useQueryClient();
@@ -101,16 +102,12 @@ function RgbPanel() {
     loadingMessage: "Saving the profile choice…",
     resolve: (result: RgbResult) => rgbOutcome(result),
   });
-  const off = useBackgroundAction(() => send(window.api.applyRgb("off")), {
+  const lights = useBackgroundAction((action: RgbAction) => send(window.api.applyRgb(action)), {
     ...common,
-    loadingMessage: "Asking OpenRGB to turn the lights off…",
-    resolve: (result: RgbResult) => rgbOutcome(result, result.state.selected.off ? `OpenRGB loaded "${result.state.selected.off}". Check the lights to confirm.` : undefined),
-  });
-  const restore = useBackgroundAction(() => send(window.api.applyRgb("restore")), {
-    ...common,
-    loadingMessage: "Asking OpenRGB to restore the lights…",
-    resolve: (result: RgbResult) =>
-      rgbOutcome(result, result.state.selected.restore ? `OpenRGB loaded "${result.state.selected.restore}". Check the lights to confirm.` : undefined),
+    resolve: (result: RgbResult) => {
+      const profile = result.state.lastRequest && result.state.selected[result.state.lastRequest];
+      return rgbOutcome(result, profile ? `OpenRGB loaded "${profile}". Check the lights to confirm.` : undefined);
+    },
   });
   const clear = useBackgroundAction(() => send(window.api.clearRgb()), {
     ...common,
@@ -131,7 +128,7 @@ function RgbPanel() {
           : { state: "warning", message: SERVER[status.server] || UNAVAILABLE },
     },
   );
-  const actions = { choose, off, restore, refresh, clear };
+  const actions = { choose, lights, refresh, clear };
   const busy = Object.values(actions).some((action) => action.busy);
   const shown = actions[last];
 
@@ -148,8 +145,14 @@ function RgbPanel() {
   const [badgeTone, badgeLabel] = state ? SERVER_BADGE[state.server] : (["warning", "Unavailable"] as const);
   return (
     <div className="flex flex-col gap-3">
+      <LightsSwitch
+        last={state?.lastRequest ?? null}
+        note={ready ? undefined : "Pick both profiles below first"}
+        disabled={!ready || (busy && !lights.busy)}
+        onSwitch={(action) => { setLast("lights"); return lights.run(action); }}
+      />
       <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Save a Lights Off profile and your normal profile in OpenRGB, then pick them here. Elsewhere asks OpenRGB on this PC to load them, and never changes the profiles.
+        Save one profile with the lights off and your normal one in OpenRGB, then pick them here. Elsewhere asks OpenRGB on this PC to load them, and never changes the profiles.
       </p>
       <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[var(--hairline)] px-3 py-2.5">
         <div className="min-w-0">
@@ -189,12 +192,6 @@ function RgbPanel() {
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" state={off.buttonState} loadingLabel="Turning off…" successLabel="Lights off" disabled={!ready || (busy && !off.busy)} onClick={() => { setLast("off"); void off.run(); }}>
-          Lights Off
-        </Button>
-        <Button size="sm" variant="outline" state={restore.buttonState} loadingLabel="Restoring…" successLabel="Restored" disabled={!ready || (busy && !restore.busy)} onClick={() => { setLast("restore"); void restore.run(); }}>
-          Restore
-        </Button>
         <Button size="sm" variant="ghost" state={clear.buttonState} loadingLabel="Clearing…" successLabel="Cleared" disabled={busy && !clear.busy} onClick={() => { setLast("clear"); void clear.run(); }}>
           Clear setup
         </Button>

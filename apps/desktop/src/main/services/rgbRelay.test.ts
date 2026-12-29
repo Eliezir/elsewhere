@@ -8,7 +8,7 @@ const state = { supported: true, server: "ready" as const, profiles: ["off", "on
 const makeApply = () => vi.fn<(action: RgbAction, allow: () => boolean) => Promise<RgbResult>>(async (...[, allow]) => ({ status: allow() ? "requested" : "cancelled", state }));
 
 function post(port: number, action: string, code: string, session = "", origin?: string) {
-  return new Promise<{ code: number; session?: string }>((resolve, reject) => {
+  return new Promise<{ code: number; session?: string; last?: RgbAction | null }>((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path: "/elsewhere-rgb/v1/" + action, method: "POST",
       headers: { authorization: "Bearer " + code, "x-elsewhere-rgb-session": session, "content-length": "0", ...(origin ? { origin } : {}) },
     }, (res) => {
@@ -89,6 +89,25 @@ describe("paired RGB over the loopback listener", () => {
       expect(relay.address()).toBeNull();
     } finally {
       relay.close();
+    }
+  });
+
+  it("tells the paired Mac how the lights are with every answer", async () => {
+    let last: RgbAction | null = null;
+    const relay = createRgbRelay(async (action) => { last = action; return { status: "requested", state }; }, 0, () => last);
+    try {
+      await relay.start();
+      const address = relay.address();
+      const code = relay.getCode();
+      if (!address || typeof address === "string" || !code) throw new Error("Relay startup failed");
+      const { session, ...hello } = await post(address.port, "connect", code);
+      expect(hello).toEqual({ code: 200, last: null });
+      expect(await post(address.port, "off", code, session)).toEqual({ code: 200, last: "off" });
+      last = "restore";
+      expect(await post(address.port, "heartbeat", code, session)).toEqual({ code: 200, last: "restore" });
+      expect(await post(address.port, "off", code, "x".repeat(43))).toEqual({ code: 409 });
+    } finally {
+      relay.stop();
     }
   });
 

@@ -27,6 +27,8 @@ describe("lighting over SSH", () => {
     expect(interpretRgbSsh(ok(`{"session":"${session}"}\n@@CODE 200\n@@RGB done\n`), "connect")).toEqual({ code: 200, session });
     expect(interpretRgbSsh(ok("{}\n@@CODE 200\n@@RGB done\n"), "connect")).toEqual({ code: 409 });
     expect(interpretRgbSsh(ok("{}\n@@CODE 200\n"), "heartbeat")).toEqual({ code: 200 });
+    expect(interpretRgbSsh(ok(`{"last":"off"}\n@@CODE 200\n`), "heartbeat")).toEqual({ code: 200, last: "off" });
+    expect(interpretRgbSsh(ok(`{"last":"disco"}\n@@CODE 200\n`), "off")).toEqual({ code: 200, last: null });
     expect(interpretRgbSsh(ok("{}\n@@CODE 403\n"), "off")).toEqual({ code: 403 });
     expect(interpretRgbSsh(ok("@@CODE 000\n"), "off")).toEqual({ code: 409 });
     expect(interpretRgbSsh(ok("@@RGB no-windows\n"), "off")).toEqual({ code: 409 });
