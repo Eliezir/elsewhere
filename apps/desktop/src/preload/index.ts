@@ -14,6 +14,7 @@ const api: Api = {
       ipcRenderer.removeListener(IPC.linkChanged, handler);
     };
   },
+  getAppVersion: () => ipcRenderer.invoke(IPC.appVersion),
   setAppPrefs: (input) => ipcRenderer.invoke(IPC.appPrefs, input),
   setForwardConfig: (input) => ipcRenderer.invoke(IPC.forwardConfig, input),
   npmMaintenanceEnabled: () => ipcRenderer.invoke(IPC.npmMaintenanceEnabled),

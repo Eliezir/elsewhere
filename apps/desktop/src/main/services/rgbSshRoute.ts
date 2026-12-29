@@ -1,10 +1,10 @@
 import { RGB_RELAY_PORT, type RgbRemoteOperation } from "@vmc/shared/rgb";
 import { VmTargetSchema, type VmTarget } from "@vmc/shared";
+import { answeredLights, type RelayResponse } from "./rgbRelay";
 import { runSsh, type SshResult } from "./ssh";
 
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 const OPERATIONS: readonly RgbRemoteOperation[] = ["connect", "heartbeat", "disconnect", "off", "restore"];
-type RelayResponse = { code: 200 | 403 | 409; session?: string };
 
 /** An SSH route to the selected Windows PC, written as a URL so the client can compare routes. */
 export function sshRoute(target: VmTarget): URL | null {
@@ -45,15 +45,15 @@ export function interpretRgbSsh(result: SshResult, operation: RgbRemoteOperation
   const status = lines.map((line) => /^@@CODE (\d{3})$/.exec(line)?.[1]).find(Boolean);
   if (status === "403") return { code: 403 };
   if (status !== "200") return { code: 409 };
-  if (operation !== "connect") return { code: 200 };
   const body = lines.slice(0, lines.findIndex((line) => line.startsWith("@@CODE "))).join("\n").trim();
   try {
     const decoded: unknown = JSON.parse(body);
+    if (operation !== "connect") return { code: 200, ...answeredLights(decoded) };
     if (decoded && typeof decoded === "object" && "session" in decoded && typeof decoded.session === "string" && CODE.test(decoded.session)) {
-      return { code: 200, session: decoded.session };
+      return { code: 200, session: decoded.session, ...answeredLights(decoded) };
     }
   } catch { /* Only accept the documented result. */ }
-  return { code: 409 };
+  return { code: operation === "connect" ? 409 : 200 };
 }
 
 export async function requestRgbOverSsh(route: URL, token: string, operation: RgbRemoteOperation, session = "", probe = runSsh): Promise<RelayResponse> {

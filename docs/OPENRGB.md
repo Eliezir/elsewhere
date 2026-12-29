@@ -3,8 +3,9 @@
 On Windows, go to Settings → PC lighting. Save two profiles in OpenRGB: one
 that turns off the lights and your normal look to restore them. Elsewhere reads
 the profile list from OpenRGB's own SDK server on `127.0.0.1:6742`; pick the
-**Lights off profile** and the **Restore profile** from the lists, then use
-**Lights Off** or **Restore**. The two must be different. The names are saved on
+**Lights off profile** and the **Lights on profile** from the lists, then use
+the **Lights** switch. OpenRGB can't report how the lights are, so the switch
+shows the last request, also when it came from the Mac or the phone. The two must be different. The names are saved on
 the PC and checked against OpenRGB again every time a profile is loaded, so a
 renamed or deleted profile is reported instead of loading something else.
 Clearing setup cancels new requests without changing the last lighting state.

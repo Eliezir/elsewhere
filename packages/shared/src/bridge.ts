@@ -50,6 +50,7 @@ export const IPC = {
   tailscaleDisconnect: "tailscale:disconnect",
   forwardConfig: "vm:forward-config",
   appPrefs: "app:prefs",
+  appVersion: "app:version",
   linkStatus: "vm:link-status",
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
@@ -170,6 +171,8 @@ export interface Api {
   armShutdown(input: ShutdownArm): Promise<ShutdownStatus>;
   disarmShutdown(input: ShutdownTarget): Promise<ShutdownStatus>;
   openMainWindow(section?: string): Promise<void>;
+  /** The version of the running app. */
+  getAppVersion(): Promise<string>;
   /** Fits the menu bar window to its content. */
   setPopoverHeight(height: number): Promise<void>;
   onNavigate(listener: (section: string) => void): () => void;

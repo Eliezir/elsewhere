@@ -72,6 +72,15 @@ describe.runIf(process.platform === "linux")("cancelling a shutdown", () => {
     pc.done();
   }, 10_000);
 
+  it("works in the instant the shutdown is starting", async () => {
+    const pc = pretendWindows();
+    pc.run(`(sleep 0.4; ${launchScript("shutdown")}) >/dev/null 2>&1 &\n`);
+    expect(pc.run(CANCEL_SCRIPT)).toContain("@@CANCELLED");
+    await wait(4_000);
+    expect(existsSync(pc.pending)).toBe(false);
+    pc.done();
+  }, 10_000);
+
   it("works while Windows warns, and says when there was nothing to stop", async () => {
     const pc = pretendWindows();
     pc.run(launchScript("restart"));

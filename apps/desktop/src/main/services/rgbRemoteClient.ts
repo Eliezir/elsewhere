@@ -16,11 +16,12 @@ export function createRgbRemoteClient(post = requestRgb) {
   let timer: ReturnType<typeof setInterval> | undefined;
   let pulseRunning = false;
   let actionAt: number | null = null;
-  let state: Omit<RgbRemoteClientStatus, "canReconnect"> = {
+  let last: RgbAction | null = null;
+  let state: Omit<RgbRemoteClientStatus, "canReconnect" | "last"> = {
     connection: "disconnected", reason: "Pair with the Windows PC to send lighting requests.",
   };
 
-  const status = (): RgbRemoteClientStatus => ({ ...state, canReconnect: pair !== null });
+  const status = (): RgbRemoteClientStatus => ({ ...state, canReconnect: pair !== null, last });
   async function safePost(...args: Parameters<typeof requestRgb>) {
     try {
       return await post(...args);
@@ -44,9 +45,10 @@ export function createRgbRemoteClient(post = requestRgb) {
       if (active !== current || epoch !== at) return;
       if (reply.code !== 200) {
         state = { connection: "unverified", reason: "Windows has not confirmed the connection. Reconnect if this continues." };
-      } else if (state.connection !== "connected") {
-        state = { connection: "connected", reason: "Secure Windows connection confirmed." };
+        return;
       }
+      if (reply.last !== undefined) last = reply.last;
+      if (state.connection !== "connected") state = { connection: "connected", reason: "Secure Windows connection confirmed." };
     } finally {
       pulseRunning = false;
     }
@@ -85,6 +87,7 @@ export function createRgbRemoteClient(post = requestRgb) {
       if (epoch !== at) return at < abandonedBeforeEpoch ? false : endSession(session);
       pair = next;
       active = session;
+      if (reply.last !== undefined) last = reply.last;
       state = { connection: "connected", reason: "Secure Windows connection confirmed." };
       timer = setInterval(() => void heartbeat(), HEARTBEAT_MS);
       return true;
@@ -103,6 +106,7 @@ export function createRgbRemoteClient(post = requestRgb) {
     stopPulse();
     pair = null;
     active = null;
+    last = null;
     state = { connection: "disconnected", reason: "Pair lighting separately for the selected Windows PC." };
   }
 
@@ -146,7 +150,11 @@ export function createRgbRemoteClient(post = requestRgb) {
     actionAt = at;
     try {
       const reply = await safePost(live.origin, live.code, action, live.session);
-      if (active === live) state = { ...state, reason: reply.code === 200
+      if (active !== live) return status();
+      // An older PC doesn't say how the lights are, so its yes is the answer.
+      if (reply.last !== undefined) last = reply.last;
+      else if (reply.code === 200) last = action;
+      state = { ...state, reason: reply.code === 200
         ? "OpenRGB finished the request. Check the lights to confirm."
         : "Windows held the request. Verify Work Mode, pairing and the saved profiles." };
       return status();
@@ -174,7 +182,7 @@ export function createRgbRemoteClient(post = requestRgb) {
 }
 
 const PROFILE_MISMATCH: RgbRemoteClientStatus = {
-  connection: "unverified", canReconnect: false, reason: "Select and configure this Windows PC before pairing its lighting.",
+  connection: "unverified", canReconnect: false, last: null, reason: "Select and configure this Windows PC before pairing its lighting.",
 };
 
 export function scopeRgbRemoteClient(

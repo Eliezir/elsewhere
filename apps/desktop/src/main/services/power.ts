@@ -26,10 +26,10 @@ echo "@@STARTED"
 /** Stops a shutdown or restart that hasn't happened yet: before Windows heard of it, or while it warns. */
 export const CANCEL_SCRIPT = `off() { ${SHUTDOWN} /a >/dev/null 2>&1; }
 stopped=1
-pkill -f '^sh -c ${WAITING}' && stopped=0
-off && stopped=0
-# Between the two, Windows may be hearing of it right now.
-[ "$stopped" = 0 ] || { sleep 1; off && stopped=0; }
+stop() { pkill -f '^sh -c ${WAITING}' && stopped=0; off && stopped=0; }
+stop
+# It may be starting, or Windows may be hearing of it, right now.
+[ "$stopped" = 0 ] || { sleep 1; stop; }
 if [ "$stopped" = 0 ]; then echo "@@CANCELLED"; else echo "@@NOTHING"; fi
 `;
 

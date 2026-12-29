@@ -169,3 +169,27 @@ it("does not report an abandoned old-PC handshake as an unconfirmed disconnect",
   stale.resolve({ code: 409 });
   await oldPairing;
 });
+
+it("shows the lights as the PC last reported them, also when the phone switched them", async () => {
+  vi.useFakeTimers();
+  const post = vi.fn<typeof requestRgb>().mockResolvedValueOnce({ ...connected, last: "restore" })
+    .mockResolvedValueOnce({ code: 200, last: "off" }).mockResolvedValueOnce({ code: 409 }).mockResolvedValue({ code: 200, last: "restore" });
+  const client = createRgbRemoteClient(post);
+  expect(client.status().last).toBeNull();
+  expect((await client.connect(target)).last).toBe("restore");
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(client.status().last).toBe("off");
+  // Windows refused it, so the lights are still off.
+  expect((await client.action("restore")).last).toBe("off");
+  expect((await client.action("restore")).last).toBe("restore");
+  client.forgetForProfileChange();
+  expect(client.status().last).toBeNull();
+});
+
+it("trusts its own accepted request when an older PC doesn't report the lights", async () => {
+  const post = vi.fn<typeof requestRgb>().mockResolvedValueOnce(connected).mockResolvedValue(ok);
+  const client = createRgbRemoteClient(post);
+  expect((await client.connect(target)).last).toBeNull();
+  expect((await client.action("off")).last).toBe("off");
+  await client.disconnect();
+});

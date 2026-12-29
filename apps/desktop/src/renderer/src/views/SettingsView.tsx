@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { EASE_OUT } from "@/lib/motion";
 import type { NotificationTestResult, TailscaleControlResult, VmSnapshot } from "@vmc/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Slider } from "@base-ui/react/slider";
 import {
   AppWindow,
@@ -489,6 +489,12 @@ function AppearanceTab() {
 
 // ---------------------------------------------------------------------------------------------
 
+/** Under every tab, so nobody has to look for it. A build made outside a release has no version number. */
+function AppVersion() {
+  const { data: version } = useQuery({ queryKey: ["app-version"], queryFn: () => window.api.getAppVersion(), staleTime: Infinity });
+  return <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-secondary)] select-text">{version && (version === "0.0.0" ? "Elsewhere, development build" : `Elsewhere ${version}`)}</p>;
+}
+
 /** Brings a tab's content in from the side it was picked on (TabsContent fades it). */
 function TabSlide({ direction, children }: { direction: number; children: ReactNode }) {
   const reduce = useReducedMotion();
@@ -527,6 +533,7 @@ export function SettingsView() {
           <TabSlide direction={direction}><AppearanceTab /></TabSlide>
         </TabsContent>
       </Tabs>
+      <AppVersion />
     </div>
   );
 }

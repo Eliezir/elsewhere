@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   RGB_RELAY_PORT,
   rgbPcProfileKey,
+  type RgbAction,
   type RgbRelayRequest,
   type RgbRelayStatus,
   type RgbRemoteClientRequest,
@@ -11,6 +12,7 @@ import {
 import { Rainbow, RadioTower } from "lucide-react";
 import { Button, Segmented, TextField } from "@/components/controls";
 import { ExpandableRow, StatusBadge, useBackgroundAction } from "@/components/ExpandableRow";
+import { LightsSwitch } from "@/components/LightsSwitch";
 import { Pill, Tile } from "@/components/Tile";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar } from "@/components/ui/Skeleton";
@@ -174,7 +176,7 @@ function SelectedRgbRow({ profileKey, name }: { profileKey: string; name: string
   ) : !pairing ? (
     <SkeletonBar width={220} height={9} className="mt-1" />
   ) : paired ? (
-    `Paired with ${name}. Lights off and restore load its OpenRGB profiles.`
+    `Paired with ${name}. The switch loads its OpenRGB profiles.`
   ) : (
     `Not paired. Pair with ${name} to control its OpenRGB lighting.`
   );
@@ -191,7 +193,7 @@ function SelectedRgbRow({ profileKey, name }: { profileKey: string; name: string
   );
 }
 
-type RemoteKey = "connect" | "forget" | "off" | "restore";
+type RemoteKey = "connect" | "forget" | "lights";
 
 const UNAVAILABLE = "Remote lighting is unavailable.";
 
@@ -223,9 +225,8 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
   const common = { toastTitle: "Lighting", reject: () => UNAVAILABLE };
   const connect = useBackgroundAction(send, { ...common, loadingMessage: "Pairing with Windows…", resolve: pairOutcome });
   const forget = useBackgroundAction(() => send({ type: "forget" }), { ...common, resolve: () => "Pairing forgotten on this Mac." });
-  const off = useBackgroundAction(() => send({ type: "off" }), { ...common, loadingMessage: "Asking the PC to turn the lights off…", resolve: lightsOutcome });
-  const restore = useBackgroundAction(() => send({ type: "restore" }), { ...common, loadingMessage: "Asking the PC to restore the lights…", resolve: lightsOutcome });
-  const actions = { connect, forget, off, restore };
+  const lights = useBackgroundAction((type: RgbAction) => send({ type }), { ...common, resolve: lightsOutcome });
+  const actions = { connect, forget, lights };
   const busy = Object.values(actions).some((action) => action.busy);
   const shown = actions[last];
   const others = (self: { busy: boolean }) => busy && !self.busy;
@@ -283,14 +284,9 @@ function RemotePanel({ profileKey }: { profileKey: string }) {
           </div>
         </form>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" state={off.buttonState} loadingLabel="Turning off…" successLabel="Lights off" disabled={others(off)} onClick={() => { setLast("off"); void off.run(); }}>
-            Lights Off
-          </Button>
-          <Button size="sm" variant="outline" state={restore.buttonState} loadingLabel="Restoring…" successLabel="Restored" disabled={others(restore)} onClick={() => { setLast("restore"); void restore.run(); }}>
-            Restore
-          </Button>
-          <Button size="sm" variant="ghost" state={forget.buttonState} loadingLabel="Forgetting…" successLabel="Forgotten" disabled={others(forget)} onClick={() => { setLast("forget"); void forget.run(); }}>
+        <div className="flex flex-col items-stretch gap-3">
+          <LightsSwitch last={pairing?.last ?? null} disabled={others(lights)} onSwitch={(action) => { setLast("lights"); return lights.run(action); }} />
+          <Button size="sm" variant="ghost" className="self-start" state={forget.buttonState} loadingLabel="Forgetting…" successLabel="Forgotten" disabled={others(forget)} onClick={() => { setLast("forget"); void forget.run(); }}>
             Forget pairing
           </Button>
         </div>

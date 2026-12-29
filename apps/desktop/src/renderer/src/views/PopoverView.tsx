@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { DevPreviewCandidate } from "@vmc/shared";
+import type { RgbAction } from "@vmc/shared/rgb";
 import { ChevronDown, ChevronRight, ExternalLink, HardDrive, Keyboard, Lightbulb, LoaderCircle, Power, RefreshCw, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
 import { FinishShutdown } from "@/components/FinishShutdown";
+import { LightsSwitch } from "@/components/LightsSwitch";
 import { PopoverGamingMode } from "@/components/PopoverGamingMode";
 import { PowerControls } from "@/components/PowerControls";
 import { useProjectsModel, type ProjectsModel } from "@/components/projects/model";
@@ -120,25 +122,21 @@ function KeyboardRow({ name }: { name: string }) {
 function LightsRow({ profileKey }: { profileKey: string }) {
   const client = useQueryClient();
   const { pairing, paired } = useRemoteStatus(profileKey);
-  const send = (type: "off" | "restore") => async () => {
+  const lights = useAction(async (type: RgbAction) => {
     const result = await window.api.controlRgbRemote(profileKey, { type });
     client.setQueryData([...CLIENT_KEY, profileKey], result);
     return result;
-  };
-  const off = useAction(send("off"), { resolve: lightsOutcome });
-  const restore = useAction(send("restore"), { resolve: lightsOutcome });
+  }, { resolve: lightsOutcome });
   return (
     <div>
-      <div className="tray-row">
-        <Lightbulb size={17} aria-hidden />
-        <RowText title="Lights" detail={!pairing ? "Checking…" : paired ? "OpenRGB on the PC" : "Not paired yet"} />
-        {pairing && !paired ? <Button size="sm" variant="outline" onClick={() => open("settings")}>Pair</Button> : <span className="flex gap-1.5">
-          <Button size="sm" variant="outline" state={off.buttonState} successLabel="Off" disabled={!paired || restore.busy} onClick={() => void off.run()}>Off</Button>
-          <Button size="sm" variant="outline" state={restore.buttonState} successLabel="On" disabled={!paired || off.busy} onClick={() => void restore.run()}>On</Button>
-        </span>}
-      </div>
-      <Problem action={off} />
-      <Problem action={restore} />
+      {pairing && !paired ? (
+        <div className="tray-row">
+          <Lightbulb size={17} aria-hidden />
+          <RowText title="Lights" detail="Not paired yet" />
+          <Button size="sm" variant="outline" onClick={() => open("settings")}>Pair</Button>
+        </div>
+      ) : <LightsSwitch tray last={pairing?.last ?? null} note={pairing ? undefined : "Checking…"} disabled={!paired} onSwitch={lights.run} />}
+      <Problem action={lights} />
     </div>
   );
 }

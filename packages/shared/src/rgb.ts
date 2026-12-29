@@ -28,6 +28,11 @@ export interface RgbPhoneLights {
   last: RgbAction | null;
 }
 
+/** The last request the PC took, or null when it hasn't had one since Elsewhere started or doesn't say. */
+export function rgbLast(value: unknown): RgbAction | null {
+  return RGB_ACTIONS.find((action) => action === value) ?? null;
+}
+
 export const RGB_RELAY_PORT = 43771;
 export type RgbPresence = "unknown" | "connected" | "disconnected";
 export type RgbRemoteOperation = "connect" | "heartbeat" | "disconnect" | RgbAction;
@@ -74,4 +79,6 @@ export interface RgbRemoteClientStatus {
   connection: "disconnected" | "connected" | "unverified";
   canReconnect: boolean;
   reason: string;
+  /** The last lights request this Mac knows of. The PC sends it with every answer, so it also covers the phone and the PC itself. */
+  last: RgbAction | null;
 }
