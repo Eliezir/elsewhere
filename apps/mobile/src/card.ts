@@ -69,7 +69,7 @@ export function cardOf(state: State, memory: Memory, at: number, canWake: boolea
   }
   if (state === "restarting") return { card: { ...plain(TITLES.restart(name), "Waiting for it to come back"), progress: "busy", expiresIn: EXPIRES_MS } };
   if (state === "waking") return { card: { ...plain(`Waking ${name}`, "Waiting for it to answer"), progress: "busy", expiresIn: EXPIRES_MS } };
-  if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : "It was set to shut down when everything finished"), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
+  if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : "When everything finished"), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
   if (state !== "on") {
     const woke = state !== "not-woken";
     return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 2 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };

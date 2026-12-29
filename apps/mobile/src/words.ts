@@ -60,7 +60,8 @@ export const windowsSleep = (sleep: PhoneStatus["sleep"]): string | null => (sle
 export const finishes = (idle: PhoneStatus["idle"]): boolean => idle.state !== "off" && idle.once === true;
 
 /** Why it's still on. */
-export function waitsText({ waitsFor, idleMinutes, idleForMinutes }: PhoneStatus["idle"]): string {
+export function waitsText({ state, waitsFor, idleMinutes, idleForMinutes }: PhoneStatus["idle"]): string {
+  if (state === "counting-down") return "Shutting down in a moment";
   if (waitsFor) return { agent: "Waiting for an agent to finish", build: "Waiting for a build or test", load: "Waiting for WSL to go quiet" }[waitsFor];
   return `Nothing is running. About ${Math.max(1, (idleMinutes ?? 0) - (idleForMinutes ?? 0))} min left`;
 }

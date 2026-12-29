@@ -30,7 +30,7 @@ it("says it will shut down when everything finishes, and that it did", () => {
   expect(show("on", { finish: true, lights: true })).toMatchObject({ category: "pc_finish_lights", card: { buttons: ["Sleep", "Keep it on", "Lights"] } });
   expect(show("on", { lights: true })).toMatchObject({ category: "pc_on_lights", card: { buttons: ["Sleep", "Shut down", "Lights"] } });
   expect(questionCard("shutdown", null, { ...memory, canFinish: true }, picture)).toMatchObject({ category: "pc_ask_shutdown_finish", card: { buttons: ["Shut down", "When finished", "Cancel"] } });
-  expect(show("off", { finish: true }).card).toMatchObject({ title: "PC is off", text: "It was set to shut down when everything finished", buttons: ["Turn on"] });
+  expect(show("off", { finish: true }).card).toMatchObject({ title: "PC is off", text: "When everything finished", buttons: ["Turn on"] });
 });
 
 it("counts down with a way back, then waits for Windows", () => {
