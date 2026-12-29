@@ -7,10 +7,11 @@ import type { HostProfile } from "@/lib/settings";
 import { useAction } from "@/lib/useAction";
 
 const STEPS = [
-  "In Voice Monkey, sign in with your Amazon account and add a Routine Trigger. Call it “Wake PC” and copy its ID.",
+  "In the Alexa app, open Skills & Games, then enable the skill called Voice Monkey and link it.",
+  "In Voice Monkey, sign in with the same Amazon account and add a Routine Trigger. Call it “Wake PC” and copy its ID.",
   "In API Tokens, create a token called “Elsewhere” and copy it. The one from your phone works too.",
   "In the Alexa app, make a routine. Under When this happens, choose Smart Home, Alexa Voice Monkey v3, VM Routines, then Wake PC.",
-  "Under Add action, choose Smart Home, your PC, then Power On. Your PC is a device in Alexa, so the routine only turns it on.",
+  "Under Add action, choose Smart Home, your PC, then Power On. Your PC has to be a Wake-on-LAN device in Alexa. It can show as unresponsive and still work.",
 ];
 
 /** Lets Wake work from any network: Voice Monkey runs an Alexa routine, and the Echo at home wakes the PC. */
