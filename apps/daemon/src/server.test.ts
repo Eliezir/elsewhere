@@ -59,6 +59,8 @@ it("switches the lights, sets the idle action and clears space, with nothing els
   expect(await (await call("/v1/lights")).json()).toEqual({ state: "ready", last: null });
   expect(await post("/v1/lights", { action: "off" })).toEqual({ code: 200, body: { state: "ready", last: "off" } });
   expect(await post("/v1/idle", { action: "sleep", idleMinutes: 30 })).toMatchObject({ code: 200, body: { state: "watching", idleMinutes: 30 } });
+  expect((await post("/v1/idle", { action: "shutdown", idleMinutes: 10, once: true })).code).toBe(200);
+  expect(pc.whenIdle).toHaveBeenLastCalledWith({ action: "shutdown", idleMinutes: 10, once: true });
   expect((await call("/v1/space")).status).toBe(200);
   expect((await post("/v1/space/scan")).code).toBe(200);
   expect((await post("/v1/space/clean", { at: 1, ids: ["cache:npm", "x".repeat(5_000)] })).code).toBe(200);

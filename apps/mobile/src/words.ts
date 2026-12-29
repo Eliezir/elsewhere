@@ -1,9 +1,18 @@
-import { WORKING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
+import { WORKING_SECONDS, type PhoneLights, type PhoneStatus } from "@vmc/shared/phone";
 import { secondsLeft, type Action, type Memory, type State } from "./state";
 
 const HOLDS: Record<string, string> = {
   "not-work": "the PC isn't in Work mode", "in-use": "someone is using it", screen: "an app keeps the screen on", "windows-busy": "Windows is busy",
   agent: "an agent is working", build: "a build or test is running", "wsl-busy": "WSL is busy", unknown: "the activity check isn't complete yet",
+};
+
+export const LIGHTS: Record<PhoneLights["state"], string> = {
+  ready: "Tap to turn off",
+  closed: "Open Elsewhere on Windows",
+  none: "Needs a newer Elsewhere on Windows",
+  "not-set-up": "Choose the profiles in Elsewhere on Windows",
+  held: "Only in Work mode",
+  failed: "OpenRGB didn't answer",
 };
 
 export function duration(seconds: number): string {
@@ -47,10 +56,20 @@ export function agentLine({ tool, project, repo, working, idleSeconds, chats = [
 /** Windows' own automatic sleep, which the phone only shows. Null when it's off. */
 export const windowsSleep = (sleep: PhoneStatus["sleep"]): string | null => (sleep?.mode === "sleep" ? `Windows puts it to sleep after ${waitOf(sleep.idleMinutes)}` : null);
 
+/** Set to go one time, once everything finishes. */
+export const finishes = (idle: PhoneStatus["idle"]): boolean => idle.state !== "off" && idle.once === true;
+
+/** Why it's still on. */
+export function waitsText({ waitsFor, idleMinutes, idleForMinutes }: PhoneStatus["idle"]): string {
+  if (waitsFor) return { agent: "Waiting for an agent to finish", build: "Waiting for a build or test", load: "Waiting for WSL to go quiet" }[waitsFor];
+  return `Nothing is running. About ${Math.max(1, (idleMinutes ?? 0) - (idleForMinutes ?? 0))} min left`;
+}
+
 /** What the PC will do by itself, in one sentence. */
 export function idleText({ idle, sleep }: Pick<PhoneStatus, "idle" | "sleep">): string {
   const verb = idle.action === "sleep" ? "Sleeps" : "Shuts down";
   if (idle.state === "counting-down") return `${verb} in ${idle.secondsLeft ?? 0} s`;
+  if (finishes(idle)) return `${verb} when everything finishes`;
   if (idle.state === "watching") return `${verb} after ${waitOf(idle.idleMinutes)} with WSL idle`;
   if (!sleep || sleep.mode === "off") return "Stays on until you change it";
   if (sleep.phase === "countdown") return "Goes to sleep in under a minute";
@@ -97,7 +116,7 @@ export function shortText(state: State, memory: Memory, now = Date.now()): strin
   const since = memory.sent ? `Since ${clock(memory.sent.at, now)}` : "";
   switch (state) {
     case "leaving": return memory.sent && memory.sent.action !== "sleep" ? "Within a minute" : "Everything stays open";
-    case "on": return memory.stayed ? STAYED[memory.stayed.action] : ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, memory.agents ? `${agentCount(memory.agents)} working` : null].filter(Boolean).join(" · ") || "Nothing running");
+    case "on": return memory.stayed ? STAYED[memory.stayed.action] : memory.finish ? "Shuts down when finished" : ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, memory.agents ? `${agentCount(memory.agents)} working` : null].filter(Boolean).join(" · ") || "Nothing running");
     case "asleep": case "off": return since;
     case "restarting": return "Back in a few minutes";
     case "waking": return "Waiting for the PC";

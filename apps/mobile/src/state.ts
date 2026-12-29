@@ -1,6 +1,6 @@
 import { POWER_START_SECONDS, POWER_WARNING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
 import type { PcError } from "./api";
-import { isWorking } from "./words";
+import { finishes, isWorking } from "./words";
 
 export type Action = "sleep" | "shutdown" | "restart";
 
@@ -25,6 +25,12 @@ export interface Memory {
   sent: Sent | null;
   /** Whether the PC can stop a shutdown on its way. An older server can't. */
   canCancel: boolean;
+  /** At its last answer the PC was set to shut down once everything finishes. Silence after that means it did. */
+  finish: boolean;
+  /** Whether the lights could be switched the last time this phone looked. */
+  lights: boolean;
+  /** The PC can wait for everything to finish. An older server can't. */
+  canFinish: boolean;
   /** An action the PC accepted but never carried out, for example because someone stopped it there. */
   stayed: { action: Action; at: number } | null;
   /** When this phone last asked Alexa to wake the PC. */
@@ -32,7 +38,7 @@ export interface Memory {
   /** The last notification button that was handled. Android can deliver the same tap twice. */
   handledTap: string | null;
 }
-export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, stayed: null, wakeAt: null, handledTap: null };
+export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, finish: false, lights: false, canFinish: false, stayed: null, wakeAt: null, handledTap: null };
 
 export interface Net { internet: boolean; tailscale: boolean }
 export type Reply = { ok: true; status: PhoneStatus } | { ok: false; kind: PcError["kind"]; message: string };
@@ -56,7 +62,7 @@ export const secondsLeft = (sent: Sent, now: number): number => Math.max(0, Math
 export function remember(memory: Memory, reply: Reply, now: number): Memory {
   // Before its time is up, silence is only a bad connection.
   if (!reply.ok) return reply.kind === "away" && memory.sent && !memory.sent.gone && now >= leavesAt(memory.sent) ? { ...memory, sent: { ...memory.sent, gone: true } } : memory;
-  const { name, health, agents, phone, can } = reply.status;
+  const { name, health, agents, phone, can, idle } = reply.status;
   // An older server doesn't count, so each folder it lists is one agent.
   const busy = agents.map((a) => ({ ...a, count: a.working ?? (isWorking(a.idleSeconds) ? 1 : 0) })).filter((a) => a.count > 0);
   const projects = new Map(busy.map((a) => [a.repo ?? a.project, a.icon ?? null]));
@@ -77,6 +83,8 @@ export function remember(memory: Memory, reply: Reply, now: number): Memory {
     place: phone,
     sent: cameBack || gaveUp ? null : sent,
     canCancel: can.includes("cancel"),
+    canFinish: can.includes("finish"),
+    finish: idle.action === "shutdown" && finishes(idle),
     stayed: gaveUp && memory.seenAt !== null && now - memory.seenAt < WATCHED_MS ? { action: sent.action, at: now } : stayed && now - stayed.at < STAYED_MS ? stayed : null,
     wakeAt: null,
   };
@@ -96,6 +104,7 @@ export function stateOf(memory: Memory, reply: Reply, net: Net, now: number): St
   if (memory.sent?.action === "sleep") return "asleep";
   if (memory.sent?.action === "shutdown") return "off";
   if (memory.sent && now - memory.sent.at < RESTART_MS) return "restarting";
+  if (memory.finish && !memory.sent) return "off";
   return "no-answer";
 }
 

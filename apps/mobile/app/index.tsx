@@ -16,11 +16,12 @@ import { Now } from "../src/Now";
 import { memoryStore, pairStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
+import { Quick } from "../src/Quick";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
 import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
-import { agentLine, clock, countdown, duration, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
+import { agentLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
   const pair = pairStore.use();
@@ -66,13 +67,13 @@ function Pc({ pair }: { pair: PhonePair }) {
     <Scenery scene={scene} turning={sent && { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) }} lift={status && !sent ? 130 : state === "no-answer" ? 60 : 0} dim={asking !== null && status !== null && !sent}>
       <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 120 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[color.accent]} />}>
-        {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. Nobody is using it.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
-        {status && !sent && asking === null && <Live pair={pair} status={status} />}
+        {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. ${finishes(status.idle) ? "Everything has finished" : "Nobody is using it"}.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
+        {status && !sent && asking === null && <Live pair={pair} status={status} onChange={refetch} />}
       </ScrollView>
       <Dock scene={scene}>
         {!checked || !state ? <DockText title="One moment…" />
           : sent ? <LeavingDock sent={sent} canCancel={checked.memory.canCancel} onKept={refetch} />
-          : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
+          : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power canFinish={status.can.includes("finish") && !finishes(status.idle)} asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
           : <Silent checked={checked} busy={pulling} retry={() => void pull()} wake={onWake} waking={wake.isPending} problem={wake.isError ? wake.error.message : null} />}
       </Dock>
     </Scenery>
@@ -119,7 +120,7 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
   const since = memory.sent ? `Since ${clock(memory.sent.at, at)}. ` : "";
   const details: Record<Exclude<State, "on" | "leaving">, string> = {
     asleep: `${since}Everything stays open.`,
-    off: `${since}Windows needs to start and log in before it answers.`,
+    off: `${since || "It was set to shut down when everything finished. "}Windows needs to start and log in before it answers.`,
     restarting: "It usually answers again in a few minutes.",
     waking: "Request sent. Waiting for the PC to answer.",
     "not-woken": "The PC didn't answer in 2 minutes. It may have no power, or be waiting at the Windows login.",
@@ -137,13 +138,14 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
-function Live({ pair, status }: { pair: PhonePair; status: PhoneStatus }) {
+function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
   const { health, agents } = status;
   const projects = status.projects ?? [];
   useIcons([...agents, ...projects].map(({ icon }) => icon));
   const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <Quick pair={pair} status={status} onChange={onChange} />
       {health && (
         <Card style={{ flexDirection: "row", paddingHorizontal: 18, paddingVertical: 15, gap: 12 }}>
           <Figure value={gb(health.diskTotalGb - health.diskUsedGb)} label="free on disk" low={health.diskUsedGb / health.diskTotalGb >= 0.9} />
@@ -225,7 +227,8 @@ function TailscaleOff({ again, onDone }: { again: ReactNode; onDone: () => void 
   const [missing, setMissing] = useState(false);
   const turnOn = useMutation({
     mutationFn: async () => {
-      if (!native?.turnOnTailscale()) {
+      if (!native) throw new Error("This version can't turn it on. Open Tailscale and turn it on there.");
+      if (!native.turnOnTailscale()) {
         setMissing(true);
         throw new Error("Tailscale isn't on this phone.");
       }

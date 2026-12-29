@@ -2,9 +2,10 @@ import { z } from "zod";
 import { PublishedSleepSchema } from "./hostSleep";
 import { GamingResultSchema, PowerActionSchema } from "./pcMode";
 import { RGB_ACTIONS } from "./rgb";
-import { IdleActionSchema } from "./shutdown";
+import { IdleActionSchema, WaitsForSchema } from "./shutdown";
 
 export { POWER_START_SECONDS, POWER_WARNING_SECONDS } from "./pcMode";
+export { FINISH_MINUTES } from "./shutdown";
 
 /** What the phone app and the small server in WSL say to each other. Reached over Tailscale only. */
 export const PHONE_PORT = 47_615;
@@ -58,7 +59,11 @@ export const PhoneStatusSchema = z.object({
   /** What the Windows app decided about sleeping. */
   sleep: PublishedSleepSchema.nullable(),
   /** The idle watcher in WSL. */
-  idle: z.object({ state: z.enum(["off", "watching", "counting-down"]), action: IdleActionSchema.nullable(), idleMinutes: z.number().nullable(), secondsLeft: z.number().nullable() }),
+  idle: z.object({ state: z.enum(["off", "watching", "counting-down"]), action: IdleActionSchema.nullable(), idleMinutes: z.number().nullable(), secondsLeft: z.number().nullable(),
+    /** One time, when everything finishes. This and the next two are missing from an older server. */
+    once: z.boolean().optional(),
+    waitsFor: WaitsForSchema.nullable().optional(),
+    idleForMinutes: z.number().nullable().optional() }),
   /** Whether the phone that asked is on the PC's own network. Null when that can't be told, or from an older server. */
   phone: z.enum(["home", "away"]).nullable().default(null),
   /** What else this server can do. Empty from an older one. */
@@ -75,7 +80,7 @@ export type PhonePowerResult = z.infer<typeof PhonePowerResultSchema>;
 export const PhoneCancelSchema = z.object({ cancelled: z.boolean() });
 
 /** What the PC does by itself once WSL has been idle for a while. Turning it off is `stay-on`. */
-export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(5).max(240) });
+export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(5).max(240), once: z.boolean().optional() });
 export type PhoneIdle = z.infer<typeof PhoneIdleSchema>;
 
 export const PhoneLightsInputSchema = z.object({ action: z.enum(RGB_ACTIONS) });

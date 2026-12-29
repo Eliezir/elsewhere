@@ -55,8 +55,8 @@ const space = createSpace({ scan: () => scanSpace(null, true), clean: cleanSpace
 const GRACE_SECONDS = 60;
 
 function idleOf(output: string): PhoneStatus["idle"] {
-  const { state, action, idleMinutes, secondsLeft } = parseShutdownStatus(output);
-  return { state, action, idleMinutes, secondsLeft };
+  const { state, action, idleMinutes, secondsLeft, once, waitsFor, idleForMinutes } = parseShutdownStatus(output);
+  return { state, action, idleMinutes, secondsLeft, once, waitsFor, idleForMinutes };
 }
 
 /** Silence isn't "off": without an answer, or with the wrong one, the phone has to hear that it didn't work. */
@@ -96,7 +96,7 @@ export const realPc: Pc = {
       sleep: parseHostSleep(quick.stdout)?.status ?? null,
       idle: idleOf(quick.stdout),
       phone,
-      can: ["idle", "lights", "space", "cancel"],
+      can: ["idle", "lights", "space", "cancel", "finish"],
     };
   },
   async power(action, force) {
@@ -113,7 +113,7 @@ export const realPc: Pc = {
     return { cancelled: stdout.includes("@@CANCELLED") };
   },
   stayOn: () => changeIdle(DISARM_SCRIPT, false),
-  whenIdle: ({ action, idleMinutes }) => changeIdle(buildArmScript({ action, idleMinutes, graceSeconds: GRACE_SECONDS }), true),
+  whenIdle: ({ action, idleMinutes, once }) => changeIdle(buildArmScript({ action, idleMinutes, once, graceSeconds: GRACE_SECONDS }), true),
   lights,
   space,
 };

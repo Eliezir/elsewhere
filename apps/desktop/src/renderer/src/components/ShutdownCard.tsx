@@ -27,14 +27,15 @@ function useShutdown() {
   const target = { host: profile.host.trim(), user: profile.user.trim() };
   const status = useShutdownStatus(profile.host, profile.user);
   const state = status.data?.state ?? "off";
-  const armed = state !== "off";
+  const once = status.data?.once === true && state !== "off";
+  const armed = state !== "off" && !once;
   const mode = armed ? (status.data?.action ?? settings.shutdownMode) : settings.shutdownMode;
-  return { settings, update, profile, target, status, state, armed, sleeping: mode === "sleep" };
+  return { settings, update, profile, target, status, state, once, armed, sleeping: mode === "sleep" };
 }
 
 /** Settings row: idle sleep / shutdown of the selected host, expanding to the full controls. */
 export function ShutdownRow() {
-  const { profile, target, status, state, sleeping, settings } = useShutdown();
+  const { profile, target, status, state, once, sleeping, settings } = useShutdown();
   const verb = sleeping ? "sleep" : "shut down";
   const windows = useHostSleep().data;
   const description = !target.host || !target.user ? (
@@ -47,6 +48,8 @@ export function ShutdownRow() {
     `${profile.name || "The host"} isn't reachable right now.`
   ) : state === "counting-down" ? (
     `${sleeping ? "Sleeping" : "Shutting down"} in ${clock(status.data?.secondsLeft ?? 0)}.`
+  ) : once ? (
+    "Shuts down when everything finishes. Cancel it on Home."
   ) : state === "watching" ? (
     `On. Idle for ${status.data?.idleForMinutes ?? 0} of ${status.data?.idleMinutes ?? settings.shutdownIdle} min before it will ${verb}.`
   ) : (

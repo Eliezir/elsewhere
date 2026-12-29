@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { AppRegistry, AppState } from "react-native";
-import { check, checkUntil, keepOn, sendPower, wakePc, type Checked } from "./check";
+import { check, checkUntil, keepOn, sendPower, shutDownWhenFinished, switchLights, wakePc, type Checked } from "./check";
 import { busyCard, cardOf, questionCard, type Category, type Shown } from "./card";
 import { fetchIcons, iconFile } from "./icons";
 import { native } from "./native";
@@ -13,12 +13,16 @@ const CHANNEL = "pc";
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
   pc_on: [button("sleep", "Sleep"), button("shutdown", "Shut down")],
+  pc_on_lights: [button("sleep", "Sleep"), button("shutdown", "Shut down"), button("lights", "Lights")],
+  pc_finish: [button("sleep", "Sleep"), button("unfinish", "Keep it on")],
+  pc_finish_lights: [button("sleep", "Sleep"), button("unfinish", "Keep it on"), button("lights", "Lights")],
   pc_leaving: [button("keep", "Keep it on")],
   pc_asleep: [button("wake", "Wake")],
   // Without a Voice Monkey key the app itself shows how to wake the PC.
   pc_asleep_alexa: [button("open", "Wake", { opensAppToForeground: true })],
   pc_ask_sleep: [button("sleep-now", "Sleep anyway", { isDestructive: true }), button("cancel", "Cancel")],
   pc_ask_shutdown: [button("shutdown-now", "Shut down", { isDestructive: true }), button("cancel", "Cancel")],
+  pc_ask_shutdown_finish: [button("shutdown-now", "Shut down", { isDestructive: true }), button("finish", "When finished"), button("cancel", "Cancel")],
 };
 
 export async function setUpNotification(): Promise<void> {
@@ -100,7 +104,9 @@ async function busy<T>(doing: Parameters<typeof busyCard>[0], work: () => Promis
 
 async function ask(action: "sleep" | "shutdown", reason: string | null): Promise<void> {
   heldUntil = Date.now() + 2 * 60_000;
-  await put(questionCard(action, reason, await memoryStore.load(), iconFile), reason !== null);
+  const memory = await memoryStore.load();
+  // 0.3.0 can only draw two buttons, and one of them has to be Cancel.
+  await put(questionCard(action, reason, { ...memory, canFinish: memory.canFinish && native !== null }, iconFile), reason !== null);
 }
 
 async function send(action: "sleep" | "shutdown", force: boolean): Promise<void> {
@@ -129,6 +135,9 @@ export async function handleTap({ actionIdentifier, notification }: Notification
     if (actionIdentifier === "sleep") return await send("sleep", false);
     if (actionIdentifier === "sleep-now") return await send("sleep", true);
     if (actionIdentifier === "shutdown-now") return await send("shutdown", notification.request.content.data?.force === true);
+    if (actionIdentifier === "finish") await busy("finish", () => shutDownWhenFinished(true));
+    if (actionIdentifier === "unfinish") await busy("keep", () => shutDownWhenFinished(false));
+    if (actionIdentifier === "lights") await busy("lights", switchLights);
     if (actionIdentifier === "keep") {
       await busy("keep", keepOn);
       await leaving;

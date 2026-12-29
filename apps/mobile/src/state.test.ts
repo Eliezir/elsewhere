@@ -27,6 +27,19 @@ it("only says asleep or off when this phone asked for it", () => {
   expect(state({ sent: { action: "restart", at: now - 600_000 } })).toBe("no-answer");
 });
 
+it("takes silence for off when it was set to shut down once everything finished", () => {
+  const idle = { state: "watching", action: "shutdown", idleMinutes: 10, secondsLeft: null, once: true } as const;
+  const armed = remember(EMPTY, { ok: true, status: { ...status, idle } }, now);
+  expect(armed.finish).toBe(true);
+  expect(stateOf(armed, away, net, now + 3e7)).toBe("off");
+  expect(stateOf(armed, away, { internet: false, tailscale: true }, now)).toBe("no-internet");
+  expect(stateOf({ ...armed, wakeAt: now }, away, net, now)).toBe("waking");
+  // Put to sleep from here before everything finished.
+  expect(stateOf({ ...armed, sent: { action: "sleep", at: now - 60_000, gone: true } }, away, net, now)).toBe("asleep");
+  expect(remember(armed, on, now).finish).toBe(false);
+  expect(remember(EMPTY, { ok: true, status: { ...status, idle: { ...idle, once: undefined } } }, now).finish).toBe(false);
+});
+
 it("gives up on a wake that never answered", () => {
   const sent = { action: "sleep" as const, at: now - 9e6 };
   expect(state({ sent, wakeAt: now - 10_000 })).toBe("waking");

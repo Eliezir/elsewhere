@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { EMPTY } from "./state";
-import { agentLine, agentText, clock, duration, headline, idleText, leavingText, shortText, waitingFirst, windowsSleep } from "./words";
+import { agentLine, agentText, clock, duration, headline, idleText, leavingText, shortText, waitingFirst, waitsText, windowsSleep } from "./words";
 
 const off = { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null };
 const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, phase: "waiting" as const, hold: null, sleepInMs: 300_000, last: null };
@@ -9,6 +9,9 @@ it("says what the PC will do next", () => {
   expect(idleText({ idle: { state: "counting-down", action: "shutdown", idleMinutes: 20, secondsLeft: 84 }, sleep })).toBe("Shuts down in 84 s");
   expect(idleText({ idle: { state: "watching", action: "sleep", idleMinutes: 20, secondsLeft: null }, sleep: null })).toBe("Sleeps after 20 minutes with WSL idle");
   expect(idleText({ idle: { state: "watching", action: "sleep", idleMinutes: 120, secondsLeft: null }, sleep: null })).toBe("Sleeps after 2 hours with WSL idle");
+  const finish = { state: "watching", action: "shutdown", idleMinutes: 10, secondsLeft: null, once: true, waitsFor: null, idleForMinutes: 4 } as const;
+  expect(idleText({ idle: finish, sleep })).toBe("Shuts down when everything finishes");
+  expect([waitsText(finish), waitsText({ ...finish, idleForMinutes: 12 }), waitsText({ ...finish, waitsFor: "agent" })]).toEqual(["Nothing is running. About 6 min left", "Nothing is running. About 1 min left", "Waiting for an agent to finish"]);
   expect(idleText({ idle: off, sleep })).toBe("Idle. Sleeps in about 5 min");
   expect(idleText({ idle: off, sleep: { ...sleep, hold: "agent" } })).toBe("Awake: an agent is working");
   expect(idleText({ idle: off, sleep: { ...sleep, mode: "log" } })).toBe("Idle. Automatic sleep is only logging");

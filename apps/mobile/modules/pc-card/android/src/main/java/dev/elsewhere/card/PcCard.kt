@@ -21,7 +21,7 @@ import kotlin.math.max
 object PcCard {
   private const val ICON_PX = 114
   private val icons = intArrayOf(R.id.icon1, R.id.icon2, R.id.icon3, R.id.icon4)
-  private val buttons = intArrayOf(R.id.button1, R.id.button2)
+  private val buttons = intArrayOf(R.id.button1, R.id.button2, R.id.button3)
 
   fun draw(context: Context, card: JSONObject, taps: List<PendingIntent>, big: Boolean): RemoteViews {
     val views = RemoteViews(context.packageName, if (big) R.layout.pc_card_big else R.layout.pc_card_small)
@@ -49,7 +49,7 @@ object PcCard {
     }
     show(views, R.id.more, if (count > icons.size) "+${count - icons.size}" else "")
     val labels = card.optJSONArray(if (big) "buttons" else "short")
-    buttons.take(if (big) 2 else 1).forEachIndexed { index, view ->
+    buttons.take(if (big) buttons.size else 1).forEachIndexed { index, view ->
       val tap = taps.getOrNull(index)
       show(views, view, if (tap == null) "" else labels?.optString(index).orEmpty())
       if (tap != null) views.setOnClickPendingIntent(view, tap)

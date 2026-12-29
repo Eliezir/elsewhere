@@ -51,7 +51,7 @@ export default function Settings() {
         </Group>
         <Group title="From far away">
           <Press onPress={() => router.push("/wake")}><Row lines={3} first title="Wake with Alexa" detail={wake ? "Set up" : "Not set up yet"} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>
-          <Press onPress={() => native?.openTailscale() || setTailscale("It isn't on this phone")}><Row lines={3} title="Open Tailscale" detail={tailscale} end={<ExternalLink size={18} color={color.textSoft} />} /></Press>
+          {native && <Press onPress={() => native?.openTailscale() || setTailscale("It isn't on this phone")}><Row lines={3} title="Open Tailscale" detail={tailscale} end={<ExternalLink size={18} color={color.textSoft} />} /></Press>}
           {canPinWidget && <Press onPress={() => void pinWidget().then((ok) => setNote(ok ? null : "This launcher can't add it from here. Hold the home screen and choose Widgets."))}><Row lines={3} title="Add the widget" detail={note ?? "Resize it on the home screen: it shows more when it's larger"} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
         </Group>
         <Group title="This PC">
