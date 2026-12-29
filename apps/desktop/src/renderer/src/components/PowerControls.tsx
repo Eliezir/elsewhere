@@ -38,7 +38,7 @@ function Icon({ action }: { action: PowerAction }) {
  */
 export function PowerControls({ compact = false }: { compact?: boolean }) {
   const { profile, reachable, sleep, step, setStep, run, going, away } = usePower();
-  const wake = <WakeButton profile={profile} primary showWhileIdle={!reachable} />;
+  const wake = <WakeButton profile={profile} primary showWhileIdle={!reachable} off={away === "shutdown"} />;
   const note = "text-xs leading-snug text-[var(--text-secondary)]";
 
   const render = (content: ReactNode) => <div className="flex flex-col gap-3">{content}{wake}</div>;

@@ -72,7 +72,7 @@ export function cardOf(state: State, memory: Memory, at: number, canWake: boolea
   if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : "When everything finished"), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
   if (state !== "on") {
     const woke = state !== "not-woken";
-    return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 2 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
+    return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 3 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
   }
   if (memory.stayed) return { card: { ...plain(`${name} is still on`, STAYED[memory.stayed.action]), short: ["Sleep"], buttons: ["Sleep", "Shut down"] }, category: "pc_on", sticky: true };
   const uptime = memory.upSince === null ? null : duration((at - memory.upSince) / 1000);

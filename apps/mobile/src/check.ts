@@ -3,7 +3,7 @@ import { cancelPower, getStatus, lights, PcError, power, stayOn, whenIdle } from
 import { readNet } from "./net";
 import { memoryStore, pairStore, wakeStore } from "./pair";
 import { remember, stateOf, type Action, type Memory, type Net, type Reply, type State } from "./state";
-import { triggerWake } from "./wake";
+import { triggerWake } from "@vmc/shared/voice-monkey";
 import { LIGHTS } from "./words";
 
 export interface Checked { state: State; memory: Memory; net: Net; status: PhoneStatus | null; problem: string | null; at: number }

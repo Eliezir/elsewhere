@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ForwardConfigSchema, WakeInputSchema, type ForwardConfig, type LinkStatus } from "@vmc/shared";
+import { ForwardConfigSchema, type ForwardConfig, type LinkStatus } from "@vmc/shared";
 import { setForwardTarget, stopStaleForwards } from "./forwards";
 import { createHostSleepTracker } from "./hostSleep";
 import { getLinkStatus, setLinkStatus } from "./link";
@@ -18,7 +18,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let initializing: Promise<void> | null = null;
 let saves = Promise.resolve();
 let configChanges = 0;
-let verifiedSsh = false;
+/** Something answered at this address, but it refused us or isn't the PC we know. */
+let refused = false;
 const hostSleep = createHostSleepTracker();
 const profileListeners = new Set<() => void>();
 
@@ -45,15 +46,13 @@ export function getForwardRevision(): number {
   return revision;
 }
 
-export function canWakeCurrentHost(mac: string): boolean {
-  const normalized = (value: string) => value.replace(/[:-]/g, "").toLowerCase();
-  return canWake(getLinkStatus()) && config.mac !== undefined && WakeInputSchema.safeParse({ mac }).success &&
-    normalized(config.mac) === normalized(mac);
+/** The PC to wake, only while it's the selected one and doesn't answer. */
+export function wakeableHost(profileId: string): { mac: string | null } | null {
+  return config.profileId === profileId && canWake(getLinkStatus()) ? { mac: config.mac?.trim() || null } : null;
 }
 
 function canWake(link: LinkStatus): boolean {
-  return !forcedLink() && config.kind === "pc" && config.target !== null && verifiedSsh &&
-    link.state === "offline" && WakeInputSchema.safeParse({ mac: config.mac }).success;
+  return !forcedLink() && config.kind === "pc" && config.target !== null && !refused && link.state === "offline";
 }
 
 function selectedLink(link: LinkStatus): LinkStatus {
@@ -68,7 +67,7 @@ function applyConfig(next: ForwardConfig): void {
   config = next;
   if (!changed) return;
   revision += 1;
-  if (hostChanged || macChanged) verifiedSsh = false;
+  if (hostChanged) refused = false;
   if (hostChanged) {
     hostSleep.clear();
     setForwardTarget(next.target);
@@ -146,8 +145,7 @@ async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForw
   try {
     const result = await getVmPorts(target, autoForward, isCurrent);
     if (!isCurrent()) return;
-    if (result.reachable) verifiedSsh = true;
-    else if (/host key|identification has changed|permission denied|refused the SSH login/i.test(result.error ?? "")) verifiedSsh = false;
+    refused = !result.reachable && /host key|identification has changed|permission denied|refused the SSH login/i.test(result.error ?? "");
     const answer = linkFromPorts(result);
     const sleep = answer.state === "ok"
       ? hostSleep.answered(result.sleep ?? null, Date.now())
@@ -160,7 +158,6 @@ async function checkPorts(target: NonNullable<ForwardConfig["target"]>, autoForw
     notifier.handlePorts(result.ports, name);
   } catch {
     if (!isCurrent()) return;
-    verifiedSsh = false;
     setLinkStatus(selectedLink({ state: "offline", approvalUrl: null, message: "Could not check this host." }));
   }
 }
@@ -189,5 +186,4 @@ export function stopForwardLoop(): void {
   timer = null;
   initializing = null;
   revision += 1;
-  verifiedSsh = false;
 }

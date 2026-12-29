@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { triggerWake } from "./wake";
+import { triggerWake } from "./voiceMonkey";
 
 afterEach(() => vi.unstubAllGlobals());
 const answer = (status: number, body: unknown) => {

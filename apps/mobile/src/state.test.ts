@@ -43,7 +43,7 @@ it("takes silence for off when it was set to shut down once everything finished"
 it("gives up on a wake that never answered", () => {
   const sent = { action: "sleep" as const, at: now - 9e6 };
   expect(state({ sent, wakeAt: now - 10_000 })).toBe("waking");
-  expect(state({ sent, wakeAt: now - 130_000 })).toBe("not-woken");
+  expect(state({ sent, wakeAt: now - 190_000 })).toBe("not-woken");
   expect(state({ sent, wakeAt: now - 3_600_000 })).toBe("asleep");
   expect(state({ sent: { ...sent, gone: true }, wakeAt: now }, on)).toBe("on");
 });

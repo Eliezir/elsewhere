@@ -1,26 +1,28 @@
-import { useLinkStatus } from "@/data/hooks";
-import { VmTargetSchema, WakeInputSchema, type WakeCheckResult } from "@vmc/shared";
+import { useAlexaWake, useLinkStatus } from "@/data/hooks";
+import { MacAddressSchema, VmTargetSchema, type WakeCheckResult } from "@vmc/shared";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/controls";
 import { ResultLine } from "@/components/ui";
 import type { HostProfile } from "@/lib/settings";
-import { wakeThenWaitForConnection, waitForWakeConnection } from "@/lib/wakeReconnect";
+import { wakeThenWaitForConnection } from "@/lib/wakeReconnect";
 
-type WakeAttempt = "idle" | "sending" | "requested" | "failed";
-type Check = WakeCheckResult | { status: "idle" | "checking" | "watching" };
-type Props = { profile: HostProfile; primary?: boolean; showWhileIdle?: boolean };
+type Step =
+  | { status: "idle" | "sending" | "checking" }
+  | { status: "waiting"; alexa: boolean; problem: string | null }
+  | { status: "failed"; message: string }
+  | { status: "done"; result: WakeCheckResult; woke: boolean; problem: string | null };
+type Props = { profile: HostProfile; primary?: boolean; showWhileIdle?: boolean; /** The PC was shut down rather than put to sleep. */ off?: boolean };
 
-// Remount per host, credentials, and method so results cannot follow a profile switch.
+// Remount per host and credentials so results cannot follow a profile switch.
 export function WakeButton(props: Props) {
-  const { id, host, user, mac, wakeMethod } = props.profile;
-  return <TargetWake key={JSON.stringify([id, host, user, mac, wakeMethod])} {...props} />;
+  const { id, host, user, mac } = props.profile;
+  return <TargetWake key={JSON.stringify([id, host, user, mac])} {...props} />;
 }
 
-function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
+function TargetWake({ profile, primary = false, showWhileIdle = true, off = false }: Props) {
   const link = useLinkStatus();
-  const alexa = profile.wakeMethod === "alexa";
-  const [attempt, setAttempt] = useState<WakeAttempt>("idle");
-  const [check, setCheck] = useState<Check>({ status: "idle" });
+  const alexa = useAlexaWake(profile.id);
+  const [step, setStep] = useState<Step>({ status: "idle" });
   const busy = useRef(false);
   const watch = useRef<AbortController | null>(null);
   useEffect(() => () => {
@@ -28,107 +30,86 @@ function TargetWake({ profile, primary = false, showWhileIdle = true }: Props) {
     watch.current = null;
     running?.abort();
   }, []);
-  const selectedTarget = VmTargetSchema.safeParse({ host: profile.host.trim(), user: profile.user.trim() });
-  const packet = WakeInputSchema.safeParse({ mac: profile.mac.trim() });
-  const isBusy = attempt === "sending" || check.status === "checking" || check.status === "watching";
-  const note = "text-xs leading-snug text-[var(--text-secondary)]";
+  const target = VmTargetSchema.safeParse({ host: profile.host.trim(), user: profile.user.trim() });
+  const nearby = MacAddressSchema.safeParse(profile.mac).success;
+  const ready = nearby || Boolean(alexa);
+  const name = profile.name || "The PC";
 
-  const requestWake = async () => {
-    if (busy.current || alexa || !packet.success || !selectedTarget.success || !link.canWake) return;
+  const wake = async () => {
+    if (busy.current || !ready || !target.success || !link.canWake) return;
     const controller = new AbortController();
-    const target = selectedTarget.data;
     watch.current = controller;
     busy.current = true;
-    setAttempt("sending");
-    setCheck({ status: "idle" });
+    setStep({ status: "sending" });
+    let problem: string | null = null;
     const result = await wakeThenWaitForConnection(
-      () => window.api.wakeHost(packet.data),
-      () => window.api.checkWakeConnection(target),
+      () => window.api.wakeHost({ profileId: profile.id }),
+      () => window.api.checkWakeConnection(target.data),
       controller.signal,
-      () => {
-        setAttempt("requested");
-        setCheck({ status: "watching" });
+      (sent) => {
+        problem = sent.error;
+        setStep({ status: "waiting", alexa: sent.alexa, problem });
       },
     );
     if (watch.current !== controller) return;
     watch.current = null;
     busy.current = false;
-    if (result.status === "send-failed") {
-      setAttempt("failed");
-      return;
-    }
-    setCheck(result.status === "cancelled" ? { status: "idle" } : result);
+    if (result.status === "send-failed") setStep({ status: "failed", message: result.message });
+    else if (result.status === "cancelled") setStep({ status: "idle" });
+    else setStep({ status: "done", result, woke: true, problem });
   };
 
-  const checkSsh = async () => {
-    if (busy.current || !selectedTarget.success) return;
+  const check = async () => {
+    if (busy.current || !target.success) return;
     busy.current = true;
-    setCheck({ status: "checking" });
-    try {
-      setCheck(await window.api.checkWakeConnection(selectedTarget.data));
-    } catch {
-      setCheck({ status: "unconfirmed", message: "Couldn't check SSH. The PC's wake state is unknown." });
-    } finally {
-      busy.current = false;
-    }
-  };
-
-  const waitForSsh = async () => {
-    if (busy.current || !alexa || !selectedTarget.success) return;
-    const controller = new AbortController();
-    const target = selectedTarget.data;
-    busy.current = true;
-    watch.current = controller;
-    setCheck({ status: "watching" });
-    const result = await waitForWakeConnection(() => window.api.checkWakeConnection(target), controller.signal);
-    if (watch.current !== controller) return;
-    watch.current = null;
+    setStep({ status: "checking" });
+    const result = await window.api.checkWakeConnection(target.data)
+      .catch((): WakeCheckResult => ({ status: "unconfirmed", message: `Couldn't check whether ${name} is on.` }));
     busy.current = false;
-    setCheck(result.status === "cancelled" ? { status: "idle" } : result);
+    setStep({ status: "done", result, woke: false, problem: null });
   };
 
-  if (!showWhileIdle && attempt === "idle" && check.status === "idle") return null;
+  if (!showWhileIdle && step.status === "idle") return null;
 
-  const waking = attempt === "sending" || (attempt === "requested" && check.status === "watching");
-  const result: { state: "idle" | "loading" | "success" | "warning" | "error"; message?: string } =
-    check.status === "watching" ? { state: "loading", message: attempt === "requested" ? "Wake packet sent. Waiting for SSH for this host…" : "Waiting for SSH for this host…" }
-    : check.status === "checking" ? { state: "loading", message: "Checking SSH for this host…" }
-    : check.status === "confirmed" ? { state: "success", message: "SSH connection confirmed for this host." }
-    : check.status === "unconfirmed" ? { state: "warning", message: check.message }
-    : check.status === "approval" ? { state: "warning", message: "Tailscale SSH needs approval. This isn't a confirmed SSH connection." }
-    : attempt === "sending" ? { state: "loading", message: "Sending the wake packet…" }
-    : attempt === "requested" ? { state: "warning", message: "Wake packet sent. The PC's wake state is unverified." }
-    : attempt === "failed" ? { state: "error", message: "Couldn't send the local wake packet." }
+  const waking = step.status === "sending" || step.status === "waiting";
+  const done = step.status === "done" ? step.result : null;
+  const verb = off ? "Turn on" : "Wake";
+  const line: { state: "idle" | "loading" | "success" | "warning" | "error"; message?: string } =
+    step.status === "sending" ? { state: "loading", message: "Sending the wake request…" }
+    : step.status === "waiting" ? { state: "loading", message: step.alexa ? `Alexa got it. Waiting for ${name} to answer…` : `Sent on this network. Waiting for ${name} to answer…` }
+    : step.status === "checking" ? { state: "loading", message: `Checking ${name}…` }
+    : step.status === "failed" ? { state: "error", message: step.message }
+    : done?.status === "confirmed" ? { state: "success", message: `${name} is on.` }
+    : done?.status === "approval" ? { state: "warning", message: `${name} answered, but Tailscale SSH needs your approval.` }
+    : done?.status === "unconfirmed" ? { state: "warning", message: done.message }
     : { state: "idle" };
+  const problem = (step.status === "waiting" || (step.status === "done" && done?.status !== "confirmed")) ? step.problem : null;
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {!alexa && link.canWake && <Button size="sm" variant={primary ? "primary" : "outline"} state={waking ? "loading" : check.status === "confirmed" && attempt === "requested" ? "success" : "idle"}
-          loadingLabel={attempt === "sending" ? "Sending…" : "Waiting for SSH…"} successLabel="Awake"
-          disabled={!packet.success || !selectedTarget.success || (isBusy && !waking)} onClick={() => void requestWake()}>
-          Wake on local network
+        {link.canWake && <Button size="sm" variant={primary ? "primary" : "outline"} state={waking ? "loading" : step.status === "done" && step.woke && done?.status === "confirmed" ? "success" : "idle"}
+          loadingLabel={step.status === "sending" ? "Sending…" : "Waiting…"} successLabel="On"
+          disabled={!ready || !target.success || step.status === "checking"} onClick={() => void wake()}>
+          {verb}
         </Button>}
-        {check.status === "watching"
-          ? <Button size="sm" variant="outline" onClick={() => watch.current?.abort()}>Cancel wait</Button>
-          : alexa && <Button size="sm" variant={primary ? "primary" : "outline"} disabled={isBusy || !selectedTarget.success} onClick={() => void waitForSsh()}>
-            Wait for SSH
+        {step.status === "waiting"
+          ? <Button size="sm" variant="outline" onClick={() => watch.current?.abort()}>Stop waiting</Button>
+          : <Button size="sm" variant="outline" state={step.status === "checking" ? "loading" : "idle"} loadingLabel="Checking…"
+            disabled={step.status === "sending" || !target.success} onClick={() => void check()}>
+            Check connection
           </Button>}
-        <Button size="sm" variant="outline" state={check.status === "checking" ? "loading" : "idle"} loadingLabel="Checking SSH…"
-          disabled={(isBusy && check.status !== "checking") || !selectedTarget.success} onClick={() => void checkSsh()}>
-          Check SSH
-        </Button>
       </div>
-      <p className={note}>
-        {alexa
-          ? "Run your existing Alexa wake routine, then check once or wait up to 1 minute for SSH. Elsewhere doesn't trigger Alexa."
-          : packet.success
-            ? link.canWake ? "Send a wake packet on the home network, then wait up to 1 minute for SSH." : "Local wake is available after this PC connects over SSH and goes offline."
-            : "Set the PC's MAC address in Settings for local wake, or select an existing Alexa routine."}
+      <p className="text-xs leading-snug text-[var(--text-secondary)]">
+        {!target.success ? "Set a valid SSH host and user in Settings first."
+          : !ready ? "To wake it from here, set up Wake with Alexa or save its MAC address, in Settings under Computers."
+          : alexa === null ? "Works on the PC's own network. To wake it from anywhere, set up Wake with Alexa in Settings under Computers."
+          : nearby ? "Works from any network. It asks Alexa and also tries this network directly."
+          : "Works from any network, through Alexa."}
       </p>
-      {!selectedTarget.success && <p className={note}>Set a valid SSH host and user in Settings to check the connection.</p>}
-      <ResultLine className="empty:hidden" state={result.state} message={result.message} />
-      {check.status === "approval" && link.state === "approval" && link.approvalUrl && <Button size="sm" variant="outline" className="self-start" onClick={() => void window.api.openApproval(link.approvalUrl!)}>Open SSH approval</Button>}
+      <ResultLine className="empty:hidden" state={line.state} message={line.message} />
+      <ResultLine className="empty:hidden" state={problem ? "warning" : "idle"} message={problem ? `Alexa: ${problem}` : undefined} />
+      {done?.status === "approval" && link.state === "approval" && link.approvalUrl && <Button size="sm" variant="outline" className="self-start" onClick={() => void window.api.openApproval(link.approvalUrl!)}>Open SSH approval</Button>}
     </div>
   );
 }

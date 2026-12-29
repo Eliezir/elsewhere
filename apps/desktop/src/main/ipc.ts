@@ -1,7 +1,8 @@
 import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
 import { TAILSCALE_APP } from "./config";
-import { DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type DeleteResult, type MoveResult } from "@vmc/shared";
+import { AlexaWakeInputSchema, DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type AlexaWakeSaved, type DeleteResult, type MoveResult } from "@vmc/shared";
 import { runMove, writeMoveRecord, defaultRecordDir } from "./services/move/flow";
 import { sshRemote } from "./services/move/remote";
 import { isAllowedLoginUrl } from "./services/urls";
@@ -10,7 +11,7 @@ import { connectTailscale, disconnectTailscale } from "./services/tailscaleContr
 import { openMacTerminal, openVmTerminal } from "./services/terminal";
 import { getVmSnapshot } from "./services/vm";
 import { compareTwins } from "./services/move/twin";
-import { canWakeCurrentHost, getForwardRevision, getForwardConfig, getHostSleep, noteSleepRequest, refreshLink, setForwardConfig } from "./services/forwardLoop";
+import { wakeableHost, getForwardRevision, getForwardConfig, getHostSleep, noteSleepRequest, refreshLink, setForwardConfig } from "./services/forwardLoop";
 import { getLinkStatus } from "./services/link";
 import { setPrefs } from "./services/prefs";
 import { weeklyCleanup } from "./services/weeklyCleanup";
@@ -33,7 +34,9 @@ import { clearCustomIcon, getProjectIcons, saveCustomIcon } from "./services/pro
 import { getT3Threads, getToolsInfo, openInTool } from "./services/tools";
 import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
+import { triggerWake } from "@vmc/shared/voice-monkey";
 import { wakeHost } from "./services/wake";
+import { createVoiceMonkeyStore } from "./services/voiceMonkeyStore";
 import { checkWakeConnection } from "./services/wakeConnection";
 import { DevPreviewRequestSchema, PhoneControlSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
 import { listDevPreviews, openDevPreview } from "./services/devPreview";
@@ -56,6 +59,7 @@ function broadcast(channel: string, payload: unknown): void {
 }
 
 export function registerIpc(actions: IpcActions) {
+  const voiceMonkey = createVoiceMonkeyStore(join(app.getPath("userData"), "voice-monkey.json"));
   ipcMain.handle(IPC.tailscaleStatus, (_event, name: unknown) => getTailscaleStatus(typeof name === "string" && /^[A-Za-z0-9-]{1,63}$/.test(name) ? name : undefined));
   ipcMain.handle(IPC.tailscaleConnect, () => connectTailscale());
   ipcMain.handle(IPC.tailscaleDisconnect, () => disconnectTailscale());
@@ -98,11 +102,36 @@ export function registerIpc(actions: IpcActions) {
   });
   ipcMain.handle(IPC.remoteT3Open, (_event, input: unknown) => openInRemoteT3(RemoteT3InputSchema.parse(input)));
   ipcMain.handle(IPC.wakeHost, (event, input: unknown) => {
-    const { mac } = WakeInputSchema.parse(input);
-    if (!isTrustedAppFrame(event) || !canWakeCurrentHost(mac)) {
-      return { ok: false, sent: 0, error: "Verify this PC over SSH before requesting a local wake." };
+    const { profileId } = WakeInputSchema.parse(input);
+    const pc = isTrustedAppFrame(event) ? wakeableHost(profileId) : null;
+    if (!pc) return { ok: false, alexa: false, error: "This PC isn't the selected one, or it's already on." };
+    return wakeHost({ mac: pc.mac, key: voiceMonkey.get(profileId) });
+  });
+  ipcMain.handle(IPC.alexaWake, (event, profileId: unknown) =>
+    isTrustedAppFrame(event) && typeof profileId === "string" ? voiceMonkey.get(profileId)?.device ?? null : null);
+  ipcMain.handle(IPC.alexaWakeSave, async (event, input: unknown): Promise<AlexaWakeSaved> => {
+    const parsed = AlexaWakeInputSchema.safeParse(input);
+    if (!isTrustedAppMainFrame(event) || !parsed.success) return { ok: false, error: "Fill in the trigger ID and the token." };
+    const { profileId, device } = parsed.data;
+    const token = parsed.data.token || voiceMonkey.get(profileId)?.token;
+    if (!token) return { ok: false, error: "Paste the token too." };
+    try {
+      await triggerWake({ device, token });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Voice Monkey couldn't run the routine." };
     }
-    return wakeHost(mac);
+    try {
+      voiceMonkey.set(profileId, { device, token });
+    } catch {
+      return { ok: false, error: "Alexa got it, but the key couldn't be saved on this computer." };
+    }
+    return { ok: true, error: null };
+  });
+  ipcMain.handle(IPC.openVoiceMonkey, async (event) => {
+    if (isTrustedAppMainFrame(event)) await shell.openExternal("https://app.voicemonkey.io/routines");
+  });
+  ipcMain.handle(IPC.alexaWakeRemove, (event, profileId: unknown) => {
+    if (isTrustedAppMainFrame(event) && typeof profileId === "string") voiceMonkey.remove(profileId);
   });
   ipcMain.handle(IPC.checkWakeConnection, (event, input: unknown) => {
     const parsed = VmTargetSchema.safeParse(input);

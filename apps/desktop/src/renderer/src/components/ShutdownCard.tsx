@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { ShutdownStatus } from "@vmc/shared";
+import { MacAddressSchema, type ShutdownStatus } from "@vmc/shared";
 import { Power } from "lucide-react";
 import { Button, Segmented, SliderRow, SwitchControl } from "@/components/controls";
 import { HostSleepInfo, hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { ExpandableRow, PanelHeading, useBackgroundAction } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar } from "@/components/ui/Skeleton";
-import { useShutdownStatus } from "@/data/hooks";
+import { useAlexaWake, useShutdownStatus } from "@/data/hooks";
 import { activeOf } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 
@@ -14,8 +14,6 @@ const MODES = [
   { value: "shutdown", label: "Shut down" },
   { value: "sleep", label: "Sleep" },
 ] as const;
-
-const MAC_PATTERN = /^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/;
 
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -68,7 +66,8 @@ function ShutdownPanel() {
   // The choice above differs from what is already on in WSL. Nothing changes there until it is turned off.
   const mismatch = armed && running !== sleeping;
   const queryClient = useQueryClient();
-  const canWake = MAC_PATTERN.test(profile.mac.trim());
+  const alexa = useAlexaWake(profile.id);
+  const canWake = Boolean(alexa) || MacAddressSchema.safeParse(profile.mac).success;
   const name = profile.name || "the host";
   // Only Windows can tell whether someone is using the PC, so sleep is decided there. The old WSL watcher can still be turned off.
   const fromWindows = sleeping && !armed;
@@ -118,7 +117,7 @@ function ShutdownPanel() {
                 ? sleeping
                   ? "Puts the PC to sleep once no agent has written anything and nothing is building. It wakes faster than a full start, and new activity during the warning cancels it."
                   : "Powers the PC off completely once no agent has written anything and nothing is building in WSL. It can't tell whether someone is using Windows. Wake brings it back."
-                : "Save this host's MAC address first, otherwise you couldn't wake it again from here."}
+                : "Set up Wake with Alexa or save this host's MAC address first, otherwise you couldn't wake it again from here."}
             </div>
           </div>
           <SwitchControl

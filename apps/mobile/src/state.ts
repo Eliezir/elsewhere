@@ -44,7 +44,7 @@ export interface Net { internet: boolean; tailscale: boolean }
 export type Reply = { ok: true; status: PhoneStatus } | { ok: false; kind: PcError["kind"]; message: string };
 export type State = "on" | "leaving" | "asleep" | "off" | "restarting" | "waking" | "not-woken" | "no-answer" | "tailscale-off" | "no-internet" | "problem";
 
-export const WAKE_MS = 2 * 60_000;
+export const WAKE_MS = 3 * 60_000;
 const NOT_WOKEN_MS = 15 * 60_000;
 const RESTART_MS = 5 * 60_000;
 const MAX_PROJECTS = 12;

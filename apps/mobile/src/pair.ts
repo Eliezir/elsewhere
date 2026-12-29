@@ -1,7 +1,7 @@
 import { pairLink, parsePairLink, type PhonePair } from "@vmc/shared/phone";
 import { EMPTY, type Memory, type Notify } from "./state";
 import { createStore } from "./store";
-import type { WakeKey } from "./wake";
+import type { WakeKey } from "@vmc/shared/voice-monkey";
 
 export const pairStore = createStore<PhonePair | null>("elsewhere.pair", null, parsePairLink, (pair) => (pair ? pairLink(pair) : ""));
 export const memoryStore = createStore<Memory>("elsewhere.memory", EMPTY, (text) => ({ ...EMPTY, ...(JSON.parse(text) as Partial<Memory>) }));

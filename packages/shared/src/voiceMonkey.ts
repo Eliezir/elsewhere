@@ -1,4 +1,4 @@
-/** Voice Monkey fires an Alexa routine from a web request. The routine wakes the PC, because the phone can't reach a sleeping one. */
+/** Voice Monkey fires an Alexa routine from a web request. The routine wakes the PC, because nothing can reach a sleeping one from another network. */
 const URL = "https://api-v3.voicemonkey.io/trigger";
 
 export interface WakeKey { device: string; token: string }
@@ -18,7 +18,7 @@ export async function triggerWake(key: WakeKey): Promise<void> {
   const timer = setTimeout(() => abort.abort(), 10_000);
   try {
     const response = await fetch(URL, { method: "POST", headers: { authorization: `Bearer ${key.token}`, "content-type": "application/json" }, body: JSON.stringify({ device: key.device }), signal: abort.signal })
-      .catch(() => { throw new Error("Couldn't reach Voice Monkey. Check this phone's internet."); });
+      .catch(() => { throw new Error("Couldn't reach Voice Monkey. Check your internet."); });
     if (response.ok) return;
     const { error } = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(PROBLEMS[error ?? ""] ?? "Voice Monkey couldn't run the routine.");

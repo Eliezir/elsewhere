@@ -1,32 +1,35 @@
 import type { WakeCheckResult, WakeResult } from "@vmc/shared";
 
-export const WAKE_RECONNECT_TIMEOUT_MS = 60_000;
+export const WAKE_RECONNECT_TIMEOUT_MS = 180_000;
 const WAKE_RETRY_DELAY_MS = 4_000;
 
 type WakeReconnectResult = WakeCheckResult | { status: "cancelled" };
-type LocalWakeResult = WakeReconnectResult | { status: "send-failed" };
+type LocalWakeResult = WakeReconnectResult | { status: "send-failed"; message: string };
 
-/** A clicked LAN request sends once, then uses only fresh read-only SSH checks. */
+const SEND_FAILED = "Couldn't send the wake request.";
+
+/** One press sends once, then uses only fresh read-only SSH checks. */
 export async function wakeThenWaitForConnection(
   send: () => Promise<WakeResult>,
   check: () => Promise<WakeCheckResult>,
   signal: AbortSignal,
-  onPacketSent: () => void,
+  onSent: (result: WakeResult) => void,
 ): Promise<LocalWakeResult> {
   if (signal.aborted) return { status: "cancelled" };
-  let packet: WakeResult;
+  let sent: WakeResult;
   try {
-    packet = await send();
+    sent = await send();
   } catch {
-    return { status: signal.aborted ? "cancelled" : "send-failed" };
+    return signal.aborted ? { status: "cancelled" } : { status: "send-failed", message: SEND_FAILED };
   }
   if (signal.aborted) return { status: "cancelled" };
-  if (!packet.ok || !(packet.sent > 0)) return { status: "send-failed" };
-  onPacketSent();
+  if (!sent.ok) return { status: "send-failed", message: sent.error ?? SEND_FAILED };
+  onSent(sent);
   return waitForWakeConnection(check, signal);
 }
 
-/** Explicit, bounded watch of the caller's selected host. This never sends a wake command. */
+/** A cold start takes far longer than a wake from sleep, so the wait covers both.
+ * Explicit, bounded watch of the caller's selected host. This never sends a wake command. */
 export function waitForWakeConnection(check: () => Promise<WakeCheckResult>, signal: AbortSignal): Promise<WakeReconnectResult> {
   return new Promise((resolve) => {
     let done = false;
@@ -64,7 +67,7 @@ export function waitForWakeConnection(check: () => Promise<WakeCheckResult>, sig
     }
     const deadline = setTimeout(() => finish({
       status: "unconfirmed",
-      message: "SSH didn't respond within 1 minute. The PC's wake state is unknown. Check again when it's ready.",
+      message: "The PC didn't answer within 3 minutes. It may still be starting, so check again in a moment.",
     }), WAKE_RECONNECT_TIMEOUT_MS);
     signal.addEventListener("abort", cancel, { once: true });
     void probe();

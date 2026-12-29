@@ -1,6 +1,6 @@
 # Wake-on-LAN for the WSL PC
 
-Nothing here has been run. Do it in this order, once, when you are at the PC.
+Do it in this order, once, when you are at the PC. Waking from sleep usually needs only the Windows part. Turning on after a shutdown needs the BIOS part too.
 
 PC facts found earlier: adapter `Ethernet 2` (Realtek 2.5GbE), MAC shown by `Get-NetAdapter`, Fast Startup was on, S3 standby is available.
 
@@ -17,25 +17,31 @@ The script turns on magic-packet wake (no pattern wake, so random traffic can't 
 - Enable Wake on LAN (often "PCI-E wake" or "Power on by PCI-E").
 - Turn off ErP / EuP Ready. It cuts power to the network card when the PC is off.
 
-## 3. Elsewhere
+## 3. Wake with Alexa, from any network
 
-Settings → Connection → host "WSL PC" → paste the MAC address of that adapter, written with colons. Choose **Local network** to send a wake packet from Overview → Power. A sent packet is only a request, not evidence that the PC woke.
+A sleeping PC can't hear anything from outside its own network. [Voice Monkey](https://voicemonkey.io) (free, 200 requests a month) runs an Alexa routine from a web request, and the Echo at home sends the wake packet. Your PC has to be a device in Alexa already, one you can turn on by voice.
 
-## 4. Away from home with an existing Alexa routine
+1. In Voice Monkey, add a Routine Trigger called "Wake PC" and copy its ID. In API Tokens, create a token.
+2. In the Alexa app, make a routine. When this happens: Smart Home → Alexa Voice Monkey v3 → VM Routines → Wake PC. Add action: Smart Home → your PC → Power On.
+3. On the Mac: **Settings → Connection → Manage computers → Wake with Alexa**. Paste the ID and the token, then **Save and test**.
+4. On the phone: **Settings → Wake with Alexa**, with the same ID and token.
 
-1. For this PC in Elsewhere **Settings → Connection**, choose **Existing Alexa routine** as its wake method. No MAC address, cloud credentials, or extra relay is required for this setting.
-2. Run the wake routine yourself in Alexa, just as you do today. Elsewhere does not invoke, install, or log into Alexa.
-3. In Elsewhere **Overview → Power** (or the same host in Settings), click **Check SSH** for one new session to the selected host, or **Wait for SSH** to retry during boot for up to one minute. The wait stops on approval, a host change, an SSH identity or access error, or when you cancel. It does not send a wake request. If Tailscale asks for approval, open it and then check again. “SSH connection confirmed” means the intended SSH endpoint answered, not that Elsewhere caused it to wake.
+The Mac keeps the key in `voice-monkey.json` in the app's data folder, readable only by you. It's saved only after Voice Monkey accepted it, and the token is never shown again.
 
-Settings shows the last SSH result for the selected profile and a safe test checklist. An SSH success confirms only SSH access. It does not establish that Alexa is configured, that Alexa caused a wake, or that wake will work from every sleep state.
+## 4. Wake on the same network, without Alexa
 
-Amazon's [Routines Trigger Instance API](https://developer.amazon.com/en-US/docs/alexa/routines/routines-custom-trigger-api-reference.html) is a developer preview for published skills and their registered triggers. It is not a way for Elsewhere to execute an arbitrary existing routine from a user's account. No Alexa integration or credentials are added.
+On the Mac, save the MAC address of that adapter in the same place, written with colons. **Wake** then also sends the wake packet itself, so it works at home when Alexa or the internet doesn't. The phone always goes through Alexa.
 
-For a direct wake button away from home, a possible separate design is a *trusted, always-on* device on the same LAN that sends the packet locally. [Tailscale's official guide](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) explains why ordinary Tailscale connectivity, including subnet routing, does not carry the Wake-on-LAN broadcast. Before adding a relay, verify an owner-approved device stays reachable when the PC is asleep, can reach the PC's network, and can restrict wake access to the intended owner and target without a public port. This relay is not implemented or required for the existing manual Alexa flow.
+## 5. What Wake does
 
-## 5. Validate both parts when it is safe to pause work
+**Wake** in the menu bar or in **Home → Power** uses every way that is set up, at the same time, because the Mac can't tell which network the PC is on. Then it checks SSH for up to 3 minutes. "Alexa got it" means the request was taken, not that the PC woke. "Your PC is on" means the PC itself answered.
 
-- On the same home network, use **Wake on local network**, then **Check SSH**. Only test sleep or shutdown when there is no active work and physical recovery is available.
-- Off the home network, run the existing Alexa routine and separately check SSH. No packet is sent by Elsewhere in Alexa mode.
-- Successful Windows wake and SSH access are different. If the Tailscale endpoint lives inside WSL, Windows may be awake while WSL or Tailscale is not running. Confirm the intended SSH endpoint resumes before relying on it unattended.
-- Without an existing off-network wake path or a trusted, always-on device on the home LAN, Elsewhere cannot wake a sleeping PC from another network. It does not create a relay or open a public port.
+The button shows whenever the selected PC doesn't answer. It stays hidden if another machine answers at that address, or if the PC answers but refuses the login.
+
+## 6. Test it once
+
+Only when no work is running, with a way to press the power button.
+
+1. Sleep, wait two minutes, then Wake. Do it at home, and again with the Mac or phone on mobile data.
+2. Shut down, wait two minutes, then Wake. If it only works from sleep, check the BIOS settings and Fast Startup above.
+3. If Windows starts but nothing answers, WSL or its Tailscale didn't start. It has to start with Windows, without anyone signing in.

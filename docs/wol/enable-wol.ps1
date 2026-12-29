@@ -28,7 +28,7 @@ foreach ($name in "Wake on Magic Packet", "Shutdown Wake-On-Lan") {
   $property = Get-NetAdapterAdvancedProperty -Name $Adapter -DisplayName $name -ErrorAction SilentlyContinue
   if ($property) { Set-NetAdapterAdvancedProperty -Name $Adapter -DisplayName $name -DisplayValue "Enabled" }
 }
-foreach ($name in "Energy Efficient Ethernet", "Green Ethernet") {
+foreach ($name in "Energy Efficient Ethernet", "Energy-Efficient Ethernet", "Green Ethernet") {
   $property = Get-NetAdapterAdvancedProperty -Name $Adapter -DisplayName $name -ErrorAction SilentlyContinue
   if ($property) { Set-NetAdapterAdvancedProperty -Name $Adapter -DisplayName $name -DisplayValue "Disabled" }
 }
