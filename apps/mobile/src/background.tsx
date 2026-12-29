@@ -7,3 +7,4 @@ export async function startBackground(): Promise<void> {}
 export async function pinWidget(): Promise<boolean> { return false; }
 export async function askToNotify(): Promise<boolean> { return true; }
 export async function refreshNotification(): Promise<void> {}
+export async function seeOff(): Promise<void> {}

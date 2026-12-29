@@ -44,6 +44,7 @@ export function createPhoneServer(token: string, pc: Pc): Server {
         res.writeHead(200, { "content-type": "image/png", "content-length": png.length });
         return void res.end(png);
       }
+      if (route === "POST /v1/power/cancel") return send(res, 200, await pc.cancel());
       if (route === "POST /v1/stay-on") return send(res, 200, await pc.stayOn());
       if (route === "GET /v1/lights") return send(res, 200, await pc.lights());
       if (route === "GET /v1/space") return send(res, 200, pc.space.read());

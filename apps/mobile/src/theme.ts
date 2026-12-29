@@ -12,7 +12,7 @@ export const font = { regular: "Figtree_400Regular", medium: "Figtree_500Medium"
 
 export type Scene = "on" | "night" | "fog" | "dawn";
 /** The landscape says the state before the words do. */
-export const sceneOf = (state: State): Scene => (state === "on" ? "on" : state === "asleep" || state === "off" ? "night" : state === "waking" || state === "restarting" ? "dawn" : "fog");
+export const sceneOf = (state: State): Scene => (state === "on" || state === "leaving" ? "on" : state === "asleep" || state === "off" ? "night" : state === "waking" || state === "restarting" ? "dawn" : "fog");
 
 /** `base` continues the bottom edge of the picture. */
 export const scenes = {

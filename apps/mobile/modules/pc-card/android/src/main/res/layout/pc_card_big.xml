@@ -12,6 +12,7 @@
     </LinearLayout>
 
     <TextView android:id="@+id/text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:layout_marginEnd="64dp" android:ellipsize="end" android:maxLines="2" android:textColor="#f2ffffff" android:textSize="15sp" />
+    <Chronometer android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:singleLine="true" android:textColor="#f2ffffff" android:textSize="15sp" android:visibility="gone" />
 
     <LinearLayout android:id="@+id/icons" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:visibility="gone">
       <ImageView android:id="@+id/icon1" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:importantForAccessibility="no" android:visibility="gone" />
@@ -22,6 +23,7 @@
     </LinearLayout>
 
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <ProgressBar android:id="@+id/bar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="16dp" android:layout_marginBottom="8dp" android:importantForAccessibility="no" android:indeterminateTint="#ffca6b" android:max="1000" android:progressBackgroundTint="#ffffff" android:progressTint="#ffca6b" android:visibility="gone" />
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp">
       <TextView android:id="@+id/button1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/pc_card_primary" android:gravity="center" android:singleLine="true" android:textColor="#142f27" android:textSize="15sp" android:textStyle="bold" android:visibility="gone" />

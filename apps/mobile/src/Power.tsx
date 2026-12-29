@@ -36,6 +36,7 @@ export function Power({ asking, choose, canWake, onSent }: { asking: Action | nu
     <>
       <DockText title={`${action.label} now?`}>
         <DockLine>{action.ask}{action.id === "sleep" && !canWake ? " To wake it from here, set up Alexa first." : ""}</DockLine>
+        {send.isPending && <DockLine>Checking what it's doing…</DockLine>}
         {reason && <DockLine tone="warning">{`Still running: ${reason}. Doing this now cuts it off.`}</DockLine>}
         {problem && <DockLine tone="danger">{problem}</DockLine>}
       </DockText>

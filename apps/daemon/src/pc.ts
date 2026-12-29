@@ -6,7 +6,7 @@ import type { RgbAction } from "@vmc/shared/rgb";
 import { DEV_PREVIEW_SCRIPT, parseDevPreviewList } from "../../desktop/src/main/services/devPreviewDiscovery";
 import { HOST_SLEEP_SCRIPT, parseHostSleep } from "../../desktop/src/main/services/hostSleep";
 import { BUSY_SCRIPT, parseBusy } from "../../desktop/src/main/services/pcMode";
-import { launchScript } from "../../desktop/src/main/services/power";
+import { CANCEL_SCRIPT, launchScript } from "../../desktop/src/main/services/power";
 import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
 import { cleanSpace, scanSpace } from "../../desktop/src/main/services/space";
 import { runLocal } from "../../desktop/src/main/services/ssh";
@@ -71,6 +71,8 @@ export interface Pc {
   /** `from` is the address of the phone that asked. */
   status(from?: string): Promise<PhoneStatus>;
   power(action: PowerAction, force: boolean): Promise<PhonePowerResult>;
+  /** Stops a shutdown or restart asked for with `power`. The idle watcher stays as it is. */
+  cancel(): Promise<{ cancelled: boolean }>;
   /** Turns the idle watcher off and stops a shutdown that is counting down. */
   stayOn(): Promise<PhoneStatus["idle"]>;
   /** Sleeps or shuts down by itself once WSL has been idle that long. */
@@ -94,7 +96,7 @@ export const realPc: Pc = {
       sleep: parseHostSleep(quick.stdout)?.status ?? null,
       idle: idleOf(quick.stdout),
       phone,
-      can: ["idle", "lights", "space"],
+      can: ["idle", "lights", "space", "cancel"],
     };
   },
   async power(action, force) {
@@ -104,6 +106,11 @@ export const realPc: Pc = {
     if (reasons.length > 0 && !force) return { ok: false, busy: true, reason: reasons.join(", "), error: null };
     const started = (await sh(launchScript(action), 20_000)).stdout.includes("@@STARTED");
     return { ok: started, busy: false, reason: null, error: started ? null : "The PC didn't confirm it started." };
+  },
+  async cancel() {
+    const { stdout } = await sh(CANCEL_SCRIPT, 15_000);
+    if (!/^@@(CANCELLED|NOTHING)$/m.test(stdout)) throw new Error("No answer from the cancel script");
+    return { cancelled: stdout.includes("@@CANCELLED") };
   },
   stayOn: () => changeIdle(DISARM_SCRIPT, false),
   whenIdle: ({ action, idleMinutes }) => changeIdle(buildArmScript({ action, idleMinutes, graceSeconds: GRACE_SECONDS }), true),

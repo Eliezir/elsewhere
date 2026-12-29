@@ -2,7 +2,8 @@
 
 Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
 
-- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. After you put the PC to sleep it offers **Wake**. Change when it shows in the app's settings.
+- **Shutting down or restarting:** the phone counts down the 30 seconds Windows gives, in the app, the notification and the widget. **Keep it on** stops it until then. After that it follows the PC until it stops answering, then says it's off, or that it didn't shut down. **Keep it on** needs an up to date phone server on the PC.
+- **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. A tap answers at once, and the card shows a moving bar until the PC is gone. After sleep it offers **Wake**, after a shutdown **Turn on**. Change when it shows in the app's settings.
 - **Lights:** loads the **Lights off** or **Restore** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
 - **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
 - **When it's idle:** stay on, sleep or shut down after 15 minutes to 2 hours with WSL idle. It replaces what the Mac app set.
@@ -27,6 +28,8 @@ With the app closed, Android lets it check about every 15 minutes, and less ofte
 Android 12 and newer put their own frame around custom notifications, except for apps made for Android 11 or older. So `plugins/older-android.js` marks the app as made for Android 11 (API 30). The cost: Android may warn when you install it, and the Play Store wouldn't take it.
 
 `modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
+
+The card's clock is Android's own, so it keeps counting while the app sleeps. Android pauses an app that's put away, so `KeepRunningService` keeps it going (2 minutes at most) while the PC leaves. If Android stops it anyway, the card takes itself down instead of showing something old.
 
 An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 4 MB. Other projects get a letter.
 

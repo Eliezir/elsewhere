@@ -1,11 +1,12 @@
-import type { GamingResult, PowerAction, VmTarget } from "@vmc/shared";
+import { POWER_START_SECONDS, POWER_WARNING_SECONDS as GRACE_SECONDS, type GamingResult, type PowerAction, type VmTarget } from "@vmc/shared";
 import { BUSY_SCRIPT, parseBusy } from "./pcMode";
 import { lanMouse } from "./lanMouse";
 import { describeSshFailure, runSsh } from "./ssh";
 
 const POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
 const SHUTDOWN = "/mnt/c/Windows/System32/shutdown.exe";
-const GRACE_SECONDS = 30;
+
+const WAITING = `sleep ${POWER_START_SECONDS}; sh /tmp/vmc-power.sh`;
 
 export function powerJob(action: PowerAction): string {
   if (action === "sleep") return `${POWERSHELL} -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState("Suspend", $false, $false)'\n`;
@@ -17,10 +18,20 @@ export function powerJob(action: PowerAction): string {
 export function launchScript(action: PowerAction): string {
   return `cat > /tmp/vmc-power.sh <<'VMC_JOB'
 ${powerJob(action)}VMC_JOB
-setsid nohup sh -c 'sleep 3; sh /tmp/vmc-power.sh' >/dev/null 2>&1 </dev/null &
+setsid nohup sh -c '${WAITING}' >/dev/null 2>&1 </dev/null &
 echo "@@STARTED"
 `;
 }
+
+/** Stops a shutdown or restart that hasn't happened yet: before Windows heard of it, or while it warns. */
+export const CANCEL_SCRIPT = `off() { ${SHUTDOWN} /a >/dev/null 2>&1; }
+stopped=1
+pkill -f '^sh -c ${WAITING}' && stopped=0
+off && stopped=0
+# Between the two, Windows may be hearing of it right now.
+[ "$stopped" = 0 ] || { sleep 1; off && stopped=0; }
+if [ "$stopped" = 0 ]; then echo "@@CANCELLED"; else echo "@@NOTHING"; fi
+`;
 
 export interface PowerDeps {
   checkBusy: (target: VmTarget) => Promise<{ reachable: boolean; reasons: string[]; error: string | null }>;

@@ -1,5 +1,5 @@
 import { WORKING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
-import type { Memory, State } from "./state";
+import { secondsLeft, type Action, type Memory, type State } from "./state";
 
 const HOLDS: Record<string, string> = {
   "not-work": "the PC isn't in Work mode", "in-use": "someone is using it", screen: "an app keeps the screen on", "windows-busy": "Windows is busy",
@@ -52,14 +52,28 @@ export function clock(at: number, now = Date.now()): string {
   return day.toDateString() === today.toDateString() ? time : `${day.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
-export const HEADLINE: Record<State, string> = {
+const HEADLINE: Record<Exclude<State, "leaving">, string> = {
   on: "On.", asleep: "Asleep.", off: "Off.", restarting: "Restarting.", waking: "Waking up.", "not-woken": "Didn't wake.",
   "no-answer": "No answer.", "tailscale-off": "Tailscale is off.", "no-internet": "No internet.", problem: "Can't connect.",
 };
 
 const LEAVING = { sleep: "Going to sleep", shutdown: "Shutting down", restart: "Restarting" } as const;
-/** The PC took a power action from this phone and is still answering. */
-export const leaving = (state: State, memory: Memory): string | null => (state === "on" && memory.sent ? LEAVING[memory.sent.action] : null);
+export const leaving = (action: Action): string => LEAVING[action];
+export const headline = (state: State, { sent }: Pick<Memory, "sent">): string => (state === "leaving" ? `${leaving(sent?.action ?? "shutdown")}.` : HEADLINE[state]);
+
+/** "0:24" */
+export const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** What the PC is doing about it now. */
+export function leavingText(sent: NonNullable<Memory["sent"]>, now: number): string {
+  if (sent.action === "sleep") return "Windows is saving its place";
+  const left = secondsLeft(sent, now);
+  return left > 0 ? `In ${left} s` : "Closing Windows";
+}
+
+export const STAYED = { sleep: "It didn't go to sleep", shutdown: "It didn't shut down", restart: "It didn't restart" } as const;
+/** The PC took the action and is still on long after. */
+export const stayedText = (action: Action): string => `${STAYED[action]}. Something on the PC stopped it`;
 
 /** "3 agents" */
 export const agentCount = (count: number) => `${count} ${count === 1 ? "agent" : "agents"}`;
@@ -68,7 +82,8 @@ export const agentCount = (count: number) => `${count} ${count === 1 ? "agent" :
 export function shortText(state: State, memory: Memory, now = Date.now()): string {
   const since = memory.sent ? `Since ${clock(memory.sent.at, now)}` : "";
   switch (state) {
-    case "on": return leaving(state, memory) ?? ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, memory.agents ? `${agentCount(memory.agents)} working` : null].filter(Boolean).join(" · ") || "Nothing running");
+    case "leaving": return memory.sent && memory.sent.action !== "sleep" ? "Within a minute" : "Everything stays open";
+    case "on": return memory.stayed ? STAYED[memory.stayed.action] : ([memory.upSince ? `For ${duration((now - memory.upSince) / 1000)}` : null, memory.agents ? `${agentCount(memory.agents)} working` : null].filter(Boolean).join(" · ") || "Nothing running");
     case "asleep": case "off": return since;
     case "restarting": return "Back in a few minutes";
     case "waking": return "Waiting for the PC";

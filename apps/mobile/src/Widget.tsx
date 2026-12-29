@@ -5,8 +5,9 @@ import fog from "../assets/scenes/fog-wide.jpg";
 import night from "../assets/scenes/night-wide.jpg";
 import on from "../assets/scenes/on-wide.jpg";
 import type { Checked } from "./check";
+import { secondsLeft } from "./state";
 import { sceneOf } from "./theme";
-import { clock, HEADLINE, leaving, shortText } from "./words";
+import { clock, headline as headlineOf, shortText } from "./words";
 
 const pictures = { on, night, fog, dawn };
 const ICONS = {
@@ -26,7 +27,8 @@ function keysOf(view: WidgetView): Key[] {
   const { state, memory } = view.checked;
   const wake: Key = view.canWake ? { icon: "sun", label: "Wake", action: "WAKE" } : { icon: "sun", label: "Wake", action: "OPEN_URI", uri: "elsewhere:///wake" };
   if (view.question) return [{ icon: "yes", label: "Sleep anyway", action: "SLEEP_ANYWAY" }, { icon: "no", label: "Cancel", action: "CHECK" }];
-  if (leaving(state, memory) || state === "waking" || state === "restarting") return [retry];
+  if (state === "leaving" && memory.sent && memory.sent.action !== "sleep" && memory.canCancel && secondsLeft(memory.sent, view.checked.at) > 1) return [{ icon: "sun", label: "Keep it on", action: "KEEP" }];
+  if (state === "leaving" || state === "waking" || state === "restarting") return [retry];
   if (state === "on") return [{ icon: "moon", label: "Sleep", action: "SLEEP" }, { icon: "power", label: "Shut down", action: "OPEN_URI", uri: "elsewhere:///?ask=shutdown" }];
   if (state === "asleep" || state === "off") return [wake];
   if (state === "no-answer" || state === "not-woken") return [wake, retry];
@@ -69,7 +71,7 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
   const narrow = width < 250;
   const tall = height >= 260 && !narrow;
   const keys = keysOf(view).slice(0, bar && narrow ? 1 : 2);
-  const headline = checked ? HEADLINE[checked.state] : "No PC yet.";
+  const headline = checked ? headlineOf(checked.state, checked.memory) : "No PC yet.";
   const line = view.question ?? view.problem ?? (checked ? shortText(checked.state, checked.memory, checked.at) : "Open the app to pair it");
   const room = width - 40 - (bar ? keys.length * 56 : 0);
   // About half the letter height per letter, so the longest state still fits a small widget.

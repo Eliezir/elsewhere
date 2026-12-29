@@ -1,4 +1,4 @@
-import { PhoneLightsSchema, PhonePowerResultSchema, PhoneSpaceSchema, PhoneStatusSchema, type PhoneIdle, type PhoneLights, type PhonePair, type PhonePower, type PhonePowerResult, type PhoneSpace, type PhoneSpaceClean, type PhoneStatus } from "@vmc/shared/phone";
+import { PhoneCancelSchema, PhoneLightsSchema, PhonePowerResultSchema, PhoneSpaceSchema, PhoneStatusSchema, type PhoneIdle, type PhoneLights, type PhonePair, type PhonePower, type PhonePowerResult, type PhoneSpace, type PhoneSpaceClean, type PhoneStatus } from "@vmc/shared/phone";
 
 const TIMEOUT_MS = 12_000;
 
@@ -32,6 +32,11 @@ export async function getStatus(pair: PhonePair, timeout?: number): Promise<Phon
 
 export async function power(pair: PhonePair, input: PhonePower): Promise<PhonePowerResult> {
   return PhonePowerResultSchema.parse(await call(pair, "/v1/power", { method: "POST", body: JSON.stringify(input) }, 40_000));
+}
+
+/** Stops a shutdown or restart on its way. False when it was too late, or there was none. */
+export async function cancelPower(pair: PhonePair): Promise<boolean> {
+  return PhoneCancelSchema.parse(await call(pair, "/v1/power/cancel", { method: "POST" }, 15_000)).cancelled;
 }
 
 export async function stayOn(pair: PhonePair): Promise<void> {

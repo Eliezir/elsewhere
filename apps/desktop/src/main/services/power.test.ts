@@ -1,5 +1,9 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { launchScript, powerAction, powerJob, type PowerDeps } from "./power";
+import { CANCEL_SCRIPT, launchScript, powerAction, powerJob, type PowerDeps } from "./power";
 
 const target = { host: "pc", user: "u" };
 
@@ -46,4 +50,36 @@ describe("power actions", () => {
     expect(await powerAction(target, "sleep", false, value)).toMatchObject({ ok: false, error: "no route" });
     expect(calls).toEqual([]);
   });
+});
+
+describe.runIf(process.platform === "linux")("cancelling a shutdown", () => {
+  /** A stand-in for Windows: `/s` and `/r` leave a pending shutdown, `/a` removes it or fails. */
+  function pretendWindows() {
+    const dir = mkdtempSync(join(tmpdir(), "vmc-power-"));
+    const pending = join(dir, "pending");
+    writeFileSync(join(dir, "shutdown.exe"), `#!/bin/sh\nif [ "$1" = /a ]; then rm "${pending}" 2>/dev/null; else touch "${pending}"; fi\n`, { mode: 0o755 });
+    const run = (script: string) => execFileSync("sh", ["-s"], { encoding: "utf8", input: script.replaceAll("/mnt/c/Windows/System32/shutdown.exe", join(dir, "shutdown.exe")).replaceAll("/tmp/vmc-power.sh", join(dir, "job.sh")) });
+    return { run, pending, done: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("works before Windows has heard of it", async () => {
+    const pc = pretendWindows();
+    pc.run(launchScript("shutdown"));
+    expect(pc.run(CANCEL_SCRIPT)).toContain("@@CANCELLED");
+    await wait(4_000);
+    expect(existsSync(pc.pending)).toBe(false);
+    pc.done();
+  }, 10_000);
+
+  it("works while Windows warns, and says when there was nothing to stop", async () => {
+    const pc = pretendWindows();
+    pc.run(launchScript("restart"));
+    await wait(3_800);
+    expect(existsSync(pc.pending)).toBe(true);
+    expect(pc.run(CANCEL_SCRIPT)).toContain("@@CANCELLED");
+    expect(existsSync(pc.pending)).toBe(false);
+    expect(pc.run(CANCEL_SCRIPT)).toContain("@@NOTHING");
+    pc.done();
+  }, 10_000);
 });

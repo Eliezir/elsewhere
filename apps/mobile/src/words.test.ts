@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { EMPTY } from "./state";
-import { agentText, clock, duration, idleText, leaving, shortText, windowsSleep } from "./words";
+import { agentText, clock, duration, headline, idleText, leavingText, shortText, windowsSleep } from "./words";
 
 const off = { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null };
 const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, phase: "waiting" as const, hold: null, sleepInMs: 300_000, last: null };
@@ -26,8 +26,11 @@ it("fits the state in one line for the widget", () => {
   const memory = { ...EMPTY, upSince: now - 3 * 3_600_000, seenAt: at };
   expect(shortText("on", memory, now)).toBe("For 3 h");
   expect(shortText("on", { ...memory, agents: 1 }, now)).toBe("For 3 h · 1 agent working");
-  expect(shortText("on", { ...memory, sent: { action: "sleep", at: now } }, now)).toBe("Going to sleep");
-  expect(leaving("asleep", { ...memory, sent: { action: "sleep", at } })).toBeNull();
+  expect(shortText("on", { ...memory, stayed: { action: "shutdown", at } }, now)).toBe("It didn't shut down");
+  const sent = { action: "shutdown" as const, at: now };
+  expect([headline("leaving", { sent }), shortText("leaving", { ...memory, sent }, now)]).toEqual(["Shutting down.", "Within a minute"]);
+  expect([headline("off", { sent }), headline("leaving", { sent: { ...sent, action: "sleep" } })]).toEqual(["Off.", "Going to sleep."]);
+  expect([leavingText(sent, now + 9_000), leavingText(sent, now + 33_000)]).toEqual(["In 24 s", "Closing Windows"]);
   expect(shortText("asleep", { ...memory, sent: { action: "sleep", at } }, now)).toBe(`Since ${clock(at, now)}`);
   expect(shortText("no-answer", memory, now)).toBe(`Last seen ${clock(at, now)}`);
   expect(shortText("no-answer", EMPTY, now)).toBe("Not seen yet");

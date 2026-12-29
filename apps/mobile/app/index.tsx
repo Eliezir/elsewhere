@@ -1,21 +1,23 @@
 import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Check, Ellipsis, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
-import { askToNotify, refreshNotification } from "../src/background";
-import { wakePc, type Checked } from "../src/check";
+import { askToNotify, refreshNotification, seeOff } from "../src/background";
+import { keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
 import { memoryStore, pairStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
+import { Bar, useNow } from "../src/Progress";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
-import { WAKE_MS, type Action, type State } from "../src/state";
+import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
-import { agentText, clock, duration, HEADLINE, idleText, isWorking, leaving } from "../src/words";
+import { agentText, clock, countdown, duration, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
   const pair = pairStore.use();
@@ -42,11 +44,14 @@ function Pc({ pair }: { pair: PhonePair }) {
   }, [link.ask]);
   useEffect(() => void askToNotify().then((ok) => (ok ? refreshNotification() : undefined)), []);
 
-  const checked = query.data ?? null;
+  // What was sent is known here before the next check, so the screen changes with the tap.
+  const checked = query.data ? withSent(query.data, saved?.sent ?? null) : null;
   const state = checked?.state;
   const status = checked?.status ?? null;
-  const counting = status?.idle.state === "counting-down";
+  const sent = state === "leaving" ? checked?.memory.sent ?? null : null;
+  const counting = sent === null && status?.idle.state === "counting-down";
   const scene = state ? sceneOf(state) : "fog";
+  useEffect(() => { if (sent) void seeOff().then(refetch); }, [sent?.at]);
   const pull = async () => {
     setPulling(true);
     await query.refetch();
@@ -55,14 +60,15 @@ function Pc({ pair }: { pair: PhonePair }) {
   const onWake = () => (canWake ? wake.mutate() : router.push("/wake"));
 
   return (
-    <Scenery scene={scene} lift={status ? 130 : state === "no-answer" ? 60 : 0} dim={asking !== null && status !== null}>
+    <Scenery scene={scene} turning={sent && { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) }} lift={status && !sent ? 130 : state === "no-answer" ? 60 : 0} dim={asking !== null && status !== null && !sent}>
       <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 120 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[color.accent]} />}>
-        {checked && state ? <Headline live text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : HEADLINE[state]} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. Nobody is using it.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
-        {status && asking === null && <Live pair={pair} status={status} />}
+        {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. Nobody is using it.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
+        {status && !sent && asking === null && <Live pair={pair} status={status} />}
       </ScrollView>
       <Dock scene={scene}>
         {!checked || !state ? <DockText title="One moment…" />
+          : sent ? <LeavingDock sent={sent} canCancel={checked.memory.canCancel} onKept={refetch} />
           : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
           : <Silent checked={checked} busy={pulling} retry={() => void pull()} wake={onWake} waking={wake.isPending} problem={wake.isError ? wake.error.message : null} />}
       </Dock>
@@ -70,11 +76,45 @@ function Pc({ pair }: { pair: PhonePair }) {
   );
 }
 
-const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const AFTER = { sleep: "asleep", shutdown: "off", restart: "restarting" } as const satisfies Record<Action, State>;
+
+/** The last check with the action this phone just sent, or just took back. */
+function withSent(checked: Checked, sent: Sent | null): Checked {
+  if (sent?.at === checked.memory.sent?.at || (checked.state !== "on" && checked.state !== "leaving")) return checked;
+  return { ...checked, state: sent && !sent.gone ? "leaving" : "on", memory: { ...checked.memory, sent } };
+}
+
+function Leaving({ sent, name }: { sent: Sent; name: string }) {
+  const left = secondsLeft(sent, useNow(leavesAt(sent)));
+  if (sent.action === "sleep") return <Headline live text="Going to sleep." detail="Everything stays open." />;
+  const word = sent.action === "restart" ? "restarts" : "shuts down";
+  return left > 0 ? <Headline text={countdown(left)} detail={`until ${name} ${word}. Windows is warning anyone who's using it.`} />
+    : <Headline live text={`${leaving(sent.action)}.`} detail="Windows is closing everything." />;
+}
+
+function LeavingDock({ sent, canCancel, onKept }: { sent: Sent; canCancel: boolean; onKept: () => void }) {
+  const left = secondsLeft(sent, useNow(leavesAt(sent)));
+  const keep = useMutation({
+    mutationFn: keepOn,
+    onSettled: onKept,
+    onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
+  });
+  const warning = sent.action !== "sleep" && left > 0;
+  const title = warning ? (sent.action === "restart" ? "Restarting soon" : "Shutting down soon") : sent.action === "sleep" ? "Waiting for it to fall asleep" : "Waiting for it to go quiet";
+  return (
+    <>
+      <DockText title={title}>
+        <View style={{ paddingVertical: 8 }}><Bar label={title} from={sent.at} to={warning ? leavesAt(sent) : undefined} /></View>
+        {keep.isError && <DockLine tone="danger">{keep.error.message}</DockLine>}
+      </DockText>
+      {canCancel && warning && <Keys><Key tone="main" label="Keep it on" icon={(ink) => <Sun size={19} color={ink} />} busy={keep.isPending} disabled={left <= 1} onPress={() => keep.mutate()} /></Keys>}
+    </>
+  );
+}
 
 function detailOf({ state, memory, status, problem, at }: Checked): string {
   const since = memory.sent ? `Since ${clock(memory.sent.at, at)}. ` : "";
-  const details: Record<Exclude<State, "on">, string> = {
+  const details: Record<Exclude<State, "on" | "leaving">, string> = {
     asleep: `${since}Everything stays open.`,
     off: `${since}Windows needs to start and log in before it answers.`,
     restarting: "It usually answers again in a few minutes.",
@@ -85,9 +125,9 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
     "no-internet": "This phone is offline. The PC may still be on.",
     problem: problem ?? "Something went wrong.",
   };
+  if (state === "leaving") return "";
   if (state !== "on") return details[state];
-  const gone = leaving(state, memory);
-  if (gone) return `${gone}.`;
+  if (memory.stayed) return `${stayedText(memory.stayed.action)}.`;
   const up = status?.health ? `For ${duration(status.health.uptimeSeconds)}. ` : "";
   return `${up}${status ? `${idleText(status)}.` : ""}`;
 }
@@ -153,12 +193,13 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
   const { state, memory, at } = checked;
   const [failed, setFailed] = useState<string | null>(null);
   const open = (url: string, name: string) => void Linking.openURL(url).then(() => setFailed(null), () => setFailed(`${name} didn't open. Open it yourself.`));
-  const again = <Key tone={state === "no-internet" || state === "restarting" ? "main" : "plain"} label="Try again" busy={busy} onPress={retry} />;
+  const again = <Key tone={state === "no-internet" ? "main" : "plain"} label="Try again" busy={busy} onPress={retry} />;
   const wakeKey = <Key tone="main" label="Wake the PC" icon={(ink) => <Sun size={19} color={ink} />} busy={waking} onPress={wake} />;
   const message = problem ?? failed;
   const error = message && <View style={{ paddingHorizontal: 14, paddingTop: 10 }} accessibilityLiveRegion="polite"><DockLine tone="danger">{message}</DockLine></View>;
 
   if (state === "waking") return <Waiting since={memory.wakeAt ?? at} />;
+  if (state === "restarting") return <><DockText title="Waiting for it to come back"><View style={{ paddingVertical: 8 }}><Bar label="Waiting for the PC to come back" from={at} /></View></DockText><Keys>{again}</Keys></>;
   if (state === "tailscale-off") return <>{error}<Keys>{again}<Key tone="main" label="Open Tailscale" onPress={() => open("tailscale://", "Tailscale")} /></Keys></>;
   if (state === "problem") return <Keys>{again}<Key tone="main" label="Pair again" onPress={() => router.push("/pair")} /></Keys>;
   if (state === "asleep") return <>{error}<Keys>{wakeKey}</Keys></>;
@@ -179,21 +220,14 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
 }
 
 function Waiting({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
-  const passed = Math.min(WAKE_MS, Math.max(0, now - since));
+  const passed = Math.min(WAKE_MS, Math.max(0, useNow(since) - since));
   return (
     <View style={{ padding: 14, gap: 12 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text kind="strong" style={{ color: color.onDark }}>{`Waiting for ${Math.round(passed / 1000)} s`}</Text>
         <Text style={{ color: color.onDarkSoft }}>up to 2 min</Text>
       </View>
-      <View accessible={false} style={{ height: 6, borderRadius: 3, backgroundColor: "#ffffff29", overflow: "hidden" }}>
-        <View style={{ width: `${(passed / WAKE_MS) * 100}%`, height: 6, borderRadius: 3, backgroundColor: color.amber }} />
-      </View>
+      <Bar label="Waiting for the PC to wake" from={since} to={since + WAKE_MS} />
     </View>
   );
 }

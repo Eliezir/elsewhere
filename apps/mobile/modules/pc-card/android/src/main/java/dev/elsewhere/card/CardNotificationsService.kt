@@ -24,14 +24,15 @@ class CardNotificationBuilder(context: Context, notification: Notification) :
 
   @Suppress("DEPRECATION")
   override suspend fun build(): android.app.Notification {
-    val built = super.build()
-    val card = notificationContent.body?.optJSONObject("card") ?: return built
+    val card = notificationContent.body?.optJSONObject("card") ?: return super.build()
+    val expires = card.optLong("expiresIn")
+    val built = super.build().let { if (expires > 0) android.app.Notification.Builder.recoverBuilder(context, it).setTimeoutAfter(expires).build() else it }
     // Without the drawing, Android's own layout still shows the text and the buttons.
     try {
       val taps = built.actions?.map { it.actionIntent }.orEmpty()
-      val small = PcCard.draw(context, card, taps, big = false)
-      built.contentView = small
-      built.bigContentView = if (taps.isEmpty()) small else PcCard.draw(context, card, taps, big = true)
+      built.contentView = PcCard.draw(context, card, taps, big = false)
+      // Also without buttons, so the card keeps its height while it waits for an answer.
+      built.bigContentView = PcCard.draw(context, card, taps, big = true)
     } catch (error: Exception) {
       Log.e("PcCard", "Couldn't draw the card.", error)
     }

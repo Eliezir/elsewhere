@@ -7,5 +7,5 @@ export const useChecked = (pair: PhonePair | null) => useQuery({
   queryKey: ["check", pair?.host],
   queryFn: () => check(),
   enabled: pair !== null,
-  refetchInterval: ({ state: { data } }) => (!data || data.state === "waking" || data.state === "restarting" || data.memory.sent || data.status?.idle.state === "counting-down" || data.status?.scanning ? 3_000 : 10_000),
+  refetchInterval: ({ state: { data } }) => (!data || data.state === "leaving" || data.state === "waking" || data.state === "restarting" || data.status?.idle.state === "counting-down" || data.status?.scanning ? 3_000 : 10_000),
 });

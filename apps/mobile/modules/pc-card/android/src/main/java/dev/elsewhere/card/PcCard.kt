@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -29,7 +30,15 @@ object PcCard {
     // Android draws a new card over the old one's views, so everything the card can show is set or hidden every time.
     // Closed, there is one line for either the projects or the words.
     val text = card.optString(if (big) "detail" else "text")
-    show(views, R.id.text, text)
+    // Counts down by itself, so it stays right while the app is paused.
+    val left = if (card.has("until")) card.getLong("until") - System.currentTimeMillis() else 0
+    show(views, R.id.text, if (left > 0) "" else text)
+    views.setChronometerCountDown(R.id.clock, true)
+    views.setChronometer(R.id.clock, SystemClock.elapsedRealtime() + left, "In %s", left > 0)
+    views.setViewVisibility(R.id.clock, visible(left > 0))
+    val progress = card.opt("progress")
+    views.setProgressBar(R.id.bar, 1000, ((progress as? Number)?.toDouble()?.times(1000))?.toInt() ?: 0, progress == "busy")
+    views.setViewVisibility(R.id.bar, visible(progress != null))
     if (big) show(views, R.id.time, card.optString("time"))
     val projects = card.optJSONArray("projects")
     val count = if (big || text.isEmpty()) projects?.length() ?: 0 else 0

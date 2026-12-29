@@ -12,5 +12,6 @@ android {
 
 dependencies {
   implementation project(':expo-notifications')
+  implementation 'com.facebook.react:react-android'
   implementation 'androidx.core:core:1.17.0'
 }

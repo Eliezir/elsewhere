@@ -1,8 +1,8 @@
 import { sceneOf, type Scene } from "./theme";
-import type { Memory, State } from "./state";
-import { agentCount, clock, duration, leaving } from "./words";
+import { leavesAt, secondsLeft, type Memory, type State } from "./state";
+import { agentCount, clock, duration, leavingText, STAYED } from "./words";
 
-export type Category = "pc_on" | "pc_asleep" | "pc_asleep_alexa" | "pc_ask_sleep" | "pc_ask_shutdown";
+export type Category = "pc_on" | "pc_leaving" | "pc_asleep" | "pc_asleep_alexa" | "pc_ask_sleep" | "pc_ask_shutdown";
 /** Says what the notification's drawing shows. Read by `modules/pc-card` on Android. The buttons follow the order of the category's. */
 export interface Card {
   scene: Scene;
@@ -17,6 +17,12 @@ export interface Card {
   short?: string[];
   buttons?: string[];
   danger?: boolean;
+  /** Draws a bar: how far along it is from 0 to 1, or "busy" for one that only moves. */
+  progress?: number | "busy";
+  /** The clock in the text counts down to this moment by itself, also while the app sleeps. */
+  until?: number;
+  /** Takes the card down after this long, in case nothing is left running to do it. */
+  expiresIn?: number;
 }
 export interface Shown { card: Card; category?: Category; sticky?: boolean }
 
@@ -33,16 +39,42 @@ export const letterOf = (name: string): string => (/[\p{L}\p{N}]/u.exec(name)?.[
 const tiles = (memory: Memory, picture: (icon: string) => string | null): Card["projects"] =>
   memory.projects.map(({ name, icon }) => ({ letter: letterOf(name), hue: hueOf(name), icon: icon && picture(icon) }));
 
+const TITLES = { sleep: (name: string) => `Putting ${name} to sleep`, shutdown: (name: string) => `Shutting down ${name}`, restart: (name: string) => `Restarting ${name}` } as const;
+/** Longer than any of these takes. */
+const EXPIRES_MS = 3 * 60_000;
+
+/** Shown the moment a button is tapped, before the PC or Alexa answered. */
+export function busyCard(doing: "sleep" | "shutdown" | "wake" | "keep", memory: Memory): Shown {
+  const name = memory.name ?? "your PC";
+  const title = doing === "wake" ? `Waking ${name}` : doing === "keep" ? `Keeping ${name} on` : TITLES[doing](name);
+  const text = doing === "wake" ? "Asking Alexa" : `Asking ${name}`;
+  return { card: { scene: doing === "wake" ? "dawn" : "on", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
+}
+
 export function cardOf(state: State, memory: Memory, at: number, canWake: boolean, picture: (icon: string) => string | null): Shown {
   const name = memory.name ?? "Your PC";
-  const going = leaving(state, memory);
   const plain = (title: string, text: string): Card => ({ scene: sceneOf(state), title, text, detail: text });
-  if (going) return { card: plain(`${name}: ${going.toLowerCase()}`, "Windows is on it.") };
-  if (state === "waking") return { card: plain(`Waking ${name}`, "Waiting for it to answer") };
+  if (state === "leaving" && memory.sent) {
+    const { sent } = memory;
+    const left = sent.action === "sleep" ? 0 : secondsLeft(sent, at);
+    const keep = left > 1 && memory.canCancel;
+    return {
+      category: keep ? "pc_leaving" : undefined,
+      card: {
+        ...plain(TITLES[sent.action](name), leavingText(sent, at)), expiresIn: left > 0 ? leavesAt(sent) - at + 3_000 : EXPIRES_MS,
+        ...(left > 0 ? { progress: (at - sent.at) / (leavesAt(sent) - sent.at), until: leavesAt(sent) } : { progress: "busy" }),
+        ...(keep && { short: ["Keep it on"], buttons: ["Keep it on"] }),
+      },
+    };
+  }
+  if (state === "restarting") return { card: { ...plain(TITLES.restart(name), "Waiting for it to come back"), progress: "busy", expiresIn: EXPIRES_MS } };
+  if (state === "waking") return { card: { ...plain(`Waking ${name}`, "Waiting for it to answer"), progress: "busy", expiresIn: EXPIRES_MS } };
+  if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : ""), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
   if (state !== "on") {
     const woke = state !== "not-woken";
     return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 2 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
   }
+  if (memory.stayed) return { card: { ...plain(`${name} is still on`, STAYED[memory.stayed.action]), short: ["Sleep"], buttons: ["Sleep", "Shut down"] }, category: "pc_on", sticky: true };
   const uptime = memory.upSince === null ? null : duration((at - memory.upSince) / 1000);
   const free = memory.freeGb === null ? null : `${Math.round(memory.freeGb)} GB free`;
   const quiet = memory.quietSince === null ? null : `Agents quiet for ${duration((at - memory.quietSince) / 1000)}`;

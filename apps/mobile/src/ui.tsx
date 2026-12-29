@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { Check, ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import mascot from "../assets/mascot.png";
@@ -9,6 +9,7 @@ import dawn from "../assets/scenes/dawn.jpg";
 import fog from "../assets/scenes/fog.jpg";
 import night from "../assets/scenes/night.jpg";
 import on from "../assets/scenes/on.jpg";
+import { useBetween } from "./Progress";
 import { color, font, scenes, type Scene } from "./theme";
 
 const pictures = { on, night, fog, dawn };
@@ -19,16 +20,26 @@ export function Text({ kind = "body", style, ...props }: TextProps & { kind?: Ki
 }
 
 /** The full-screen landscape. `lift` moves it up to make room for what is on top. */
-export function Scenery({ scene, lift = 0, dim = false, children }: { scene: Scene; lift?: number; dim?: boolean; children: ReactNode }) {
+export function Scenery({ scene, lift = 0, dim = false, turning, children }: { scene: Scene; lift?: number; dim?: boolean; /** Slowly becomes another scene between two moments. */ turning?: { into: Scene; from: number; to: number } | null; children: ReactNode }) {
   const { width, height } = useWindowDimensions();
   const tall = Math.max(height, width * 2.22);
   return (
     <View style={{ flex: 1, backgroundColor: scenes[scene].base, overflow: "hidden" }}>
       <StatusBar style="light" />
       <Image source={pictures[scene]} resizeMode="cover" fadeDuration={0} accessible={false} style={{ position: "absolute", top: -lift, left: 0, width, height: tall }} />
+      {turning && <Turning {...turning} width={width} height={tall} />}
       {dim && <View style={[StyleSheet.absoluteFill, { backgroundColor: `${scenes[scene].base}99` }]} />}
       {children}
     </View>
+  );
+}
+
+function Turning({ into, from, to, width, height }: { into: Scene; from: number; to: number; width: number; height: number }) {
+  const opacity = useBetween(from, to);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scenes[into].base, opacity }]}>
+      <Image source={pictures[into]} resizeMode="cover" fadeDuration={0} accessible={false} style={{ width, height }} />
+    </Animated.View>
   );
 }
 

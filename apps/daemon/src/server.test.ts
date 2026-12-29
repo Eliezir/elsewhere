@@ -12,6 +12,7 @@ const SPACE = { state: "idle" as const, since: null, problem: null, scan: null, 
 const pc = {
   status: vi.fn(async () => ({ version: 1 as const, name: "pc", health: null, agents: [], scanning: false, projects: null, sleep: null, idle: { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null }, phone: null, can: [] })),
   power: vi.fn(async () => ({ ok: true, busy: false, reason: null, error: null })),
+  cancel: vi.fn(async () => ({ cancelled: true })),
   stayOn: vi.fn(async () => ({ state: "off" as const, action: null, idleMinutes: null, secondsLeft: null })),
   whenIdle: vi.fn<Pc["whenIdle"]>(async ({ action, idleMinutes }) => ({ state: "watching", action, idleMinutes, secondsLeft: null })),
   lights: vi.fn<Pc["lights"]>(async (action) => ({ state: "ready", last: action ?? null })),
@@ -44,6 +45,9 @@ it("accepts only the known requests", async () => {
   expect(pc.power).not.toHaveBeenCalled();
   expect(await (await call("/v1/power", { method: "POST", body: '{"action":"sleep"}' })).json()).toMatchObject({ ok: true });
   expect(pc.power).toHaveBeenCalledWith("sleep", false);
+  expect((await call("/v1/power/cancel")).status).toBe(404);
+  expect(pc.cancel).not.toHaveBeenCalled();
+  expect(await (await call("/v1/power/cancel", { method: "POST" })).json()).toEqual({ cancelled: true });
   expect((await call("/v1/stay-on", { method: "POST" })).status).toBe(200);
 });
 

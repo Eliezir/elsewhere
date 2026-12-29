@@ -3,13 +3,13 @@ import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { AppState } from "react-native";
 import { registerWidgetTaskHandler, requestPinWidget, requestWidgetUpdate, type WidgetInfo } from "react-native-android-widget";
-import { check, checkUntil, followChecks, sendPower, wakePc, type Checked } from "./check";
+import { check, checkUntil, followChecks, keepOn, sendPower, wakePc, type Checked } from "./check";
 import { forgetIcons } from "./icons";
 import { handleTap, setUpNotification, showNotification } from "./notification";
 import { pairStore, wakeStore } from "./pair";
 import { PcWidget, type WidgetView } from "./Widget";
 
-export { askToNotify } from "./notification";
+export { askToNotify, seeOff } from "./notification";
 export const canPinWidget = true;
 
 const WIDGET = "Pc";
@@ -27,7 +27,7 @@ async function follow(checked: Checked): Promise<void> {
   last = checked;
   const view = await viewOf(checked);
   const { memory, state } = checked;
-  const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, view.canWake, Math.floor(checked.at / 300_000)]);
+  const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, memory.stayed, view.canWake, Math.floor(checked.at / 300_000)]);
   const changed = next !== drawn;
   drawn = next;
   await Promise.all([
@@ -47,7 +47,10 @@ async function onWidget(action: string | undefined, info: WidgetInfo, render: (v
       const result = await sendPower("sleep", action === "SLEEP_ANYWAY");
       if (result.busy) return await show({ question: `Still running: ${result.reason}. Sleep anyway?` });
       if (!result.ok) return await show({ problem: result.error ?? "The PC couldn't do that." });
-      last = await checkUntil(({ state }) => state !== "on", 18_000);
+      last = await checkUntil(({ state }) => state !== "on" && state !== "leaving", 18_000);
+    } else if (action === "KEEP") {
+      await keepOn();
+      last = await check(6_000);
     } else if (action === "WAKE") {
       await wakePc();
       last = await checkUntil(({ state }) => state === "on", 22_000);

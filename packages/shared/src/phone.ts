@@ -4,6 +4,8 @@ import { GamingResultSchema, PowerActionSchema } from "./pcMode";
 import { RGB_ACTIONS } from "./rgb";
 import { IdleActionSchema } from "./shutdown";
 
+export { POWER_START_SECONDS, POWER_WARNING_SECONDS } from "./pcMode";
+
 /** What the phone app and the small server in WSL say to each other. Reached over Tailscale only. */
 export const PHONE_PORT = 47_615;
 
@@ -54,6 +56,9 @@ export const PhonePowerSchema = z.object({ action: PowerActionSchema, force: z.b
 export type PhonePower = z.input<typeof PhonePowerSchema>;
 export const PhonePowerResultSchema = GamingResultSchema;
 export type PhonePowerResult = z.infer<typeof PhonePowerResultSchema>;
+
+/** Whether a shutdown or restart was still on its way, and got stopped. */
+export const PhoneCancelSchema = z.object({ cancelled: z.boolean() });
 
 /** What the PC does by itself once WSL has been idle for a while. Turning it off is `stay-on`. */
 export const PhoneIdleSchema = z.object({ action: IdleActionSchema, idleMinutes: z.number().int().min(5).max(240) });
