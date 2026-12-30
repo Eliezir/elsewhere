@@ -36,6 +36,7 @@ function Pc({ pair }: { pair: PhonePair }) {
   const [asking, setAsking] = useState<Action | null>(null);
   const [pulling, setPulling] = useState(false);
   const canWake = Boolean(wakeStore.use());
+  const turning = useTailscale().busy;
   const saved = memoryStore.use();
   const query = useChecked(pair);
   const refetch = () => void query.refetch();
@@ -73,7 +74,7 @@ function Pc({ pair }: { pair: PhonePair }) {
         {status && !sent && asking === null && <Live pair={pair} status={status} onChange={refetch} />}
       </ScrollView>
       <Dock scene={scene}>
-        {!checked || !state ? <DockText title="One moment…" />
+        {!checked || !state ? <DockText title={turning ? "Turning Tailscale on" : "One moment…"} />
           : sent ? <LeavingDock sent={sent} canCancel={checked.memory.canCancel} onKept={refetch} />
           : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power canFinish={status.can.includes("finish") && !finishes(status.idle)} asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
           : <Silent checked={checked} busy={pulling} retry={() => void pull()} wake={onWake} waking={wake.isPending} problem={wake.isError ? wake.error.message : null} />}

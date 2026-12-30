@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { startBackground } from "../src/background";
+import { openedApp } from "../src/tailscale";
 import { memoryStore, notifyStore, pairStore, wakeStore } from "../src/pair";
 import { color } from "../src/theme";
 import { useAppUpdates } from "../src/updates";
@@ -27,10 +28,14 @@ export default function Layout() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-  // Stops asking the PC while the app is in the background.
+  // Stops asking the PC while the app is in the background, and turns Tailscale on when it comes back.
   useEffect(() => {
     if (Platform.OS === "web") return;
-    const subscription = AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+    if (AppState.currentState === "active") void openedApp();
+    const subscription = AppState.addEventListener("change", (state) => {
+      focusManager.setFocused(state === "active");
+      if (state === "active") void openedApp();
+    });
     return () => subscription.remove();
   }, []);
 

@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { checkUntil } from "./check";
 import { native } from "./native";
+import { readNet } from "./net";
+import { autoTailscaleStore, memoryStore, pairStore } from "./pair";
 
 interface Turning { busy: boolean; error: string | null; /** Tailscale isn't on this phone. */ missing: boolean }
 const IDLE: Turning = { busy: false, error: null, missing: false };
@@ -43,4 +45,18 @@ export async function turnOnTailscale(): Promise<void> {
   } catch {
     set({ ...IDLE, error: "Tailscale didn't turn on. Open it to see why." });
   }
+}
+
+let tried = false;
+/**
+ * Each time the app comes to the screen. It tries once, until Tailscale was on again: coming back from Tailscale's own screen
+ * also counts as opening the app, and one that refuses would open again and again.
+ */
+export async function openedApp(): Promise<void> {
+  if ((await pairStore.load()) === null || !(await autoTailscaleStore.load())) return;
+  const net = await readNet((await memoryStore.load()).address);
+  if (net.tailscale) tried = false;
+  if (net.tailscale || !net.internet || tried) return;
+  tried = true;
+  await turnOnTailscale();
 }
