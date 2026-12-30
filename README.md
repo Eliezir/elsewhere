@@ -44,9 +44,9 @@ Elsewhere is a remote for your own PC. See what it's doing, put it to sleep, and
 | Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.zip) |
 | Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.zip) |
 | Windows x64 | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.exe) |
-| Android | [Build it from the source](docs/MOBILE.md#build-the-app) |
+| Android phone | [APK](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-Android-0.6.0.apk) |
 
-The packages are unsigned, so the first start shows a warning. On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer.
+The Mac and Windows packages are unsigned, so the first start shows a warning. On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer. On Android, open the APK and allow the install when the phone asks. More in the [Android guide](docs/MOBILE.md#install-it).
 
 **Which ones do you need?** The Mac app does Dev Preview, Cleanup and remote control, and needs an SSH session into WSL. The Windows app runs on the PC itself, for automatic sleep, lighting and Work/Game modes. Either one can turn on the [Android app](docs/MOBILE.md#turn-it-on) and show its pairing code.
 
