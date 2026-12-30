@@ -62,6 +62,10 @@ export function notifySleepWarning(): void {
   sink("This PC sleeps in 1 minute", "Nothing is running. Move the mouse or press a key to keep it awake.", "settings");
 }
 
+export function notifyNewVersion(version: string, current: string): void {
+  sink(`Elsewhere ${version} is out`, `This computer has ${current}. The link is at the bottom of Settings.`, "settings");
+}
+
 export const notifier = createNotifier({ show: sink, now: () => Date.now(), prefs: getPrefs });
 
 export function installNotifications(openSection: (section: string) => void): void {

@@ -3,8 +3,9 @@
 Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
 
 - **Shutting down or restarting:** the phone counts down the 30 seconds Windows gives, in the app, the notification and the widget. **Keep it on** stops it until then. After that it follows the PC until it stops answering, then says it's off, or that it didn't shut down. **Keep it on** needs an up to date phone server on the PC.
+- **Agents that wait for you** come first in the app, with their question. A tap opens the chat, which is where you answer. An approval says what kind of thing it's for, not the command.
 - **Agent chats:** tap an agent to open its chat in T3 Code. With more than one chat in a folder, you pick from a list, and one that waits for your answer comes first. T3 Code's app opens them when it's on the phone, or else its website. Agents that run in a terminal have no link.
-- **Tailscale:** when it's off, opening Elsewhere turns it on. **Turn Tailscale on by itself** in Settings stops that, and then **Turn it on** does it. If Tailscale refuses, for example because it's logged out, you can open it from there. The notification and the widget have the same button: it opens Elsewhere, which then turns Tailscale on, because Android only lets an app on the screen do that. If Android closed Elsewhere in the background, the widget's buttons only open it, so **Shut down** doesn't ask its question. Tailscale still turns on, unless you switched that off. Settings opens Tailscale too.
+- **Tailscale:** when it's off, opening Elsewhere turns it on. **Turn Tailscale on by itself** in Settings stops that, and then **Turn it on** does it. If Tailscale refuses, for example because it's logged out, you can open it from there. The notification, the widget and the quick settings do it without opening Elsewhere, and a notification tells you if it didn't work. Settings opens Tailscale too.
 - **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. A tap answers at once, and the card shows a moving bar until the PC is gone. After sleep it offers **Wake**, after a shutdown **Turn on**. Change when it shows in the app's settings.
 - **Lights:** loads the **Lights off** or **Lights on** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
 - **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
@@ -15,6 +16,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
   A chat that waits for your answer doesn't keep the PC on. Windows warns for a minute first, and work that starts in that minute calls it off. The app says what it's waiting for, and the same button takes it back. If the PC sleeps or restarts before that, it's off again. It doesn't notice games, videos or downloads in Windows.
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
+- **Quick settings:** a tile that says what the PC is doing. One tap sleeps or wakes it, or turns Tailscale on. If the PC is busy, the question comes as a notification. A locked phone asks to be unlocked first. Add it from **Settings → Add to the quick settings**.
 
 ## How it works
 
@@ -24,7 +26,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
 The server listens only on the PC's Tailscale address, port 47615. The phone needs Tailscale turned on. Traffic is plain HTTP inside Tailscale's encrypted connection, and the app refuses addresses outside Tailscale's range. Mobile carriers use the same range, so with Tailscale turned off a request, with its secret, can go to the carrier's network instead. The secret is useless without access to your Tailscale network.
 
-Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. They can also clear caches and rebuildable project files, but never your code. The server sends project names, icons and the titles of your T3 Code chats, but never what's in them.
+Every request needs the secret from the pairing code. **Anyone with the code can control the PC's power**, so don't share pictures of it. They can also clear caches and rebuildable project files, but never your code. The server sends project names, icons, the titles of your T3 Code chats and their open questions, but nothing else from inside them.
 
 ### How fresh it is
 
@@ -36,13 +38,13 @@ Android 12 and newer put their own frame around custom notifications, except for
 
 `modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
 
-The card's clock is Android's own, so it keeps counting while the app sleeps. Android pauses an app that's put away, so `KeepRunningService` keeps it going (2 minutes at most) while the PC leaves. If Android stops it anyway, the card takes itself down instead of showing something old.
+The card's clock is Android's own, so it keeps counting while the app sleeps. Android pauses an app that's put away, so `JsTaskService` keeps it going (2 minutes at most) while the PC leaves. If Android stops it anyway, the card takes itself down instead of showing something old.
 
 An agent counts as working when its session, or one of its helpers, wrote something in the last two minutes. Icons come from the same places as in the desktop app, but only PNG files up to 4 MB. Other projects get a letter.
 
 ### Which chat an agent belongs to
 
-T3 Code has no public way to ask this, so the server looks in T3's own database in WSL (`~/.t3/userdata`), read only, for the chat of each session from the last hour. A helper's chat gives way to the chat it works for, unless the helper is the one with a question. If a T3 update changes how it keeps chats, the links disappear and the rest keeps working.
+T3 Code has no public way to ask this, so the server looks in T3's own database in WSL (`~/.t3/userdata`), read only, for the chat of each session from the last hour. A helper's chat gives way to the chat it works for, unless the helper is the one with a question. If a T3 update changes how it keeps chats, the links and questions disappear and the rest keeps working.
 
 ### At home or out
 

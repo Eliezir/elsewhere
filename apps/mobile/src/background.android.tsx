@@ -5,8 +5,11 @@ import { AppState } from "react-native";
 import { registerWidgetTaskHandler, requestPinWidget, requestWidgetUpdate, type WidgetInfo } from "react-native-android-widget";
 import { check, checkUntil, followChecks, keepOn, sendPower, shutDownWhenFinished, switchLights, wakePc, type Checked } from "./check";
 import { forgetIcons } from "./icons";
+import { native } from "./native";
 import { handleTap, setUpNotification, showNotification } from "./notification";
 import { pairStore, wakeStore } from "./pair";
+import { EMPTY } from "./state";
+import { tileOf } from "./tile";
 import { PcWidget, type WidgetView } from "./Widget";
 
 export { askToNotify, seeOff } from "./notification";
@@ -22,6 +25,11 @@ let drawn = "";
 const draw = (view: WidgetView) => ({ width, height }: WidgetInfo) => <PcWidget view={view} width={width} height={height} />;
 const viewOf = async (checked: Checked | null, extra: Pick<WidgetView, "question" | "problem"> = {}): Promise<WidgetView> => ({ checked, canWake: (await wakeStore.load()) !== null, ...extra });
 
+function setTile({ checked, canWake }: WidgetView): void {
+  const { label, detail, on, action } = tileOf(checked?.state ?? null, checked?.memory ?? EMPTY, canWake);
+  native?.setTile(label, detail, on, action);
+}
+
 /** The open app checks every few seconds; the widget is only drawn again when it would look different, or every 5 minutes for its clock. */
 async function follow(checked: Checked): Promise<void> {
   last = checked;
@@ -30,6 +38,7 @@ async function follow(checked: Checked): Promise<void> {
   const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, memory.stayed, memory.finish, memory.canFinish, memory.lights, view.canWake, Math.floor(checked.at / 300_000)]);
   const changed = next !== drawn;
   drawn = next;
+  setTile(view);
   await Promise.all([
     changed ? requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) }) : null,
     showNotification(checked, AppState.currentState !== "active"),
@@ -104,6 +113,8 @@ export async function refreshNotification(): Promise<void> {
     drawn = "";
     forgetIcons();
     await Notifications.dismissAllNotificationsAsync();
-    await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(await viewOf(null)) });
+    const view = await viewOf(null);
+    setTile(view);
+    await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) });
   } else if (last) await showNotification(last, true);
 }

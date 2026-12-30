@@ -11,7 +11,7 @@ import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, RESTORE_SCRIPT, STA
 import { cleanSpace, scanSpace } from "../../desktop/src/main/services/space";
 import { runLocal } from "../../desktop/src/main/services/ssh";
 import { HEALTH_SCRIPT, parseHealth } from "../../desktop/src/main/services/vmSnapshot";
-import { recentAgents } from "./agents";
+import { recentAgents, waitingAsks } from "./agents";
 import { iconOf } from "./icons";
 import { createLights } from "./lights";
 import { placeOfPhone } from "./place";
@@ -87,13 +87,14 @@ export interface Pc {
 
 export const realPc: Pc = {
   async status(from) {
-    const [quick, agents, running, phone] = await Promise.all([sh(`${HEALTH_SCRIPT}${STATUS_SCRIPT}${HOST_SLEEP_SCRIPT}`, 10_000), recentAgents(homedir()), projects(), placeOfPhone(from)]);
+    const [quick, agents, asks, running, phone] = await Promise.all([sh(`${HEALTH_SCRIPT}${STATUS_SCRIPT}${HOST_SLEEP_SCRIPT}`, 10_000), recentAgents(homedir()), waitingAsks(homedir()), projects(), placeOfPhone(from)]);
     const health = parseHealth(quick.stdout.split("\n"));
     return {
       version: 1,
       name: hostname(),
       health: health && { cpu: health.cpu, memUsedGb: health.memUsedGb, memTotalGb: health.memTotalGb, diskUsedGb: health.diskUsedGb, diskTotalGb: health.diskTotalGb, uptimeSeconds: health.uptimeSeconds },
       agents,
+      asks,
       scanning: running.scanning,
       projects: running.value,
       sleep: parseHostSleep(quick.stdout)?.status ?? null,

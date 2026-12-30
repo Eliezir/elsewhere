@@ -63,7 +63,7 @@ it("offers one button after sleep and none while something is under way", () => 
 });
 
 it("offers to turn Tailscale on", () => {
-  expect(show("tailscale-off")).toEqual({ category: "pc_tailscale", card: { scene: "fog", title: "Tailscale is off", text: "Turn it on to reach PC", detail: "Turn it on to reach PC", short: ["Turn it on"], buttons: ["Turn it on"] } });
+  expect(show("tailscale-off")).toEqual({ category: "pc_tailscale", card: { scene: "fog", title: "Tailscale is off", text: "Turn it on to reach PC", detail: "Turn it on to reach PC", short: ["Turn it on"], buttons: ["Turn it on"], tap: "tailscale" } });
   expect(show("tailscale-off", { name: null }).card.text).toBe("Turn it on to reach your PC");
 });
 

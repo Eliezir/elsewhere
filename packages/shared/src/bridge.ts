@@ -55,6 +55,8 @@ export const IPC = {
   forwardConfig: "vm:forward-config",
   appPrefs: "app:prefs",
   appVersion: "app:version",
+  newVersion: "app:new-version",
+  newVersionOpen: "app:new-version-open",
   linkStatus: "vm:link-status",
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
@@ -97,6 +99,8 @@ export const IPC = {
 } as const;
 
 export type NotificationTestResult = "shown" | "failed" | "unsupported" | "unconfirmed";
+
+export interface NewVersion { version: string; url: string }
 
 export interface Api {
   platform: string;
@@ -183,6 +187,10 @@ export interface Api {
   openMainWindow(section?: string): Promise<void>;
   /** The version of the running app. */
   getAppVersion(): Promise<string>;
+  /** A release newer than this app, once a check found one. */
+  getNewVersion(): Promise<NewVersion | null>;
+  /** Its page on GitHub, in the browser. */
+  openNewVersion(): Promise<void>;
   /** Fits the menu bar window to its content. */
   setPopoverHeight(height: number): Promise<void>;
   onNavigate(listener: (section: string) => void): () => void;

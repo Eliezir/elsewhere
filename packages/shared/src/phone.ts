@@ -13,10 +13,11 @@ export const PHONE_PORT = 47_615;
 /** An agent that wrote something this recently counts as working. */
 export const WORKING_SECONDS = 120;
 
-/** A chat in T3 Code. Only its title, never what's in it. */
+/** Only T3's own address, because the phone opens it. */
+const ChatLinkSchema = z.string().regex(/^https:\/\/app\.t3\.codes\/threads\/[\w%-]+\/[\w%-]+$/);
+/** A chat in T3 Code. Only its title. The one thing the phone gets from inside a chat is an open question, in `PhoneAskSchema`. */
 export const PhoneChatSchema = z.object({
-  /** Only T3's own address, because the phone opens it. */
-  link: z.string().regex(/^https:\/\/app\.t3\.codes\/threads\/[\w%-]+\/[\w%-]+$/),
+  link: ChatLinkSchema,
   title: z.string(),
   /** `waiting`: it asked something and needs an answer. */
   state: z.enum(["working", "waiting", "quiet"]),
@@ -24,6 +25,19 @@ export const PhoneChatSchema = z.object({
 export type PhoneChat = z.infer<typeof PhoneChatSchema>;
 
 const IconNameSchema = z.string().regex(/^[a-f0-9]{16}$/);
+/** A T3 Code chat that can't go on without an answer. */
+export const PhoneAskSchema = z.object({
+  link: ChatLinkSchema,
+  title: z.string(),
+  question: z.string(),
+  /** Questions asked at the same time, after this one. */
+  more: z.number().int(),
+  /** The repository, or else the folder. */
+  project: z.string(),
+  icon: IconNameSchema.nullable(),
+  at: z.number(),
+});
+export type PhoneAsk = z.infer<typeof PhoneAskSchema>;
 export const PhoneStatusSchema = z.object({
   version: z.literal(1),
   name: z.string().max(100),
@@ -35,7 +49,7 @@ export const PhoneStatusSchema = z.object({
     diskTotalGb: z.number(),
     uptimeSeconds: z.number(),
   }).nullable(),
-  /** Coding agents that wrote something in the last hour. Never what they wrote, apart from the titles T3 Code gave their chats. */
+  /** Coding agents that wrote something in the last hour. Never what they wrote, apart from the titles T3 Code gave their chats and `asks`. */
   agents: z.array(z.object({
     tool: z.enum(["claude", "codex"]),
     /** The folder's name. */
@@ -52,6 +66,8 @@ export const PhoneStatusSchema = z.object({
     /** T3 Code chats in this folder, newest first. A phone that can't read them still shows the agent. */
     chats: z.array(PhoneChatSchema).optional().catch(undefined),
   })),
+  /** What waits for an answer, newest first. Empty from an older server. A phone that can't read them still shows the rest. */
+  asks: z.array(PhoneAskSchema).default([]).catch([]),
   /** The first look for projects is still going. */
   scanning: z.boolean(),
   /** Null when the scan failed or hasn't finished, which is not the same as nothing running. */

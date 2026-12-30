@@ -53,6 +53,11 @@ export function agentLine({ tool, project, repo, working, idleSeconds, chats = [
   return working && working > 1 ? `${working} ${name} agents${place}` : `${name} is working${place}`;
 }
 
+/** "atlas · 12 min · 2 more questions", under the question itself. */
+export function askLine({ project, title, more, at }: PhoneStatus["asks"][number], now = Date.now()): string {
+  return [project || title, duration((now - at) / 1000), more > 0 ? `${more} more ${more === 1 ? "question" : "questions"}` : null].filter(Boolean).join(" · ");
+}
+
 /** Windows' own automatic sleep, which the phone only shows. Null when it's off. */
 export const windowsSleep = (sleep: PhoneStatus["sleep"]): string | null => (sleep?.mode === "sleep" ? `Windows puts it to sleep after ${waitOf(sleep.idleMinutes)}` : null);
 

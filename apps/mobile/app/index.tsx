@@ -2,12 +2,12 @@ import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Check, ChevronRight, Ellipsis, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
+import { Check, ChevronRight, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
-import { tapOf } from "../src/chats";
+import { openChat, tapOf } from "../src/chats";
 import { keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
@@ -22,7 +22,7 @@ import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } fr
 import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
-import { agentLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
+import { agentLine, askLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
   const pair = pairStore.use();
@@ -44,8 +44,7 @@ function Pc({ pair }: { pair: PhonePair }) {
 
   // The widget opens the app with the question already up. A link can only ask about the PC; it never acts on it.
   useEffect(() => {
-    if (link.ask === "tailscale") void turnOnTailscale().then(refetch);
-    else if (isAction(link.ask)) setAsking(link.ask);
+    if (isAction(link.ask)) setAsking(link.ask);
     else return;
     router.setParams({ ask: undefined });
   }, [link.ask]);
@@ -142,12 +141,24 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
 function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
-  const { health, agents } = status;
+  const { health, asks } = status;
   const projects = status.projects ?? [];
-  useIcons([...agents, ...projects].map(({ icon }) => icon));
-  const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
+  // An agent whose question is already at the top isn't listed twice.
+  const agents = status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link)));
+  useIcons([...asks, ...agents, ...projects].map(({ icon }) => icon));
+  const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : status.agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      {asks.length > 0 && (
+        <Card>
+          {asks.map((ask, i) => (
+            <Press key={ask.link} onPress={() => openChat(ask)}>
+              <Row first={i === 0} titleLines={4} lines={2} icon={<ProjectIcon name={ask.project || ask.title} icon={ask.icon} />} title={ask.question} detail={askLine(ask)}
+                end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Now asks label={false} /><ExternalLink size={18} color={color.textSoft} /></View>} />
+            </Press>
+          ))}
+        </Card>
+      )}
       <Quick pair={pair} status={status} onChange={onChange} />
       {health && (
         <Card style={{ flexDirection: "row", paddingHorizontal: 18, paddingVertical: 15, gap: 12 }}>
@@ -157,7 +168,7 @@ function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus
         </Card>
       )}
       <Controls pair={pair} status={status} />
-      <Card>
+      {(agents.length > 0 || projects.length > 0 || nothing) && <Card>
         {agents.map((agent, i) => {
           const tap = tapOf(agent);
           const asks = agent.chats?.some(({ state }) => state === "waiting") ?? false;
@@ -170,7 +181,7 @@ function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus
         })}
         {projects.map((project, i) => <Row key={project.port} first={i === 0 && agents.length === 0} icon={<ProjectIcon name={project.repo ?? project.name} icon={project.icon} />} title={project.repo ?? project.name} detail={project.ref ? `Running on ${project.ref}` : "Running"} end={<Text kind="small">{`:${project.port}`}</Text>} />)}
         {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
-      </Card>
+      </Card>}
     </View>
   );
 }

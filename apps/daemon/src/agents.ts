@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { open, readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { WORKING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
-import { chatsOf } from "./chats";
+import { chatsOf, openAsks } from "./chats";
 import { iconOf } from "./icons";
 import { repoOf } from "./repo";
 
@@ -62,4 +62,12 @@ export async function recentAgents(home: string, now = Date.now()): Promise<Phon
       id: createHash("sha256").update(key).digest("hex").slice(0, 16), chats: chat ? [chat] : [] });
   }
   return [...agents.values()].slice(0, 20);
+}
+
+/** The chats that wait for an answer, with their project's name and picture. */
+export async function waitingAsks(home: string): Promise<PhoneStatus["asks"]> {
+  return Promise.all((await openAsks(home)).map(async ({ folder, ...ask }) => {
+    const repo = folder ? await repoOf(folder) : null;
+    return { ...ask, project: repo?.name ?? (folder ? basename(folder) : ""), icon: repo ? await iconOf(repo) : null };
+  }));
 }

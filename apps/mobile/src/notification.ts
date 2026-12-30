@@ -6,10 +6,12 @@ import { fetchIcons, iconFile } from "./icons";
 import { native } from "./native";
 import { memoryStore, notifyStore, wakeStore } from "./pair";
 import { leavesAt, noticeOf, showsNotification } from "./state";
-import { turnOnTailscale } from "./tailscale";
+import type { TileAction } from "./tile";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
+/** What went wrong with the last action. Gone once another one starts. */
+const PROBLEM = `${ID}-problem`;
 
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
@@ -21,7 +23,7 @@ const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
   pc_asleep: [button("wake", "Wake")],
   // Without a Voice Monkey key the app itself shows how to wake the PC.
   pc_asleep_alexa: [button("open", "Wake", { opensAppToForeground: true })],
-  // Only an app that's on the screen can turn Tailscale on.
+  // `modules/pc-card` sends this one straight to Tailscale. If it couldn't, opening the app turns it on too.
   pc_tailscale: [button("tailscale", "Turn it on", { opensAppToForeground: true })],
   pc_ask_sleep: [button("sleep-now", "Sleep anyway", { isDestructive: true }), button("cancel", "Cancel")],
   pc_ask_shutdown: [button("shutdown-now", "Shut down", { isDestructive: true }), button("cancel", "Cancel")],
@@ -104,6 +106,7 @@ AppRegistry.registerHeadlessTask("elsewhere-see-off", () => seeOff);
 async function busy<T>(doing: Parameters<typeof busyCard>[0], work: () => Promise<T>): Promise<T> {
   heldUntil = Date.now() + 60_000;
   try {
+    await Notifications.dismissNotificationAsync(PROBLEM);
     await put(busyCard(doing, await memoryStore.load()));
     return await work();
   } finally {
@@ -114,8 +117,7 @@ async function busy<T>(doing: Parameters<typeof busyCard>[0], work: () => Promis
 async function ask(action: "sleep" | "shutdown", reason: string | null): Promise<void> {
   heldUntil = Date.now() + 2 * 60_000;
   const memory = await memoryStore.load();
-  // 0.3.0 can only draw two buttons, and one of them has to be Cancel.
-  await put(questionCard(action, reason, { ...memory, canFinish: memory.canFinish && native !== null }, iconFile), reason !== null);
+  await put(questionCard(action, reason, memory, iconFile), reason !== null);
 }
 
 async function send(action: "sleep" | "shutdown", force: boolean): Promise<void> {
@@ -124,6 +126,45 @@ async function send(action: "sleep" | "shutdown", force: boolean): Promise<void>
   if (!result.ok) throw new Error(result.error ?? "The PC couldn't do that.");
   await seeOff();
 }
+
+/** Its own notification: the next check would replace the fixed one before it was read. */
+async function failed(error: unknown): Promise<void> {
+  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
+}
+
+/** After a tap on the quick settings tile. A question or a refusal goes into the notifications, because a tile has no room for one. */
+async function onTile({ action }: { action: TileAction }): Promise<void> {
+  heldUntil = 0;
+  try {
+    if (action === "SLEEP") {
+      await send("sleep", false);
+      // Also when the PC was busy: the tile would go on saying it's asking. A question in the notification stays up.
+      await check(5_000);
+      return;
+    }
+    if (action === "WAKE") {
+      await busy("wake", wakePc);
+      await checkUntil(({ state }) => state === "on", 24_000);
+      return;
+    }
+  } catch (error) {
+    await failed(error);
+  }
+  shown = "";
+  await check(5_000);
+}
+AppRegistry.registerHeadlessTask("elsewhere-tile", () => onTile);
+
+/** Tailscale was just asked to turn on, without a screen of this app. Says so when it didn't. */
+async function onTailscale({ action }: { action: "STARTED" | "MISSING" }): Promise<void> {
+  const wait = () => checkUntil(({ state }) => state !== "tailscale-off", 20_000);
+  const checked = action === "MISSING" ? null : (await isUp()) ? await busy("tailscale", wait) : await wait();
+  if (action === "MISSING") await failed(new Error("Tailscale isn't on this phone."));
+  else if (checked?.state === "tailscale-off") await failed(new Error("Tailscale didn't turn on. Open it to see why."));
+  shown = "";
+  await check(5_000);
+}
+AppRegistry.registerHeadlessTask("elsewhere-tailscale", () => onTailscale);
 
 /**
  * Runs a notification button, once. The same tap can come from the background task and again when the app opens,
@@ -140,7 +181,7 @@ export async function handleTap({ actionIdentifier, notification }: Notification
   if (!first) return;
   heldUntil = 0;
   try {
-    if (actionIdentifier === "tailscale") return await turnOnTailscale();
+    if (actionIdentifier === "tailscale") return;
     if (actionIdentifier === "shutdown") return await ask("shutdown", null);
     if (actionIdentifier === "sleep") return await send("sleep", false);
     if (actionIdentifier === "sleep-now") return await send("sleep", true);
@@ -160,8 +201,7 @@ export async function handleTap({ actionIdentifier, notification }: Notification
     shown = "";
     await check(5_000);
   } catch (error) {
-    // Its own notification: the next check would replace the fixed one before it was read.
-    await Notifications.scheduleNotificationAsync({ identifier: `${ID}-problem`, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
+    await failed(error);
     shown = "";
     await check(5_000);
   }

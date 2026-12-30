@@ -17,6 +17,8 @@ export interface Card {
   short?: string[];
   buttons?: string[];
   danger?: boolean;
+  /** The first button goes straight to Tailscale instead of to this app. */
+  tap?: "tailscale";
   /** Draws a bar: how far along it is from 0 to 1, or "busy" for one that only moves. */
   progress?: number | "busy";
   /** The clock in the text counts down to this moment by itself, also while the app sleeps. */
@@ -44,11 +46,11 @@ const TITLES = { sleep: (name: string) => `Putting ${name} to sleep`, shutdown: 
 const EXPIRES_MS = 3 * 60_000;
 
 /** Shown the moment a button is tapped, before the PC or Alexa answered. */
-export function busyCard(doing: "sleep" | "shutdown" | "wake" | "keep" | "finish" | "lights", memory: Memory): Shown {
+export function busyCard(doing: "sleep" | "shutdown" | "wake" | "keep" | "finish" | "lights" | "tailscale", memory: Memory): Shown {
   const name = memory.name ?? "your PC";
-  const title = doing === "wake" ? `Waking ${name}` : doing === "keep" ? `Keeping ${name} on` : doing === "finish" ? "Shut down when finished" : doing === "lights" ? "Switching the lights" : TITLES[doing](name);
-  const text = doing === "wake" ? "Asking Alexa" : `Asking ${name}`;
-  return { card: { scene: doing === "wake" ? "dawn" : "on", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
+  const title = doing === "wake" ? `Waking ${name}` : doing === "keep" ? `Keeping ${name} on` : doing === "finish" ? "Shut down when finished" : doing === "lights" ? "Switching the lights" : doing === "tailscale" ? "Turning Tailscale on" : TITLES[doing](name);
+  const text = doing === "wake" ? "Asking Alexa" : doing === "tailscale" ? `To reach ${name}` : `Asking ${name}`;
+  return { card: { scene: doing === "wake" ? "dawn" : doing === "tailscale" ? "fog" : "on", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
 }
 
 export function cardOf(state: State, memory: Memory, at: number, canWake: boolean, picture: (icon: string) => string | null): Shown {
@@ -70,7 +72,7 @@ export function cardOf(state: State, memory: Memory, at: number, canWake: boolea
   if (state === "restarting") return { card: { ...plain(TITLES.restart(name), "Waiting for it to come back"), progress: "busy", expiresIn: EXPIRES_MS } };
   if (state === "waking") return { card: { ...plain(`Waking ${name}`, "Waiting for it to answer"), progress: "busy", expiresIn: EXPIRES_MS } };
   if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : "When everything finished"), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
-  if (state === "tailscale-off") return { card: { ...plain("Tailscale is off", `Turn it on to reach ${memory.name ?? "your PC"}`), short: ["Turn it on"], buttons: ["Turn it on"] }, category: "pc_tailscale" };
+  if (state === "tailscale-off") return { card: { ...plain("Tailscale is off", `Turn it on to reach ${memory.name ?? "your PC"}`), short: ["Turn it on"], buttons: ["Turn it on"], tap: "tailscale" }, category: "pc_tailscale" };
   if (state !== "on") {
     const woke = state !== "not-woken";
     return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 3 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
