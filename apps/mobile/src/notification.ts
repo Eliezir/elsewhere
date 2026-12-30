@@ -10,6 +10,8 @@ import type { TileAction } from "./tile";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
+/** What went wrong with the last action. Gone once another one starts. */
+const PROBLEM = `${ID}-problem`;
 
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
@@ -104,6 +106,7 @@ AppRegistry.registerHeadlessTask("elsewhere-see-off", () => seeOff);
 async function busy<T>(doing: Parameters<typeof busyCard>[0], work: () => Promise<T>): Promise<T> {
   heldUntil = Date.now() + 60_000;
   try {
+    await Notifications.dismissNotificationAsync(PROBLEM);
     await put(busyCard(doing, await memoryStore.load()));
     return await work();
   } finally {
@@ -126,14 +129,19 @@ async function send(action: "sleep" | "shutdown", force: boolean): Promise<void>
 
 /** Its own notification: the next check would replace the fixed one before it was read. */
 async function failed(error: unknown): Promise<void> {
-  await Notifications.scheduleNotificationAsync({ identifier: `${ID}-problem`, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
+  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
 }
 
 /** After a tap on the quick settings tile. A question or a refusal goes into the notifications, because a tile has no room for one. */
 async function onTile({ action }: { action: TileAction }): Promise<void> {
   heldUntil = 0;
   try {
-    if (action === "SLEEP") return await send("sleep", false);
+    if (action === "SLEEP") {
+      await send("sleep", false);
+      // Also when the PC was busy: the tile would go on saying it's asking. A question in the notification stays up.
+      await check(5_000);
+      return;
+    }
     if (action === "WAKE") {
       await busy("wake", wakePc);
       await checkUntil(({ state }) => state === "on", 24_000);
