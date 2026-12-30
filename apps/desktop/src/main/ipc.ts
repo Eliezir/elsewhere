@@ -1,3 +1,4 @@
+import { newVersion } from "./services/newVersion";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
@@ -161,6 +162,11 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.linkStatus, () => getLinkStatus());
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appVersion, () => app.getVersion());
+  ipcMain.handle(IPC.newVersion, () => newVersion());
+  ipcMain.handle(IPC.newVersionOpen, async (event) => {
+    const found = newVersion();
+    if (found && isTrustedAppMainFrame(event)) await shell.openExternal(found.url);
+  });
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));
   ipcMain.handle(IPC.weeklyCleanupReview, (_event, input: unknown) => weeklyCleanup.read(VmStorageInputSchema.parse(input).target));

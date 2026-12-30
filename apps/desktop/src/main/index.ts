@@ -1,13 +1,15 @@
 import { getNativeWorkModeDiagnostic, runNativeWorkModeWatch } from "./services/workModeHostNative";
 import { stopAllForwards } from "./services/forwards";
 import { startDiskWatch, stopDiskWatch } from "./services/diskWatch";
+import { appMenu } from "./appMenu";
 import { trayMenu } from "./trayMenu";
 import { startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
+import { startVersionCheck, stopVersionCheck } from "./services/newVersion";
 import { installNotifications } from "./services/notifications";
 import { getLinkStatus, linkTooltip, onLinkChange } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
 import { join } from "node:path";
-import { app, BrowserWindow, Menu, nativeImage, nativeTheme, powerMonitor, Tray } from "electron";
+import { app, BrowserWindow, Menu, nativeImage, nativeTheme, Tray } from "electron";
 import { IPC, type LinkStatus } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
@@ -24,14 +26,8 @@ const screenshotPath = process.env.VMC_DEBUG_SCREENSHOT;
 const debugView = process.env.VMC_DEBUG_VIEW ?? "main";
 
 let mainWindow: BrowserWindow | null = null;
-let quitRequested = false;
 let beforeRgbQuit: (() => Promise<void> | null) | null = null;
 let rgbQuitPending = false;
-
-function quitForReal(): void {
-  quitRequested = true;
-  app.quit();
-}
 
 function sendSection(window: BrowserWindow, section: string | undefined): void {
   if (section === undefined) return;
@@ -68,6 +64,19 @@ function showMainWindow(section?: string): void {
   sendSection(mainWindow, section);
 }
 
+/** Windows has no menu to show it in, and its default one stays. */
+function syncAppMenu(): void {
+  if (process.platform !== "darwin") return;
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu({
+    staysInMenuBar: keepsRunningInBackground(getPrefs()),
+    settings: () => showMainWindow("settings"),
+    putAway: () => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
+      applyDock();
+    },
+  })));
+}
+
 /** On the Mac the icon also shows whether the PC answers or needs an approval. */
 function trayImage(state: LinkStatus["state"]): Electron.NativeImage {
   if (process.platform !== "darwin") return nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")).resize({ width: 16, height: 16, quality: "best" });
@@ -91,7 +100,7 @@ function syncTray(popover: BrowserWindow): void {
   created.on("click", () => togglePopover(popover, created.getBounds()));
   created.on("right-click", () =>
     created.popUpContextMenu(
-      Menu.buildFromTemplate(trayMenu(showMainWindow, quitForReal)),
+      Menu.buildFromTemplate(trayMenu(showMainWindow, () => app.quit())),
     ),
   );
   tray = created;
@@ -108,15 +117,14 @@ void app.whenReady().then(async () => {
     return;
   }
 
-  powerMonitor.on("shutdown", () => {
-    quitRequested = true;
-  });
   await loadPrefs();
+  syncAppMenu();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
   beforeRgbQuit = registerIpc({ openMainWindow: showMainWindow });
   installNotifications((section) => showMainWindow(section));
   startForwardLoop();
   startDiskWatch();
+  startVersionCheck();
   const popover = createPopover();
   syncTray(popover);
   onLinkChange((status) => {
@@ -125,6 +133,7 @@ void app.whenReady().then(async () => {
   });
   onPrefsChange(() => {
     syncTray(popover);
+    syncAppMenu();
     applyDock();
     if (hidesFromDock(getPrefs()) && mainWindow !== null && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.show();
   });
@@ -147,12 +156,6 @@ app.on("activate", () => {
 });
 app.on("window-all-closed", () => undefined);
 app.on("before-quit", (event) => {
-  if (!quitRequested && screenshotPath === undefined && keepsRunningInBackground(getPrefs())) {
-    event.preventDefault();
-    if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.close();
-    applyDock();
-    return;
-  }
   if (rgbQuitPending) {
     event.preventDefault();
     return;
@@ -167,5 +170,6 @@ app.on("before-quit", (event) => {
   }
   stopForwardLoop();
   stopDiskWatch();
+  stopVersionCheck();
   stopAllForwards();
 });

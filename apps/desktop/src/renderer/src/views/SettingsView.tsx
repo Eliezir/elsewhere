@@ -492,7 +492,13 @@ function AppearanceTab() {
 /** Under every tab, so nobody has to look for it. A build made outside a release has no version number. */
 function AppVersion() {
   const { data: version } = useQuery({ queryKey: ["app-version"], queryFn: () => window.api.getAppVersion(), staleTime: Infinity });
-  return <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-secondary)] select-text">{version && (version === "0.0.0" ? "Elsewhere, development build" : `Elsewhere ${version}`)}</p>;
+  const { data: next } = useQuery({ queryKey: ["new-version"], queryFn: () => window.api.getNewVersion(), refetchInterval: 60_000 });
+  return (
+    <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-secondary)] select-text">
+      {version && (version === "0.0.0" ? "Elsewhere, development build" : `Elsewhere ${version}`)}
+      {next && <> · <button type="button" className="cursor-default underline underline-offset-2 hover:text-[var(--text-primary)]" onClick={() => void window.api.openNewVersion()}>{`Get ${next.version}`}</button></>}
+    </p>
+  );
 }
 
 /** Brings a tab's content in from the side it was picked on (TabsContent fades it). */
