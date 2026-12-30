@@ -19,12 +19,13 @@ The script turns on magic-packet wake (no pattern wake, so random traffic can't 
 
 ## 3. Wake with Alexa, from any network
 
-A sleeping PC can't hear anything from outside its own network. [Voice Monkey](https://voicemonkey.io) (free, 200 requests a month) runs an Alexa routine from a web request, and the Echo at home sends the wake packet. Your PC has to be a device in Alexa already, one you can turn on by voice.
+A sleeping PC can't hear anything from outside its own network. [Voice Monkey](https://voicemonkey.io) (free, 200 requests a month) runs an Alexa routine from a web request, and the Echo at home sends the wake packet. Your PC has to be a Wake-on-LAN device in Alexa already, one that wakes the PC when you turn it on in the Alexa app. It can show as unresponsive and still work.
 
-1. In Voice Monkey, add a Routine Trigger called "Wake PC" and copy its ID. In API Tokens, create a token.
-2. In the Alexa app, make a routine. When this happens: Smart Home → Alexa Voice Monkey v3 → VM Routines → Wake PC. Add action: Smart Home → your PC → Power On.
-3. On the Mac: **Settings → Connection → Manage computers → Wake with Alexa**. Paste the ID and the token, then **Save and test**.
-4. On the phone: **Settings → Wake with Alexa**, with the same ID and token.
+1. In the Alexa app, enable the skill called **Voice Monkey** and link it. "Alexa Voice Monkey v3" is only the name inside the routine menu.
+2. In Voice Monkey, signed in with the same Amazon account, add a Routine Trigger called "Wake PC" and copy its ID. In API Tokens, create a token.
+3. In the Alexa app, make a routine. When this happens: Smart Home → Alexa Voice Monkey v3 → VM Routines → Wake PC. Add action: Smart Home → your PC → Power On.
+4. On the Mac: **Settings → Connection → Manage computers → Wake with Alexa**. Paste the ID and the token, then **Save and test**.
+5. On the phone: **Settings → Wake with Alexa**, with the same ID and token.
 
 The Mac keeps the key in `voice-monkey.json` in the app's data folder, readable only by you. It's saved only after Voice Monkey accepted it, and the token is never shown again.
 
