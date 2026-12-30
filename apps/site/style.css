@@ -107,6 +107,7 @@ summary { cursor:pointer }
 .sizes figure { display:contents }
 .sizes img { align-self:end; width:100% }
 .sizes p { margin-top:4px; color:var(--soft) }
+.glance .sub { margin-top:clamp(40px,4.5vw,56px); max-width:44em }
 
 .showcase { padding-top:clamp(92px,9.5vw,140px); text-align:center }
 .showcase .sub { max-width:44em; margin-inline:auto; min-height:1.55em }
