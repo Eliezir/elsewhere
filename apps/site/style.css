@@ -59,7 +59,7 @@ summary { cursor:pointer }
 .chapters,.scene { grid-area:1/1; min-width:0 }
 .scene { position:sticky; top:0; height:100vh; height:100lvh; overflow:hidden }
 .skies,.skies i { position:absolute; inset:0 }
-.skies i { background:center bottom / cover no-repeat; opacity:0; transition:opacity 1.2s var(--sky) }
+.skies i { background:center bottom / cover no-repeat; opacity:0; transition:opacity .9s var(--sky) }
 .skies .on { background-image:url("assets/wide-on.webp"); opacity:1 }
 .evening.ready .night { background-image:url("assets/wide-night.webp") }
 .evening.ready .dawn { background-image:url("assets/wide-dawn.webp") }
@@ -72,14 +72,20 @@ summary { cursor:pointer }
 /* The words hold still in the clear sky while the scene changes, and only show up once they're there. */
 .slide { position:sticky; top:0; height:100vh; height:100svh; padding-top:22vh; transition:opacity .35s var(--ease) }
 .slide.early:not(:focus-within) { opacity:0 }
-.chapter h1 { font-size:clamp(44px,5.9vw,86px); line-height:1.02 }
+/* Beside the phone the next words follow closely, so the left side is never empty for long. */
+@media(min-width:861px) and (min-height:521px) {
+  .chapter:not(.hero,:last-child) { height:107vh; height:107svh }
+  .chapter.hero { min-height:88vh; min-height:88svh }
+  .chapter:not(:last-child) .slide { height:75vh; height:75svh }
+}
+.chapter h1 { font-size:clamp(44px,min(5.9vw,11.5vh),86px); line-height:1.02 }
 .chapter h2 { font-size:clamp(38px,4.8vw,68px); line-height:1.04 }
 .chapter h2 span { display:block }
 .chapter p { margin-top:22px; max-width:26em; font-size:20px; line-height:1.5; text-shadow:0 0 14px #02180f,0 1px 2px #02180f }
 .chapter h2 { text-shadow:0 0 30px #02180f99 }
 .chapter .inline { color:inherit }
 .hero { height:auto; min-height:100vh; min-height:100svh; max-width:min(812px,100% - 380px); padding-top:clamp(112px,20vh,210px) }
-.hero p:not(.status) { font-size:clamp(19px,1.55vw,22px) }
+.hero p:not(.status) { font-size:clamp(19px,1.55vw,22px); text-wrap:balance }
 .hero .for { margin-top:10px; font-size:18px !important; color:#d5e6d3 }
 .status { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
 .cta { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:32px }
@@ -96,13 +102,14 @@ summary { cursor:pointer }
 
 /* Day */
 .sheet { position:relative; z-index:2; margin-top:-40vh; padding-block:120px 100px; border-radius:48px; background:var(--page) }
-.sizes { display:grid; grid-template-columns:464fr 438fr 226fr; align-items:end; gap:clamp(24px,4.5vw,56px); margin-top:56px }
-.sizes figure { display:grid; grid-template-rows:subgrid; grid-row:span 2; row-gap:22px }
+/* Pictures share a baseline and captions a top. (No subgrid: Firefox makes the picture row too tall.) */
+.sizes { display:grid; grid-template:auto auto/464fr 438fr 226fr; grid-auto-flow:column; gap:22px clamp(24px,4.5vw,56px); margin-top:56px }
+.sizes figure { display:contents }
 .sizes img { align-self:end; width:100% }
 .sizes p { margin-top:4px; color:var(--soft) }
 
 .showcase { padding-top:clamp(92px,9.5vw,140px); text-align:center }
-.showcase .sub { max-width:40em; margin-inline:auto; min-height:1.55em }
+.showcase .sub { max-width:44em; margin-inline:auto; min-height:1.55em }
 .views { position:relative; display:inline-flex; gap:4px; margin-top:26px; padding:5px; border-radius:99px; background:var(--tint) }
 .views::before { content:""; position:absolute; left:0; top:5px; bottom:5px; width:var(--w,0); border-radius:99px; background:var(--link); transform:translateX(var(--x,0)); transition:transform .22s var(--ease),width .22s var(--ease) }
 .views button { position:relative; min-height:44px; padding:8px 24px; border-radius:99px; font-size:16px; font-weight:680; transition:color .15s,transform .14s var(--ease) }
@@ -114,9 +121,9 @@ summary { cursor:pointer }
 
 /* The menu hangs from the top of its panel, and each line points at its row in the picture. */
 .bar { padding-top:clamp(92px,9.5vw,140px) }
-.panel { color:var(--cream); position:relative; overflow:hidden; height:700px; padding:60px 56px; border-radius:var(--radius); background:var(--floor) url("assets/wide-on.webp") center bottom -150px / 1240px auto }
+.panel { color:var(--cream); position:relative; overflow:hidden; height:700px; padding:60px 56px; border-radius:var(--radius); background:var(--floor) url("assets/wide-on.webp") center bottom -150px / 1370px auto }
 .panel h2 { max-width:9em }
-.panel img { position:absolute; right:56px; top:0; width:396px; border-radius:0 0 18px 18px }
+.panel img { position:absolute; right:56px; top:0; width:396px; border-radius:18px }
 .panel ul { position:absolute; left:56px; right:500px; top:301.5px }
 .panel li { display:flex; align-items:center; justify-content:flex-end; gap:16px; height:56.5px; text-align:right }
 .panel li::after { content:""; flex:none; width:40px; height:2px; background:var(--gold) }
@@ -134,6 +141,9 @@ summary { cursor:pointer }
 
 /* Sunset again, with the mascot on the forest floor */
 .get { position:relative; margin-top:-48px; padding-top:48px; background:var(--floor) url("assets/wide-on.webp") center bottom / cover no-repeat }
+/* Fewer stars behind the words */
+.get { isolation:isolate }
+@media(min-width:861px) { .get .wrap::before { content:""; position:absolute; z-index:-1; left:-90px; top:-20px; width:900px; height:620px; background:radial-gradient(closest-side,#02180fe6 60%,#02180f00) } }
 .get .wrap { position:relative; min-height:clamp(860px,108vh,1040px); padding-block:clamp(72px,7vw,100px) 150px }
 .get h2 { font-size:clamp(38px,4.8vw,68px) }
 .get .sub,.downloads,.note,.versions { max-width:min(640px,100% - 380px) }
@@ -141,7 +151,7 @@ summary { cursor:pointer }
 .dl { padding:18px 24px; border-radius:var(--radius); background:#0d443af2; transition:background-color .15s,transform .14s var(--ease) }
 .dl b { display:block; font-size:19px; font-weight:740; line-height:1.3 }
 .dl span { display:block; font-size:15px; line-height:1.4; color:#c2ebcb; font-variant-numeric:tabular-nums }
-.dl.suggested { order:-1; background:var(--gold); color:#052c22 }
+.dl.suggested { background:var(--gold); color:#052c22 }
 .dl.suggested span { color:#4a3a10 }
 .note { margin-top:18px; font-size:16px; color:var(--soft); text-shadow:0 0 14px #02180f,0 1px 2px #02180f }
 .versions { margin-top:14px }
@@ -211,7 +221,7 @@ footer small { font:16px var(--display); color:#adebc1 }
   .piece.half { width:min(52%,200px) }
 
   .sheet { padding-block:80px 72px; border-radius:var(--radius) }
-  .sizes { grid-template-columns:minmax(0,440px); gap:44px; margin-top:32px }
+  .sizes { grid-template:none/minmax(0,440px); grid-auto-flow:row; gap:44px; margin-top:32px }
   .sizes figure { display:block }
   .sizes figcaption { margin-top:16px }
   .tile img { width:220px }
@@ -219,8 +229,9 @@ footer small { font:16px var(--display); color:#adebc1 }
   .views button { padding-inline:17px; font-size:15px }
   .panel { height:auto; padding:0; overflow:visible; border-radius:0; background:none; color:inherit }
   .panel img { position:static; width:min(100%,396px); margin-top:28px; border-radius:18px; box-shadow:0 0 0 1px #10392f26,0 24px 50px -18px #06281c80 }
-  .panel ul { position:static; display:grid; gap:12px; margin-top:28px }
-  .panel li { display:block; height:auto; text-align:left }
+  .panel ul { position:static; margin-top:20px }
+  .panel li { display:block; height:auto; padding-block:12px; text-align:left }
+  .panel li + li { border-top:1px solid var(--rule) }
   .panel li::after { display:none }
   .setup { grid-template-columns:1fr; gap:44px }
   .steps { grid-area:auto; gap:30px; padding:0 }
@@ -235,6 +246,7 @@ footer small { font:16px var(--display); color:#adebc1 }
 }
 @media(max-width:700px) {
   .window { width:calc(100% + var(--gutter)); border-radius:18px 0 0 18px }
+  .window img { aspect-ratio:900/565; object-fit:cover; object-position:top }
 }
 @media(max-width:560px) {
   .downloads { grid-template-columns:1fr }
@@ -247,6 +259,9 @@ footer small { font:16px var(--display); color:#adebc1 }
 /* A phone on its side */
 @media(max-height:520px) {
   .hero,.slide { padding-top:76px }
+  .chapter:nth-child(n),.slide { height:auto; min-height:100vh; min-height:100svh }
+  .slide { position:static }
+  .chapter:last-child { padding-bottom:50vh }
   .chapter h1,.chapter h2 { font-size:44px !important }
   .piece { display:none }
 }
@@ -260,4 +275,18 @@ footer small { font:16px var(--display); color:#adebc1 }
 @media(prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto }
   *,*::before { transition-duration:.2s !important; transition-property:opacity,visibility,color,background-color !important }
+}
+@media(prefers-color-scheme:dark) {
+  .sheet { box-shadow:0 0 0 1px #adebc129 }
+  .window { box-shadow:0 0 0 1px #adebc133,0 40px 80px -34px #000a }
+}
+@media(forced-colors:active) { .views [aria-pressed=true] { outline:2px solid Highlight } }
+@media print {
+  .slide,.mascot { opacity:1 !important; transform:none !important }
+  .slide { position:static }
+  .chapter:nth-child(n),.slide { height:auto; min-height:0; padding-block:32px }
+  .chapter.hero { padding-top:112px }
+  .scene { position:absolute; inset:0; height:auto }
+  .scene .wrap { display:none }
+  .sheet { margin-top:0 }
 }

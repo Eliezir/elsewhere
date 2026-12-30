@@ -11,82 +11,131 @@ const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 // Moments in the recording, in seconds.
 const SLEEP = 3.65, ASLEEP = 7.9, WAKE = 9.25, ON = 13.6;
 const skyAt = (t) => (t < 3.6 || t >= 12.8 ? "on" : t < 9.2 ? "night" : "dawn");
-let chapter = "hero", pc = "on", yours = false, playing = !still.matches, stopAt = null, later;
+const ASLEEP_TEXT = "Asleep. Everything stays open.", ON_TEXT = "The PC is on.";
+let chapter = "hero", pc = "on", yours = false, playing = !still.matches, visible = true, stopAt = null, startAt = ON, later;
 
 function paint() {
   const { sky, shot } = document.querySelector(`[data-chapter="${chapter}"]`).dataset;
   evening.dataset.sky = chapter === "hero" ? pc : sky;
   evening.dataset.shot = shot;
-  power.textContent = pc === "night" ? "Wake it up" : "Put it to sleep";
+  // Until you press it, the name stays put while the recording goes on.
+  power.textContent = yours && pc === "night" ? "Wake it up" : "Put it to sleep";
+}
+function say(text) { if (status.textContent !== text) status.textContent = text; }
+function load() {
+  if (loop.src) return;
+  loop.preload = "auto";
+  loop.src = "assets/phone." + (loop.canPlayType("video/webm; codecs=vp9") ? "webm" : "mp4");
+}
+function seek(time) {
+  startAt = time;
+  if (loop.readyState) loop.currentTime = time;
 }
 function run() {
-  if (framed.matches && playing && chapter === "hero") {
-    if (!loop.src) loop.src = "assets/phone." + (loop.canPlayType("video/webm; codecs=vp9") ? "webm" : "mp4");
-    loop.play().catch(() => {});
+  if (framed.matches && playing && visible && chapter === "hero" && evening.classList.contains("ready")) {
+    load();
+    loop.play().catch((error) => {
+      if (error.name !== "NotAllowedError") return;
+      playing = false;
+      if (stopAt !== null) seek(stopAt);
+      run();
+    });
   } else loop.pause();
   pause.classList.toggle("is-paused", !playing);
-  pause.setAttribute("aria-label", playing ? "Pause the recording" : "Play the recording");
+  pause.setAttribute("aria-label", (playing ? "Pause" : "Play") + " the recording of the app");
 }
+// Straight to where your last press leads, without the way there.
+function settle() {
+  clearTimeout(later);
+  if (!yours || pc === "dawn") pc = "on";
+  say(pc === "night" ? ASLEEP_TEXT : ON_TEXT);
+  if (yours && framed.matches) {
+    playing = false;
+    stopAt = pc === "night" ? ASLEEP : ON;
+    load();
+    seek(stopAt);
+  }
+  paint();
+  run();
+}
+loop.addEventListener("loadedmetadata", () => { loop.currentTime = startAt; });
 loop.addEventListener("playing", () => loop.classList.add("has-picture"));
 loop.addEventListener("seeked", () => loop.classList.add("has-picture"));
 loop.addEventListener("timeupdate", () => {
-  if (stopAt !== null && loop.currentTime >= stopAt) { playing = false; run(); }
-  if (yours && !framed.matches) return;
+  if (!framed.matches) return;
+  if (stopAt !== null && playing && loop.currentTime >= stopAt) { playing = false; run(); }
   pc = skyAt(loop.currentTime);
+  if (yours && pc === "on") say(ON_TEXT);
   if (chapter === "hero") paint();
 });
+// Without the recording there's nothing to control: the page stays at sunset.
+loop.addEventListener("error", () => {
+  if (!framed.matches) return;
+  power.hidden = pause.hidden = true;
+  loop.classList.remove("has-picture");
+  yours = playing = false;
+  settle();
+});
 pause.addEventListener("click", () => { playing = !playing; run(); });
-
-function say(text) { status.textContent = text; }
 power.addEventListener("click", () => {
-  const wake = pc === "night";
+  const wake = yours && pc === "night";
   clearTimeout(later);
   yours = true;
+  evening.classList.add("ready");
   loop.loop = false;
   pause.hidden = true;
-  pc = wake ? (still.matches ? "on" : "dawn") : "night";
-  say(wake ? "Waking up." : "Asleep. Everything stays open.");
-  if (wake) later = setTimeout(() => { if (!framed.matches) { pc = "on"; paint(); } say("The PC is on."); }, still.matches ? 0 : 2600);
+  pc = wake ? "dawn" : "night";
+  if (still.matches) { settle(); return; }
+  say(wake ? "Waking up." : ASLEEP_TEXT);
   paint();
-  if (!framed.matches) return;
-  if (!loop.src) { playing = true; run(); }
+  if (!framed.matches) {
+    if (wake) later = setTimeout(settle, 2600);
+    return;
+  }
   stopAt = wake ? ON : ASLEEP;
-  const go = () => {
-    loop.currentTime = still.matches ? stopAt : wake ? WAKE : SLEEP;
-    playing = !still.matches;
-    run();
-  };
-  if (loop.readyState) go(); else loop.addEventListener("loadedmetadata", go, { once: true });
+  playing = true;
+  seek(wake ? WAKE : SLEEP);
+  run();
 });
 
-// The chapter in the middle of the screen decides.
-const reading = new IntersectionObserver((entries) => {
+// The chapter you're reading decides: the one in the middle, or beside the phone the one whose words come in.
+function read(entries) {
   const next = entries.find((entry) => entry.isIntersecting)?.target.dataset.chapter;
   if (!next || next === chapter) return;
   const from = chapter;
   chapter = next;
-  if (from === "bed") clearTimeout(later);
+  if (from === "hero") { if (!framed.matches) settle(); } else clearTimeout(later);
   paint();
-  // Going down, you see it wait for the last agent first, and then turn off.
+  // Going down, night falls while it waits for the last agent, and then it turns off.
   if (chapter === "bed" && from !== "wake") {
-    evening.dataset.sky = "on";
     evening.dataset.shot = "finish";
-    later = setTimeout(paint, still.matches ? 0 : 1100);
+    later = setTimeout(paint, still.matches ? 0 : 900);
   }
   run();
-}, { rootMargin: "-50% 0px -50% 0px" });
-for (const item of document.querySelectorAll(".chapter")) reading.observe(item);
-const arriving = new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting, boundingClientRect } of entries) target.classList.toggle("early", !isIntersecting && boundingClientRect.top > 0);
-}, { rootMargin: "0px 0px -92% 0px" });
-for (const item of document.querySelectorAll(".slide")) {
-  item.classList.add("early");
-  arriving.observe(item);
 }
+function arrive(entries) {
+  for (const { target, isIntersecting } of entries) target.classList.toggle("early", !isIntersecting);
+}
+let reading, arriving;
+function watch() {
+  reading?.disconnect();
+  arriving?.disconnect();
+  reading = new IntersectionObserver(read, { rootMargin: framed.matches ? "-30% 0px -70% 0px" : "-50% 0px -50% 0px" });
+  for (const item of document.querySelectorAll(".chapter")) reading.observe(item);
+  // The words show up once they're clear of the pale hills.
+  arriving = new IntersectionObserver(arrive, { rootMargin: "99999px 0px -" + (framed.matches ? 86 : 92) + "% 0px" });
+  for (const item of document.querySelectorAll(".slide")) arriving.observe(item);
+}
+for (const item of document.querySelectorAll(".slide")) item.classList.add("early");
+watch();
+new IntersectionObserver(([entry]) => {
+  visible = entry.isIntersecting;
+  run();
+}).observe(evening);
 
 power.hidden = false;
 pause.hidden = false;
-framed.addEventListener("change", run);
+framed.addEventListener("change", () => { watch(); settle(); });
 function start() {
   evening.classList.add("ready");
   run();
@@ -104,7 +153,7 @@ new IntersectionObserver(([entry], observer) => {
 const texts = {
   home: "What’s running, how much disk is left and the power controls, on one page.",
   "dev-preview": "See an Electron project that runs in WSL in its own Mac window, with hot reload.",
-  cleanup: "What takes up space on the PC or the Mac. Claude Code gives advice, you choose what to delete.",
+  cleanup: "Free space on the PC or the Mac. Claude Code advises, you choose what goes.",
 };
 const views = document.querySelector(".views");
 function mark() {
@@ -164,7 +213,11 @@ const downloads = document.querySelectorAll(".dl[data-kind]");
 // Nothing tells Apple silicon from Intel, so a Mac gets the newer one. An iPhone or Linux gets no suggestion.
 const agent = navigator.userAgent;
 const own = /Android/.test(agent) ? "[data-os=android]" : /iPhone|iPad/.test(agent) || navigator.maxTouchPoints > 1 && /Mac/.test(agent) ? null : /Windows/.test(agent) ? "[data-kind=exe]" : /Macintosh/.test(agent) ? "[data-kind=arm64]" : null;
-if (own) document.querySelector(".dl" + own).classList.add("suggested");
+if (own) {
+  const link = document.querySelector(".dl" + own);
+  link.classList.add("suggested");
+  link.parentElement.prepend(link);
+}
 
 const packages = { arm64: "arm64.dmg", x64: "x64.dmg", exe: "x64.exe" };
 function assetFor(release, kind) {

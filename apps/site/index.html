@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Elsewhere: your PC, wherever you are</title>
-  <meta name="description" content="Put your Windows PC to sleep, wake it from any network and see what your coding agents are asking, from your Android phone or your Mac. Free and open source.">
+  <meta name="description" content="Put your Windows PC to sleep and wake it from any network, with your Android phone or your Mac. The phone also shows what your coding agents are asking. Free and open source.">
   <meta name="theme-color" content="#02180f">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Elsewhere: your PC, wherever you are">
-  <meta property="og:description" content="Put your PC to sleep, wake it up and see what your coding agents are asking, from your phone or your Mac.">
+  <meta property="og:description" content="Put your PC to sleep and wake it up from your Android phone or your Mac. The phone also shows what your coding agents are asking.">
   <meta property="og:image" content="https://eliezir.github.io/elsewhere/assets/social-preview.jpg">
   <meta property="og:image:alt" content="Your PC, wherever you are. The Elsewhere app on a phone, in front of a forest at sunset.">
   <meta property="og:type" content="website">
@@ -49,13 +49,13 @@
       <div class="chapters wrap">
         <section class="chapter hero" data-chapter="hero" data-shot="live" aria-labelledby="headline">
           <h1 id="headline">Your PC, wherever you are.</h1>
-          <p>Put it to sleep, wake it up and see what your coding agents are asking, from your Android phone or your Mac.</p>
+          <p>Put it to sleep and wake it up from your Android phone or your Mac.</p>
           <p class="for">Free and open source. Made for a Windows PC with WSL.</p>
           <p class="status" role="status">The PC is on.</p>
           <div class="cta">
             <a class="btn primary" href="#download">Download</a>
             <button class="btn secondary" id="power" type="button" hidden>Put it to sleep</button>
-            <button class="pause" type="button" hidden aria-label="Pause the recording">
+            <button class="pause" type="button" hidden aria-label="Pause the recording of the app">
               <svg class="on-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg>
               <svg class="on-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg>
             </button>
@@ -87,17 +87,17 @@
         </section>
       </div>
 
-      <div class="scene">
-        <div class="skies" aria-hidden="true"><i class="on"></i><i class="night"></i><i class="dawn"></i></div>
+      <div class="scene" aria-hidden="true">
+        <div class="skies"><i class="on"></i><i class="night"></i><i class="dawn"></i></div>
         <div class="wrap">
           <div class="phone">
             <div class="screen">
-              <img src="assets/phone-on.webp" width="720" height="1600" loading="lazy" alt="The Android app. The PC is on, with buttons to put it to sleep, restart it or shut it down">
-              <video id="loop" width="648" height="1440" muted loop playsinline preload="none" aria-label="Recording of the app: the PC goes to sleep and wakes up again. The sky goes from sunset to night to dawn."></video>
-              <img data-for="asks" src="assets/phone-asks.webp" width="720" height="1600" loading="lazy" alt="The app with two questions from coding agents at the top">
-              <img data-for="finish" src="assets/phone-finish.webp" width="720" height="1600" loading="lazy" alt="The app with Shut down when finished turned on">
-              <img data-for="off" src="assets/phone-off.webp" width="720" height="1600" loading="lazy" alt="The app says Off. The PC was set to shut down when everything finished">
-              <img data-for="waking" src="assets/phone-waking.webp" width="720" height="1600" loading="lazy" alt="The app says Waking up. Request sent, waiting for the PC to answer">
+              <img src="assets/phone-on.webp" width="720" height="1600" loading="lazy" alt="">
+              <video id="loop" width="648" height="1440" muted loop playsinline preload="none"></video>
+              <img data-for="asks" src="assets/phone-asks.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="finish" src="assets/phone-finish.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="off" src="assets/phone-off.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="waking" src="assets/phone-waking.webp" width="720" height="1600" loading="lazy" alt="">
             </div>
           </div>
         </div>
@@ -119,7 +119,7 @@
           </figure>
           <figure class="tile">
             <img src="assets/phone-tile.webp" width="486" height="208" loading="lazy" alt="Quick settings tile: Studio PC, On">
-            <figcaption><h3>A tile in quick settings</h3><p>One tap puts the PC to sleep, another wakes it.</p></figcaption>
+            <figcaption><h3>A tile in quick settings</h3><p>One tap puts the PC to sleep, another wakes it. If the PC is busy, it asks first.</p></figcaption>
           </figure>
         </div>
       </section>
@@ -163,14 +163,14 @@
           <h3>What you need</h3>
           <dl>
             <div><dt>PC</dt><dd>Windows with WSL. Tailscale and SSH run inside WSL, and so does Node.js 22 for the phone app.</dd></div>
-            <div><dt>Mac</dt><dd>Elsewhere, on the same Tailscale network.</dd></div>
+            <div><dt>Mac</dt><dd>Optional. Elsewhere, on the same Tailscale network.</dd></div>
             <div><dt>Phone</dt><dd>Android, with Tailscale. There’s no iPhone app.</dd></div>
           </dl>
         </div>
         <ol class="steps">
           <li><h3>Connect the Mac</h3><p>Turn on Tailscale on the Mac and inside WSL. Then enter the PC’s address and your WSL user in Settings. <a class="inline" href="https://github.com/Eliezir/elsewhere#connect-your-mac-to-wsl">Mac guide</a></p></li>
           <li><h3>Pair the phone</h3><p>In Elsewhere on the Mac or the PC, open Settings and turn on the Android app. Scan the code with the phone. <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/MOBILE.md#turn-it-on">Phone guide</a></p></li>
-          <li><h3>Set up Alexa</h3><p>The phone wakes the PC through Alexa. On your home network, the Mac can do it without. <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/wol/README.md">Alexa guide</a></p></li>
+          <li><h3>Set up Alexa</h3><p>The phone wakes the PC through Alexa. On your home network, the Mac can do it without. After a full shutdown, the PC may need a BIOS setting to wake. <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/wol/README.md">Alexa guide</a></p></li>
         </ol>
       </section>
     </div>

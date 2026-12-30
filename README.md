@@ -10,7 +10,7 @@
   <a href="#development">Development</a>
 </p>
 
-Elsewhere is a remote for your own PC. See what it's doing, answer the coding agents that work on it, put it to sleep, and wake it again from any network, with your phone or your Mac. The apps talk to the PC over your own [Tailscale](https://tailscale.com) network, with no Elsewhere account or server. Waking from far away goes through Alexa. It's made for a Windows PC with WSL.
+Elsewhere is a remote for your own PC. See what it's doing, put it to sleep, and wake it again from any network, with your phone or your Mac. The phone also shows what your coding agents are asking. The apps talk to the PC over your own [Tailscale](https://tailscale.com) network, with no Elsewhere account or server. Waking from far away goes through Alexa. It's made for a Windows PC with WSL.
 
 ![The Android app: two open questions from coding agents, shut down when finished, the PC asleep, and the PC waking up](docs/screenshots/phone.png)
 
@@ -23,7 +23,7 @@ Elsewhere is a remote for your own PC. See what it's doing, answer the coding ag
 - **Sleep, wake, shut down or restart** in the app, in a notification while you're out, in a widget, or with a quick settings tile.
 - **Shut down when finished** turns the PC off by itself after the last agent and build are done, so you can go to bed.
 - **Questions from your agents** come first. A tap opens the chat in [T3 Code](https://t3.codes), where you answer.
-- **Lights and disk space**: switch the PC's RGB, and clear old downloads and build files.
+- **Lights and disk space**: switch the PC's RGB, and clear package caches and old build files.
 
 **On your Mac**
 
