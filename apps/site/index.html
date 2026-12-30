@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Elsewhere: your PC, wherever you are</title>
-  <meta name="description" content="See what your PC is doing, answer your coding agents, put it to sleep and wake it from any network. For Mac, Windows and Android. Free and open source.">
-  <meta name="theme-color" content="#052c22">
+  <meta name="description" content="Put your Windows PC to sleep and wake it from any network, with your Android phone or your Mac. The phone also shows what your coding agents are asking. Free and open source.">
+  <meta name="theme-color" content="#02180f">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Elsewhere: your PC, wherever you are">
-  <meta property="og:description" content="See what your PC is doing, put it to sleep and wake it again, from your phone or your Mac.">
+  <meta property="og:description" content="Put your PC to sleep and wake it up from your Android phone or your Mac. The phone also shows what your coding agents are asking.">
   <meta property="og:image" content="https://eliezir.github.io/elsewhere/assets/social-preview.jpg">
   <meta property="og:image:alt" content="Your PC, wherever you are. The Elsewhere app on a phone, in front of a forest at sunset.">
   <meta property="og:type" content="website">
@@ -17,7 +17,9 @@
   <link rel="canonical" href="https://eliezir.github.io/elsewhere/">
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="preload" as="font" type="font/woff2" href="assets/caprasimo.woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/sky-day.webp">
+  <link rel="preload" as="font" type="font/woff2" href="assets/figtree-variable.woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/wide-on.webp" media="(min-aspect-ratio:2/3)">
+  <link rel="preload" as="image" href="assets/tall-on.webp" media="not all and (min-aspect-ratio:2/3)">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
@@ -26,14 +28,15 @@
 
   <header class="nav">
     <div class="wrap">
-      <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="42" height="42">Elsewhere</a>
+      <a class="brand" href="#top"><img src="assets/logo.webp" alt="" width="42" height="42">Elsewhere</a>
       <nav id="navigation" class="nav-links" aria-label="Main">
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
         <a href="#versions">Versions</a>
         <a href="https://github.com/Eliezir/elsewhere">GitHub</a>
       </nav>
-      <a class="btn small" href="#download">Download</a>
+      <a class="btn small get-it" href="#download">Download</a>
+      <a class="btn small code" href="https://github.com/Eliezir/elsewhere">GitHub</a>
       <button class="menu-toggle" hidden aria-expanded="false" aria-controls="navigation" aria-label="Navigation menu" type="button">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></svg>
       </button>
@@ -41,142 +44,154 @@
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="headline" data-sky="day">
-      <div class="skies" aria-hidden="true"><i class="day"></i><i class="night"></i><i class="dawn"></i></div>
-      <div class="wrap">
-        <div class="pitch">
+    <!-- One evening: the landscape and the phone stay while the chapters scroll over them. -->
+    <div class="evening" data-sky="on" data-shot="live">
+      <div class="chapters wrap">
+        <section class="chapter hero" data-chapter="hero" data-shot="live" aria-labelledby="headline">
           <h1 id="headline">Your PC, wherever you are.</h1>
-          <p class="lead">See what it’s doing, put it to sleep and wake it again, from your phone or your Mac.</p>
+          <p>Put it to sleep and wake it up from your Android phone or your Mac.</p>
+          <p class="for">Free and open source. Made for a Windows PC with WSL.</p>
+          <p class="status" role="status">The PC is on.</p>
           <div class="cta">
             <a class="btn primary" href="#download">Download</a>
-            <a class="btn secondary" href="#features">See what it does</a>
+            <button class="btn secondary" id="power" type="button" hidden>Put it to sleep</button>
+            <button class="pause" type="button" hidden aria-label="Pause the recording of the app">
+              <svg class="on-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg>
+              <svg class="on-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg>
+            </button>
           </div>
-        </div>
-        <div class="stage">
+        </section>
+
+        <section class="chapter" id="features" data-chapter="asks" data-sky="on" data-shot="asks" aria-labelledby="asks-title">
+          <div class="slide">
+            <h2 id="asks-title">See what your agents are asking.</h2>
+            <p>When an agent in <a class="inline" href="https://t3.codes">T3 Code</a> waits for you, its question is at the top of the app. Tap it to open the chat and answer there.</p>
+            <img class="piece" src="assets/card-asks.webp" width="760" height="334" loading="lazy" alt="Two questions in the app: whether drafts should sync right away, and an agent that wants an OK to run a command">
+          </div>
+        </section>
+
+        <section class="chapter" data-chapter="bed" data-sky="night" data-shot="off" aria-labelledby="bed-title">
+          <div class="slide">
+            <h2 id="bed-title"><span>Go to bed.</span> It turns itself off.</h2>
+            <p>Choose <b>Shut down when finished</b>. When no agent or build has run for 10 minutes, the PC turns off.</p>
+            <img class="piece half" src="assets/card-finish.webp" width="400" height="321" loading="lazy" alt="Shut down when finished is on, waiting for an agent to finish">
+          </div>
+        </section>
+
+        <section class="chapter" data-chapter="wake" data-sky="dawn" data-shot="waking" aria-labelledby="wake-title">
+          <div class="slide">
+            <h2 id="wake-title">Wake it from any network.</h2>
+            <p><b>Wake</b> asks Alexa at home to start the PC, and tells you when it’s on. You need an Echo and a free Voice Monkey account.</p>
+            <img class="piece" src="assets/card-waking.webp" width="760" height="171" loading="lazy" alt="Waiting for 2 seconds, up to 3 minutes">
+          </div>
+        </section>
+      </div>
+
+      <div class="scene" aria-hidden="true">
+        <div class="skies"><i class="on"></i><i class="night"></i><i class="dawn"></i></div>
+        <div class="wrap">
           <div class="phone">
-            <video id="loop" width="648" height="1440" poster="assets/phone.webp" muted loop playsinline preload="metadata" aria-label="Recording of the Android app: the PC is on, goes to sleep, and wakes up again. The sky goes from sunset to night to dawn.">
-              <source src="assets/phone.webm" type="video/webm">
-              <source src="assets/phone.mp4" type="video/mp4">
-            </video>
+            <div class="screen">
+              <img src="assets/phone-on.webp" width="720" height="1600" loading="lazy" alt="">
+              <video id="loop" width="648" height="1440" muted loop playsinline preload="none"></video>
+              <img data-for="asks" src="assets/phone-asks.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="finish" src="assets/phone-finish.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="off" src="assets/phone-off.webp" width="720" height="1600" loading="lazy" alt="">
+              <img data-for="waking" src="assets/phone-waking.webp" width="720" height="1600" loading="lazy" alt="">
+            </div>
           </div>
-          <button class="pause" type="button" hidden aria-label="Pause the recording">
-            <svg class="on-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg>
-            <svg class="on-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg>
-          </button>
         </div>
       </div>
-    </section>
+    </div>
 
-    <section class="glance wrap" id="features" aria-labelledby="glance-title">
-      <h2 id="glance-title">You rarely have to open it.</h2>
-      <div class="bento">
-        <article class="cell wide reveal">
-          <img src="assets/phone-notification.webp" width="995" height="555" loading="lazy" alt="Notification: 4 agents working, three project icons, and the buttons Sleep, Keep it on and Lights">
-          <div><h3>A notification when you’re out</h3><p>While the PC is on and you’re away, it stays in the drawer with the buttons you need.</p></div>
-        </article>
-        <article class="cell tall reveal">
-          <img src="assets/phone-widget.webp" width="940" height="581" loading="lazy" alt="Home screen widget: the PC is on, with round buttons for sleep, shut down, shut down when finished, and lights">
-          <div><h3>A widget at home</h3><p>Make it bigger and it tells you more.</p></div>
-        </article>
-        <article class="cell tile reveal">
-          <img src="assets/phone-tile.webp" width="486" height="208" loading="lazy" alt="Quick settings tile: Studio PC, On">
-          <div><h3>A tile in quick settings</h3><p>One tap sleeps the PC. The next one wakes it.</p></div>
-        </article>
-      </div>
-    </section>
-
-    <section class="asks" aria-labelledby="asks-title">
-      <div class="wrap">
-        <div class="phone cut reveal"><img src="assets/phone-questions.webp" width="720" height="1600" loading="lazy" alt="The phone app with two questions at the top: whether drafts should sync right away, and an agent that wants an OK to run a command"></div>
-        <div>
-          <h2 id="asks-title">Your agents ask. You see it first.</h2>
-          <p>When a coding agent stops to wait for you, its question goes to the top of the app. Tap it to open that chat in T3 Code and answer from wherever you are.</p>
+    <!-- The day comes up over the hills. -->
+    <div class="sheet">
+      <section class="glance wrap" aria-labelledby="glance-title">
+        <h2 id="glance-title">You rarely have to open it.</h2>
+        <div class="sizes">
+          <figure class="notification">
+            <img src="assets/phone-notification.webp" width="995" height="555" loading="lazy" alt="Notification: 4 agents working, three project icons, and the buttons Sleep, Keep it on and Lights">
+            <figcaption><h3>A notification when you’re out</h3><p>While the PC is on, it shows how many agents are working and has a button for sleep.</p></figcaption>
+          </figure>
+          <figure class="widget">
+            <img src="assets/phone-widget.webp" width="940" height="581" loading="lazy" alt="Home screen widget: the PC is on, with round buttons for sleep, shut down, shut down when finished, and lights">
+            <figcaption><h3>A widget on your home screen</h3><p>The large size also shows free disk space and the agents at work.</p></figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="assets/phone-tile.webp" width="486" height="208" loading="lazy" alt="Quick settings tile: Studio PC, On">
+            <figcaption><h3>A tile in quick settings</h3><p>One tap puts the PC to sleep, another wakes it. If the PC is busy, it asks first.</p></figcaption>
+          </figure>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="split" aria-label="Off at night, on in the morning">
-      <div class="half night">
-        <div>
-          <h2><span>Go to bed.</span> It turns itself off.</h2>
-          <p>Choose <b>Shut down when finished</b>. The PC waits for the last agent and the last build, then turns off.</p>
+      <section class="showcase wrap" aria-labelledby="desk-title">
+        <h2 id="desk-title">On your Mac, the whole picture.</h2>
+        <p class="sub" id="view-text">What’s running, how much disk is left and the power controls, on one page.</p>
+        <div class="views" role="group" aria-label="Choose a screen" hidden>
+          <button type="button" aria-pressed="true" data-screen="home">Home</button>
+          <button type="button" aria-pressed="false" data-screen="dev-preview">Dev Preview</button>
+          <button type="button" aria-pressed="false" data-screen="cleanup">Cleanup</button>
         </div>
-      </div>
-      <div class="half dawn">
-        <div>
-          <h2>Wake it from any network.</h2>
-          <p>On mobile data or in a café, <b>Wake</b> asks the Alexa at home to start the PC, and tells you when it answers.</p>
+        <div class="window">
+          <picture data-screen="home"><source media="(max-width:700px)" srcset="assets/app-home-phone.webp" width="900" height="745"><img src="assets/app-home.webp" width="2000" height="1290" loading="lazy" alt="Home with three running projects, 64 GB free, and shortcuts for power, lights and the shared keyboard"></picture>
+          <picture data-screen="dev-preview" class="away"><source media="(max-width:700px)" srcset="assets/app-dev-preview-phone.webp" width="900" height="745"><img src="assets/app-dev-preview.webp" width="2000" height="1290" loading="lazy" alt="Dev Preview with three projects, their Git branches and ports"></picture>
+          <picture data-screen="cleanup" class="away"><source media="(max-width:700px)" srcset="assets/app-cleanup-phone.webp" width="900" height="745"><img src="assets/app-cleanup.webp" width="2000" height="1290" loading="lazy" alt="Cleanup with old projects, their dependencies and package caches, and how much each would free"></picture>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="showcase wrap" aria-labelledby="desk-title">
-      <h2 id="desk-title">On your Mac, the whole picture.</h2>
-      <p class="sub" id="view-text">What’s running, how much disk is left and the power controls, on one page.</p>
-      <div class="views" role="group" aria-label="Choose a screen" hidden>
-        <button type="button" aria-pressed="true" data-screen="home">Home</button>
-        <button type="button" aria-pressed="false" data-screen="dev-preview">Dev Preview</button>
-        <button type="button" aria-pressed="false" data-screen="cleanup">Cleanup</button>
-      </div>
-      <div class="window"><img id="screen" src="assets/app-home.webp" width="2000" height="1290" loading="lazy" alt="Home with three running projects, 64 GB free, and shortcuts for power, lights and the shared keyboard"></div>
-    </section>
+      <section class="bar wrap" aria-labelledby="bar-title">
+        <div class="panel">
+          <h2 id="bar-title">More in the menu bar.</h2>
+          <img src="assets/app-menu.webp" width="720" height="1182" loading="lazy" alt="Menu bar window: running projects, keyboard and mouse, a switch for the lights, shut down when finished, power, and free disk space">
+          <ul>
+            <li><span>Use the <b>Mac’s keyboard and mouse</b> on the PC</span></li>
+            <li><span>Turn the PC’s <b>RGB lights</b> on or off</span></li>
+            <li><span>Let it <b>turn itself off</b> when everything finishes</span></li>
+            <li><span><b>Sleep, restart or shut down</b></span></li>
+            <li><span>Find <b>caches and build files</b> you can delete</span></li>
+          </ul>
+        </div>
+        <p class="sub">The shared keyboard uses <a class="inline" href="https://github.com/feschber/lan-mouse">Lan Mouse</a> and the lights use <a class="inline" href="https://openrgb.org">OpenRGB</a>, both free. There’s also a gaming mode, which closes WSL and gives its memory to your game.</p>
+      </section>
 
-    <section class="bar wrap" aria-labelledby="bar-title">
-      <div class="menu-example"><img class="reveal" src="assets/app-menu.webp" width="720" height="1182" loading="lazy" alt="Menu bar window: running projects, keyboard and mouse, a switch for the lights, shut down when finished, power, and free disk space"></div>
-      <div>
-        <h2 id="bar-title">The rest is one click away.</h2>
-        <ul class="extras">
-          <li>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>
-            <h3>Lights</h3><p>One switch for the PC’s RGB. They can also go off by themselves when you leave home.</p>
-          </li>
-          <li>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"></path><path d="M12 12h.01"></path><path d="M14 8h.01"></path><path d="M16 12h.01"></path><path d="M18 8h.01"></path><path d="M6 8h.01"></path><path d="M7 16h10"></path><path d="M8 12h.01"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></svg>
-            <h3>Keyboard and mouse</h3><p>Lend the Mac’s to the PC for 15 minutes, and get them back.</p>
-          </li>
-          <li>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16h.01"></path><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><path d="M21.946 12.013H2.054"></path><path d="M6 16h.01"></path></svg>
-            <h3>Disk space</h3><p>Finds old downloads and build files. Nothing goes until you say so.</p>
-          </li>
-          <li>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"></line><line x1="8" x2="8" y1="9" y2="13"></line><line x1="15" x2="15.01" y1="12" y2="12"></line><line x1="18" x2="18.01" y1="10" y2="10"></line><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"></path></svg>
-            <h3>Gaming mode</h3><p>Closes WSL and gives its memory back to your game.</p>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="setup" id="how" aria-labelledby="how-title">
-      <div class="wrap">
-        <h2 id="how-title">Your computers, your network.</h2>
-        <p class="sub">The apps talk to your PC over Tailscale, your private network. There’s no Elsewhere account and no Elsewhere server. It’s made for a Windows PC with WSL.</p>
+      <section class="setup wrap" id="how" aria-labelledby="how-title">
+        <div class="intro">
+          <h2 id="how-title">Your computers, your network.</h2>
+          <p class="sub">The apps talk to your PC over Tailscale, a private network between your own devices. There’s no Elsewhere account and no Elsewhere server.</p>
+        </div>
+        <div class="needs">
+          <h3>What you need</h3>
+          <dl>
+            <div><dt>PC</dt><dd>Windows with WSL. Tailscale and SSH run inside WSL, and so does Node.js 22 for the phone app.</dd></div>
+            <div><dt>Mac</dt><dd>Optional. Elsewhere, on the same Tailscale network.</dd></div>
+            <div><dt>Phone</dt><dd>Android, with Tailscale. There’s no iPhone app.</dd></div>
+          </dl>
+        </div>
         <ol class="steps">
-          <li><h3>Connect the Mac</h3><p>Put both computers on Tailscale, then enter the PC’s address and user in Settings.</p></li>
-          <li><h3>Pair the phone</h3><p>Turn on the Android app in Settings and scan the code that shows up.</p></li>
-          <li><h3>Teach Alexa to wake it</h3><p>Optional. With an Echo at home and a free Voice Monkey account, you can wake the PC from anywhere.</p></li>
+          <li><h3>Connect the Mac</h3><p>Turn on Tailscale on the Mac and inside WSL. Then enter the PC’s address and your WSL user in Settings. <a class="inline" href="https://github.com/Eliezir/elsewhere#connect-your-mac-to-wsl">Mac guide</a></p></li>
+          <li><h3>Pair the phone</h3><p>In Elsewhere on the Mac or the PC, open Settings and turn on the Android app. Scan the code with the phone. <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/MOBILE.md#turn-it-on">Phone guide</a></p></li>
+          <li><h3>Set up Alexa</h3><p>The phone wakes the PC through Alexa. On your home network, the Mac can do it without. After a full shutdown, the PC may need a BIOS setting to wake. <a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/wol/README.md">Alexa guide</a></p></li>
         </ol>
-        <p class="links"><a class="inline" href="https://github.com/Eliezir/elsewhere#readme">Read the setup guide</a><a class="inline" href="https://github.com/Eliezir/elsewhere/blob/main/docs/wol/README.md">Set up waking</a></p>
-      </div>
-    </section>
+      </section>
+    </div>
 
+    <!-- And it's sunset again. -->
     <section class="get" id="download" aria-labelledby="get-title">
       <div class="wrap">
-        <div>
-          <h2 id="get-title">Get Elsewhere</h2>
-          <p class="sub">Free and open source. It started as one person’s wish list for their own desk, so change whatever doesn’t fit yours.</p>
-          <div id="downloads" class="downloads">
-            <a class="dl" data-os="mac" data-kind="arm64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.dmg"><b>Mac with Apple silicon</b><span>DMG</span></a>
-            <a class="dl" data-os="mac" data-kind="x64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.dmg"><b>Mac with Intel</b><span>DMG</span></a>
-            <a class="dl" data-os="win" data-kind="exe" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.exe"><b>Windows</b><span>EXE</span></a>
-            <a class="dl build" href="https://github.com/Eliezir/elsewhere/blob/main/docs/MOBILE.md#build-the-app"><b>Android</b><span>Build it from the source</span></a>
-          </div>
-          <p class="note">The Mac and Windows downloads aren’t signed, so the first start shows a warning.</p>
-          <details id="versions" class="versions">
-            <summary>All versions</summary>
-            <ul id="version-list"><li><a href="https://github.com/Eliezir/elsewhere/releases">See every release on GitHub</a></li></ul>
-          </details>
+        <h2 id="get-title">Get Elsewhere</h2>
+        <p class="sub">I was using my PC away from home, with no way to turn it on, turn it off or put it to sleep when I wasn’t working. So I made an app for that. It’s free and open source, so you can change anything that doesn’t fit you. <a class="inline" href="https://github.com/Eliezir/elsewhere">See the code</a></p>
+        <div id="downloads" class="downloads">
+          <a class="dl" data-os="mac" data-kind="arm64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.dmg"><b>Mac with Apple silicon</b><span>DMG</span></a>
+          <a class="dl" data-os="mac" data-kind="x64" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.dmg"><b>Mac with Intel</b><span>DMG</span></a>
+          <a class="dl" data-os="win" data-kind="exe" href="https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.exe"><b>Windows</b><span>EXE</span></a>
+          <a class="dl" data-os="android" href="https://github.com/Eliezir/elsewhere/blob/main/docs/MOBILE.md#build-the-app"><b>Android</b><span>Build it from the code</span></a>
         </div>
-        <img class="mascot" src="assets/mascot.webp" width="512" height="512" loading="lazy" alt="The Elsewhere mascot, a green dinosaur waving from inside an old computer">
+        <p class="note">The Mac app controls the PC. The Windows app runs on the PC and adds automatic sleep and lights. They aren’t signed, so the first start shows a warning.</p>
+        <details id="versions" class="versions">
+          <summary>All versions</summary>
+          <ul id="version-list"><li><a href="https://github.com/Eliezir/elsewhere/releases">See every release on GitHub</a></li></ul>
+        </details>
+        <img class="mascot" src="assets/mascot.webp" width="920" height="920" loading="lazy" alt="The Elsewhere mascot, a green dinosaur waving from inside an old computer">
       </div>
     </section>
   </main>
@@ -186,7 +201,7 @@
       <span>Elsewhere <small>by Done.</small></span>
       <a href="https://github.com/Eliezir/elsewhere">GitHub</a>
       <a href="https://github.com/Eliezir/elsewhere/blob/main/LICENSE">MIT license</a>
-      <a href="#top">Back to top</a>
+      <a class="up" href="#top">Back to top</a>
     </div>
   </footer>
 </body>
