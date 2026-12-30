@@ -49,7 +49,7 @@ Each preview uses a separate, temporary browser session through an SSH tunnel. E
 
 ### Check the connection
 
-Click the macOS menu bar icon to open a running project's preview, lend the keyboard and mouse to the PC, switch its lights, use the power controls and see free disk space. If the PC is about to shut down for being idle, **Keep it on** cancels it. The icon changes when the PC doesn't answer or SSH needs approval. Right-click to open a section or quit. Switching hosts closes the previous preview windows and clears their connection status.
+Click the macOS menu bar icon to open a running project's preview, lend the keyboard and mouse to the PC, switch its lights, use the power controls and see free disk space. If the PC is about to shut down for being idle, **Keep it on** cancels it. The icon changes when the PC doesn't answer or SSH needs approval. Right-click to open a section or quit. **⌘Q** closes the window and leaves Elsewhere in the menu bar; **⌥⌘Q**, or Quit in the Dock, quits it. When a newer version is out you get a notification, and the link is at the bottom of Settings. Switching hosts closes the previous preview windows and clears their connection status.
 
 <p align="center">
   <img src="docs/screenshots/menu-connected.png" width="45%" alt="Connected menu with preview count and WSL disk space">

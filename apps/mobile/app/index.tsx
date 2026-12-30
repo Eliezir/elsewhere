@@ -44,8 +44,7 @@ function Pc({ pair }: { pair: PhonePair }) {
 
   // The widget opens the app with the question already up. A link can only ask about the PC; it never acts on it.
   useEffect(() => {
-    if (link.ask === "tailscale") void turnOnTailscale().then(refetch);
-    else if (isAction(link.ask)) setAsking(link.ask);
+    if (isAction(link.ask)) setAsking(link.ask);
     else return;
     router.setParams({ ask: undefined });
   }, [link.ask]);

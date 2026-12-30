@@ -4,7 +4,31 @@
     <package android:name="com.tailscale.ipn" />
   </queries>
   <application>
-    <service android:name="dev.elsewhere.card.KeepRunningService" android:exported="false" />
+    <service android:name="dev.elsewhere.card.JsTaskService" android:exported="false" />
+    <service
+      android:name="dev.elsewhere.card.PcTileService"
+      android:exported="true"
+      android:icon="@drawable/pc_tile"
+      android:label="PC"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <!-- Only this app can start it. The widget knows it by its address. -->
+    <activity
+      android:name="dev.elsewhere.card.TailscaleActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="elsewhere-tailscale" />
+      </intent-filter>
+    </activity>
     <!-- expo-notifications registers its own receiver with priority -1 and uses the first one found, so this one takes over. -->
     <receiver
       android:name="dev.elsewhere.card.CardNotificationsService"

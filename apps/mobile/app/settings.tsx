@@ -24,6 +24,7 @@ export default function Settings() {
   const auto = autoTailscaleStore.use() ?? true;
   const [note, setNote] = useState<string | null>(null);
   const [tailscale, setTailscale] = useState("Your private network to the PC");
+  const [tile, setTile] = useState("Sleep or wake the PC without opening anything");
   const version = useVersion();
   const [blocked, setBlocked] = useState(false);
   const choose = async (next: Notify) => {
@@ -55,6 +56,7 @@ export default function Settings() {
           {native && <Press role="switch" selected={auto} onPress={() => void autoTailscaleStore.save(!auto)}><Row lines={3} titleLines={2} title="Turn Tailscale on by itself" detail="When you open Elsewhere and it's off" end={<Toggle on={auto} />} /></Press>}
           {native && <Press onPress={() => native?.openTailscale() || setTailscale("It isn't on this phone")}><Row lines={3} title="Open Tailscale" detail={tailscale} end={<ExternalLink size={18} color={color.textSoft} />} /></Press>}
           {canPinWidget && <Press onPress={() => void pinWidget().then((ok) => setNote(ok ? null : "This launcher can't add it from here. Hold the home screen and choose Widgets."))}><Row lines={3} title="Add the widget" detail={note ?? "Resize it on the home screen: it shows more when it's larger"} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
+          {native && <Press onPress={() => native?.addTile() || setTile("Pull down the quick settings, tap the pencil, and drag PC in")}><Row lines={3} title="Add to the quick settings" detail={tile} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
         </Group>
         <Group title="This PC">
           <Press onPress={forget}><Row lines={3} first title="Forget this PC" detail="Removes the pairing from this phone" /></Press>
