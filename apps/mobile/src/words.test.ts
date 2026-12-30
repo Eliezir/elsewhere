@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { EMPTY } from "./state";
-import { agentLine, agentText, clock, duration, headline, idleText, leavingText, shortText, waitingFirst, waitsText, windowsSleep } from "./words";
+import { agentLine, agentText, askLine, clock, duration, headline, idleText, leavingText, shortText, waitingFirst, waitsText, windowsSleep } from "./words";
 
 const off = { state: "off" as const, action: null, idleMinutes: null, secondsLeft: null };
 const sleep = { version: 1 as const, mode: "sleep" as const, idleMinutes: 20, phase: "waiting" as const, hold: null, sleepInMs: 300_000, last: null };
@@ -21,6 +21,11 @@ it("says what the PC will do next", () => {
 it("writes times in plain words", () => {
   expect([20, 600, 7200, 3 * 86_400].map(duration)).toEqual(["1 min", "10 min", "2 h", "3 days"]);
   expect([30, 600].map(agentText)).toEqual(["Working now", "Quiet for 10 min"]);
+});
+
+it("says who asks, and since when", () => {
+  const ask = { link: "", title: "Export", question: "Which name?", more: 0, project: "atlas", icon: null, at: 0 };
+  expect([askLine(ask, 720_000), askLine({ ...ask, more: 1, project: "" }, 0), askLine({ ...ask, more: 2 }, 7_200_000)]).toEqual(["atlas · 12 min", "Export · 1 min · 1 more question", "atlas · 2 h · 2 more questions"]);
 });
 
 it("fits the state in one line for the widget", () => {
