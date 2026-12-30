@@ -18,6 +18,14 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
 - **Quick settings:** a tile that says what the PC is doing. One tap sleeps or wakes it, or turns Tailscale on. If the PC is busy, the question comes as a notification. A locked phone asks to be unlocked first. Add it from **Settings → Add to the quick settings**.
 
+## Install it
+
+1. On the phone, download [the APK](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-Android-0.6.0.apk) and open it. Android asks you to allow installs from your browser, and may say the app was made for an older version of Android. [That's on purpose](#the-notification-card).
+2. Turn on Tailscale on the phone, on the same network as the PC.
+3. [Turn the Android app on](#turn-it-on) in Elsewhere on the Mac or on Windows, and scan the pairing code.
+
+It needs a 64-bit ARM phone, which is nearly every phone from the last years. New screens and fixes [arrive by themselves](#send-an-update). A copy you built yourself has another signature, so uninstall it first and pair again.
+
 ## How it works
 
 - `apps/mobile` is an Expo (React Native) app.
@@ -76,6 +84,14 @@ It needs the Android SDK and Java 17 or newer: `pnpm --filter @vmc/mobile androi
 On Windows, the native code hits the 260-character path limit. What works: `node-linker=hoisted` in `.npmrc`, a clone in a short folder such as `C:\ew`, long paths turned on in Windows, and in `apps/mobile/android/local.properties` a `cmake.dir` that points to CMake 4.1.1, whose ninja takes long paths. CMake 4 also needs `CMAKE_POLICY_VERSION_MINIMUM=3.5` in the environment, because `expo-updates` asks for an older one.
 
 Check the bundle without the SDK: `pnpm --filter @vmc/mobile bundle`.
+
+## Sign a release
+
+The build is signed with the test key that comes with every React Native project. Anyone has that key and could make an "update" of the app with it, so a public APK gets the project's own signature:
+
+`apksigner sign --ks release.p12 --ks-key-alias elsewhere --out Elsewhere-Android-<version>.apk app-release.apk`
+
+The key isn't in the repository. **Without it, nobody can update the installed apps**, so keep a backup. The certificate's SHA-256 is `a1d5252cf289893d5762177111a69c6159c3692b39faa9303077cae596b4e340`. Attach the APK to the newest desktop release, because the desktop apps look at the newest release for their own updates. The website links to the newest APK it finds.
 
 ## Send an update
 

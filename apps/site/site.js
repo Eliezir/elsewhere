@@ -219,7 +219,7 @@ if (own) {
   link.parentElement.prepend(link);
 }
 
-const packages = { arm64: "arm64.dmg", x64: "x64.dmg", exe: "x64.exe" };
+const packages = { arm64: "arm64.dmg", x64: "x64.dmg", exe: "x64.exe", android: ".apk" };
 function assetFor(release, kind) {
   return release.assets.find((a) => a.state === "uploaded" &&
     a.name.toLowerCase().endsWith(packages[kind]) &&
@@ -235,7 +235,7 @@ function versionRow(release) {
   date.textContent = new Date(release.published_at).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
   const files = document.createElement("span");
   files.className = "files";
-  for (const [kind, label] of [["arm64", "Apple silicon"], ["x64", "Intel Mac"], ["exe", "Windows"]]) {
+  for (const [kind, label] of [["arm64", "Apple silicon"], ["x64", "Intel Mac"], ["exe", "Windows"], ["android", "Android"]]) {
     const asset = assetFor(release, kind);
     if (!asset) continue;
     const a = document.createElement("a");
@@ -248,6 +248,11 @@ function versionRow(release) {
   return row;
 }
 
+function useAsset(link, asset) {
+  link.href = asset.browser_download_url;
+  link.querySelector("span").textContent += ", " + Math.round(asset.size / 1048576) + " MB";
+}
+
 // Keep the bundled links usable if the API is unavailable or a build is still uploading.
 async function loadReleases() {
   const response = await fetch("https://api.github.com/repos/Eliezir/elsewhere/releases?per_page=12");
@@ -256,13 +261,12 @@ async function loadReleases() {
   const releases = all.filter((r) => !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name));
   if (!releases.length) return;
   document.getElementById("version-list").prepend(...releases.map(versionRow));
+  // The Android app has its own versions, so not every release brings one.
+  const phone = releases.map((r) => assetFor(r, "android")).find(Boolean);
+  if (phone) useAsset(document.querySelector(".dl[data-os=android]"), phone);
   const latest = releases[0];
   if (![...downloads].every((link) => assetFor(latest, link.dataset.kind))) return;
-  for (const link of downloads) {
-    const asset = assetFor(latest, link.dataset.kind);
-    link.href = asset.browser_download_url;
-    link.querySelector("span").textContent += ", " + Math.round(asset.size / 1048576) + " MB";
-  }
+  for (const link of downloads) useAsset(link, assetFor(latest, link.dataset.kind));
 }
 new IntersectionObserver(([entry], observer) => {
   if (!entry.isIntersecting) return;
