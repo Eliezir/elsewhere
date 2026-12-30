@@ -10,8 +10,15 @@ import { DockLine, DockText, Key, Keys, Press, Row } from "./ui";
 const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] = [
   { id: "sleep", label: "Sleep", ask: "Everything stays open.", icon: Moon },
   { id: "restart", label: "Restart", ask: "Windows warns for 30 seconds, then restarts. Agents and dev servers stop.", icon: RotateCcw },
-  { id: "shutdown", label: "Shut down", ask: "Windows warns for 30 seconds, then turns off. Turning it back on from far away may not work.", icon: PowerIcon },
+  { id: "shutdown", label: "Shut down", ask: "Windows warns for 30 seconds, then turns off.", icon: PowerIcon },
 ];
+
+/** How the PC comes back. After a restart it does by itself. */
+function backOn(action: Action, canWake: boolean): string {
+  if (action === "restart") return "";
+  if (canWake) return action === "shutdown" ? " You can turn it on again from here." : "";
+  return ` To ${action === "sleep" ? "wake it" : "turn it on again"} from here, set up Alexa first.`;
+}
 
 /** The three power keys, or the question before one of them. */
 export function Power({ asking, choose, canWake, canFinish, onSent }: { /** The PC can wait for everything to finish, and isn't doing that yet. */ canFinish: boolean; asking: Action | null; choose: (next: Action | null) => void; canWake: boolean; onSent: () => void }) {
@@ -46,7 +53,7 @@ export function Power({ asking, choose, canWake, canFinish, onSent }: { /** The 
   return (
     <>
       <DockText title={`${action.label} now?`}>
-        <DockLine>{action.ask}{action.id === "sleep" && !canWake ? " To wake it from here, set up Alexa first." : ""}</DockLine>
+        <DockLine>{action.ask}{backOn(action.id, canWake)}</DockLine>
         {send.isPending && <DockLine>Checking what it's doing…</DockLine>}
         {reason && <DockLine tone="warning">{`Still running: ${reason}. Doing this now cuts it off.`}</DockLine>}
         {problem && <DockLine tone="danger">{problem}</DockLine>}

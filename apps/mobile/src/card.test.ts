@@ -62,6 +62,11 @@ it("offers one button after sleep and none while something is under way", () => 
   for (const shown of [show("waking"), show("restarting"), show("leaving", { sent })]) expect([shown.category, shown.card.buttons, shown.card.projects]).toEqual([undefined, undefined, undefined]);
 });
 
+it("offers to turn Tailscale on", () => {
+  expect(show("tailscale-off")).toEqual({ category: "pc_tailscale", card: { scene: "fog", title: "Tailscale is off", text: "Turn it on to reach PC", detail: "Turn it on to reach PC", short: ["Turn it on"], buttons: ["Turn it on"] } });
+  expect(show("tailscale-off", { name: null }).card.text).toBe("Turn it on to reach your PC");
+});
+
 it("asks before cutting work off", () => {
   expect(questionCard("sleep", "an agent wrote something in the last 10 minutes, a build or test is running", memory, picture)).toMatchObject({ category: "pc_ask_sleep", card: { danger: true, title: "Put PC to sleep?", text: "3 agents working", detail: "It cuts off 3 agents and a build or test", buttons: ["Sleep anyway", "Cancel"] } });
   expect(questionCard("sleep", "the machine is under load", { ...memory, agents: 0 }, picture).card).toMatchObject({ text: "It's still busy", detail: "The machine is under load", projects: undefined });

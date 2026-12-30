@@ -14,7 +14,7 @@ type Choice = "stay" | "sleep" | "shutdown" | "finish";
 const CHOICES: { id: Choice; title: string; detail: string }[] = [
   { id: "stay", title: "Stay on", detail: "Until you or Windows change it" },
   { id: "sleep", title: "Sleep", detail: "Everything stays open" },
-  { id: "shutdown", title: "Shut down", detail: "Turning it back on from far away may not work" },
+  { id: "shutdown", title: "Shut down", detail: "Every app closes" },
   { id: "finish", title: "Shut down when everything finishes", detail: `One time, after ${FINISH_MINUTES} quiet minutes` },
 ];
 const MINUTES = [15, 30, 60, 120];
@@ -66,8 +66,8 @@ export default function Idle() {
       <Dock scene="on">
         {!now ? <DockText title="Reaching your PC…" /> : (
           <>
-            {(save.isError || (action === "sleep" && !canWake)) && <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 6 }} accessibilityLiveRegion="polite">
-              {save.isError ? <DockLine tone="danger">{save.error.message}</DockLine> : <DockLine>To wake it from here, set up Alexa first.</DockLine>}
+            {(save.isError || (action !== "stay" && !canWake)) && <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 6 }} accessibilityLiveRegion="polite">
+              {save.isError ? <DockLine tone="danger">{save.error.message}</DockLine> : <DockLine>{`To ${action === "sleep" ? "wake it" : "turn it on again"} from here, set up Alexa first.`}</DockLine>}
             </View>}
             <Keys><Key tone="main" label="Save" disabled={!changed} busy={save.isPending} onPress={() => save.mutate()} /></Keys>
           </>

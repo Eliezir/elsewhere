@@ -1,6 +1,6 @@
-import { FINISH_MINUTES, type PhoneLights, type PhonePair, type PhonePowerResult, type PhoneStatus } from "@vmc/shared/phone";
+import { FINISH_MINUTES, isTailscaleHost, type PhoneLights, type PhonePair, type PhonePowerResult, type PhoneStatus } from "@vmc/shared/phone";
 import { cancelPower, getStatus, lights, PcError, power, stayOn, whenIdle } from "./api";
-import { readNet } from "./net";
+import { ownAddress, readNet } from "./net";
 import { memoryStore, pairStore, wakeStore } from "./pair";
 import { remember, stateOf, type Action, type Memory, type Net, type Reply, type State } from "./state";
 import { triggerWake } from "@vmc/shared/voice-monkey";
@@ -26,14 +26,20 @@ export function check(timeout?: number): Promise<Checked | null> {
 async function ask(timeout?: number): Promise<Checked | null> {
   const pair = await pairStore.load();
   if (!pair) return null;
-  const { sent } = await memoryStore.load();
+  const { sent, address: known } = await memoryStore.load();
   const reply = await getStatus(pair, timeout ?? (sent && !sent.gone ? LEAVING_TIMEOUT_MS : undefined)).then((status): Reply => ({ ok: true, status }), (error: unknown): Reply => (
     error instanceof PcError ? { ok: false, kind: error.kind, message: error.message } : { ok: false, kind: "failed", message: "Something went wrong in the app." }));
-  const net = reply.ok ? { internet: true, tailscale: true } : await readNet();
+  const net = reply.ok ? { internet: true, tailscale: true, mobile: false } : await readNet(known);
+  // The PC only answers over Tailscale, so right now this is the phone's address there.
+  const address = reply.ok ? await ownAddress() : "";
   const at = Date.now();
   // Forgotten while the PC was answering.
   if ((await pairStore.load()) !== pair) return null;
-  const memory = await memoryStore.update((current) => remember(current, reply, at));
+  const memory = await memoryStore.update((current) => {
+    const next = remember(current, reply, at);
+    const learned = { address: isTailscaleHost(address) ? address : next.address, toldOff: next.toldOff && !net.tailscale };
+    return learned.address === next.address && learned.toldOff === next.toldOff ? next : { ...next, ...learned };
+  });
   const checked: Checked = { state: stateOf(memory, reply, net, at), memory, net, status: reply.ok ? reply.status : null, problem: reply.ok ? null : reply.message, at };
   await show(checked).catch(() => {});
   return checked;

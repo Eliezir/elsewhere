@@ -1,6 +1,6 @@
 import type { PhoneStatus } from "@vmc/shared/phone";
 import { expect, it } from "vitest";
-import { EMPTY, leavesAt, remember, secondsLeft, showsNotification, stateOf, type Memory, type Reply } from "./state";
+import { EMPTY, leavesAt, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
 
 const now = 1_800_000_000_000;
 const status: PhoneStatus = {
@@ -10,13 +10,13 @@ const status: PhoneStatus = {
 };
 const on: Reply = { ok: true, status };
 const away: Reply = { ok: false, kind: "away", message: "" };
-const net = { internet: true, tailscale: true };
+const net = { internet: true, tailscale: true, mobile: false };
 const state = (memory: Partial<Memory>, reply: Reply = away, n = net) => stateOf({ ...EMPTY, ...memory }, reply, n, now);
 
 it("names the cause before blaming the PC", () => {
   expect(state({})).toBe("no-answer");
-  expect(state({ sent: { action: "sleep", at: now - 60_000 } }, away, { internet: false, tailscale: true })).toBe("no-internet");
-  expect(state({ wakeAt: now }, away, { internet: true, tailscale: false })).toBe("tailscale-off");
+  expect(state({ sent: { action: "sleep", at: now - 60_000 } }, away, { ...net, internet: false })).toBe("no-internet");
+  expect(state({ wakeAt: now }, away, { ...net, tailscale: false })).toBe("tailscale-off");
   expect(state({}, { ok: false, kind: "unpaired", message: "" })).toBe("problem");
 });
 
@@ -32,7 +32,7 @@ it("takes silence for off when it was set to shut down once everything finished"
   const armed = remember(EMPTY, { ok: true, status: { ...status, idle } }, now);
   expect(armed.finish).toBe(true);
   expect(stateOf(armed, away, net, now + 3e7)).toBe("off");
-  expect(stateOf(armed, away, { internet: false, tailscale: true }, now)).toBe("no-internet");
+  expect(stateOf(armed, away, { ...net, internet: false }, now)).toBe("no-internet");
   expect(stateOf({ ...armed, wakeAt: now }, away, net, now)).toBe("waking");
   // Put to sleep from here before everything finished.
   expect(stateOf({ ...armed, sent: { action: "sleep", at: now - 60_000, gone: true } }, away, net, now)).toBe("asleep");
@@ -105,6 +105,32 @@ it("shows the fixed notification away from home, with a way back after sleep", (
   expect(showsNotification("asleep", at("home"), "away")).toBe(true);
   for (const state of ["leaving", "restarting", "off"] as const) expect([showsNotification(state, at("home"), "away"), showsNotification(state, at("home"), "never")]).toEqual([true, false]);
   expect(showsNotification("no-answer", at("away"), "always")).toBe(false);
+});
+
+it("notices that Tailscale is off, also on a carrier with the same kind of addresses", () => {
+  expect(tailscaleOn("192.168.0.4", null, false)).toBe(false);
+  expect(tailscaleOn("10.20.0.4", "100.70.1.2", true)).toBe(false);
+  expect(tailscaleOn("100.70.1.2", "100.70.1.2", true)).toBe(true);
+  expect(tailscaleOn("100.99.8.7", "100.70.1.2", true)).toBe(false);
+  // Not known yet, or a new address after logging in again: better a missed "off" than a wrong one.
+  expect(tailscaleOn("100.99.8.7", null, true)).toBe(true);
+  expect(tailscaleOn("100.99.8.7", "100.70.1.2", false)).toBe(true);
+});
+
+it("says Tailscale is off when the notification would be up, and keeps the way back after a sleep", () => {
+  const at = (place: Memory["place"]) => ({ ...EMPTY, place });
+  expect(showsNotification("tailscale-off", at("away"), "away")).toBe(true);
+  expect(showsNotification("tailscale-off", at("home"), "away")).toBe(false);
+  expect(showsNotification("tailscale-off", at("home"), "away", true)).toBe(true);
+  expect(showsNotification("tailscale-off", at("home"), "always")).toBe(true);
+  expect(showsNotification("tailscale-off", at("away"), "never", true)).toBe(false);
+  const sent = (action: "sleep" | "shutdown" | "restart", gone = true) => ({ sent: { action, at: now, gone }, wakeAt: null });
+  expect(noticeOf("tailscale-off", sent("sleep"))).toBe("asleep");
+  expect(noticeOf("tailscale-off", sent("shutdown"))).toBe("off");
+  expect(noticeOf("tailscale-off", sent("restart"))).toBe("tailscale-off");
+  expect(noticeOf("tailscale-off", { ...sent("sleep"), wakeAt: now })).toBe("tailscale-off");
+  expect(noticeOf("tailscale-off", { sent: null, wakeAt: null })).toBe("tailscale-off");
+  expect(noticeOf("on", sent("sleep"))).toBe("on");
 });
 
 it("counts agents and lists each project once, worktrees included", () => {

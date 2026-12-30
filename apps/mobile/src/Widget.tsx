@@ -35,6 +35,7 @@ function keysOf(view: WidgetView): Key[] {
     ...(memory.finish ? [{ icon: "power-off", label: "Don't shut down when finished", action: "UNFINISH", lit: true } as const] : memory.canFinish ? [{ icon: "power-off", label: "Shut down when finished", action: "FINISH" } as const] : []),
     ...(memory.lights ? [{ icon: "bulb", label: "Lights", action: "LIGHTS" } as const] : [])];
   if (state === "asleep" || state === "off") return [wake];
+  if (state === "tailscale-off") return [{ icon: "power", label: "Turn Tailscale on", action: "OPEN_URI", uri: "elsewhere:///?ask=tailscale" }, retry];
   if (state === "no-answer" || state === "not-woken") return [wake, retry];
   return [retry];
 }

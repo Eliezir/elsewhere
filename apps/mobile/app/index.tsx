@@ -8,7 +8,7 @@ import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
 import { tapOf } from "../src/chats";
-import { checkUntil, keepOn, wakePc, type Checked } from "../src/check";
+import { keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
 import { native } from "../src/native";
@@ -19,6 +19,7 @@ import { Bar, useNow } from "../src/Progress";
 import { Quick } from "../src/Quick";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
 import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
+import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
 import { agentLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
@@ -40,10 +41,11 @@ function Pc({ pair }: { pair: PhonePair }) {
   const refetch = () => void query.refetch();
   const wake = useMutation({ mutationFn: wakePc, onSuccess: refetch });
 
-  // The widget opens the app with the question already up. A link can only ask; it never acts.
+  // The widget opens the app with the question already up. A link can only ask about the PC; it never acts on it.
   useEffect(() => {
-    if (!isAction(link.ask)) return;
-    setAsking(link.ask);
+    if (link.ask === "tailscale") void turnOnTailscale().then(refetch);
+    else if (isAction(link.ask)) setAsking(link.ask);
+    else return;
     router.setParams({ ask: undefined });
   }, [link.ask]);
   useEffect(() => void askToNotify().then((ok) => (ok ? refreshNotification() : undefined)), []);
@@ -203,7 +205,7 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
 
   if (state === "waking") return <Waiting since={memory.wakeAt ?? at} />;
   if (state === "restarting") return <><DockText title="Waiting for it to come back"><View style={{ paddingVertical: 8 }}><Bar label="Waiting for the PC to come back" from={at} /></View></DockText><Keys>{again}</Keys></>;
-  if (state === "tailscale-off") return <TailscaleOff again={again} onDone={retry} />;
+  if (state === "tailscale-off") return <TailscaleOff again={again} />;
   if (state === "problem") return <Keys>{again}<Key tone="main" label="Pair again" onPress={() => router.push("/pair")} /></Keys>;
   if (state === "asleep") return <>{error}<Keys>{wakeKey}</Keys></>;
   if (state === "off") return <>{error}<Keys>{again}<Key tone="main" label="Turn it on" icon={(ink) => <PowerIcon size={19} color={ink} />} busy={waking} onPress={wake} /></Keys></>;
@@ -223,28 +225,17 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
 }
 
 /** Turns Tailscale on from here. Opening it is the way out when it refuses, for example because it's logged out. */
-function TailscaleOff({ again, onDone }: { again: ReactNode; onDone: () => void }) {
-  const [missing, setMissing] = useState(false);
-  const turnOn = useMutation({
-    mutationFn: async () => {
-      if (!native) throw new Error("This version can't turn it on. Open Tailscale and turn it on there.");
-      if (!native.turnOnTailscale()) {
-        setMissing(true);
-        throw new Error("Tailscale isn't on this phone.");
-      }
-      const checked = await checkUntil(({ state }) => state !== "tailscale-off", 20_000);
-      if (!checked || checked.state === "tailscale-off") throw new Error("Tailscale didn't turn on. Open it to see why.");
-    },
-    onSuccess: onDone,
-  });
+function TailscaleOff({ again }: { again: ReactNode }) {
+  const { busy, error, missing } = useTailscale();
+  useEffect(() => forgetTailscaleError, []);
   const open = () => void (native?.openTailscale() || Linking.openURL("https://play.google.com/store/apps/details?id=com.tailscale.ipn").catch(() => {}));
-  if (turnOn.isPending) return <DockText title="Turning Tailscale on"><View style={{ paddingVertical: 8 }}><Bar label="Turning Tailscale on" from={0} /></View></DockText>;
+  if (busy) return <DockText title="Turning Tailscale on"><View style={{ paddingVertical: 8 }}><Bar label="Turning Tailscale on" from={0} /></View></DockText>;
   return (
     <>
-      {turnOn.isError && <DockText title="That didn't work"><DockLine tone="danger">{turnOn.error.message}</DockLine></DockText>}
+      {error && <DockText title="That didn't work"><DockLine tone="danger">{error}</DockLine></DockText>}
       <Keys>
-        {turnOn.isError ? <Key label={missing ? "Get Tailscale" : "Open Tailscale"} onPress={open} /> : again}
-        <Key tone="main" label={turnOn.isError ? "Try again" : "Turn it on"} icon={(ink) => <PowerIcon size={19} color={ink} />} onPress={() => turnOn.mutate()} />
+        {error ? <Key label={missing ? "Get Tailscale" : "Open Tailscale"} onPress={open} /> : again}
+        <Key tone="main" label={error ? "Try again" : "Turn it on"} icon={(ink) => <PowerIcon size={19} color={ink} />} onPress={() => void turnOnTailscale()} />
       </Keys>
     </>
   );
@@ -256,7 +247,7 @@ function Waiting({ since }: { since: number }) {
     <View style={{ padding: 14, gap: 12 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text kind="strong" style={{ color: color.onDark }}>{`Waiting for ${Math.round(passed / 1000)} s`}</Text>
-        <Text style={{ color: color.onDarkSoft }}>up to 2 min</Text>
+        <Text style={{ color: color.onDarkSoft }}>{`up to ${WAKE_MS / 60_000} min`}</Text>
       </View>
       <Bar label="Waiting for the PC to wake" from={since} to={since + WAKE_MS} />
     </View>

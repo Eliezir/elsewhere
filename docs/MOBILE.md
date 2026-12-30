@@ -4,7 +4,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
 - **Shutting down or restarting:** the phone counts down the 30 seconds Windows gives, in the app, the notification and the widget. **Keep it on** stops it until then. After that it follows the PC until it stops answering, then says it's off, or that it didn't shut down. **Keep it on** needs an up to date phone server on the PC.
 - **Agent chats:** tap an agent to open its chat in T3 Code. With more than one chat in a folder, you pick from a list, and one that waits for your answer comes first. T3 Code's app opens them when it's on the phone, or else its website. Agents that run in a terminal have no link.
-- **Tailscale:** when it's off, **Turn it on** does it from the app. If Tailscale refuses, for example because it's logged out, you can open it from there. Settings opens it too.
+- **Tailscale:** when it's off, **Turn it on** does it from the app. If Tailscale refuses, for example because it's logged out, you can open it from there. The notification and the widget have the same button: it opens Elsewhere, which then turns Tailscale on, because Android only lets an app on the screen do that. If Android closed Elsewhere in the background, the widget's button only opens it, and you tap **Turn it on** there. The widget's **Shut down** has the same limit. Settings opens Tailscale too.
 - **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. A tap answers at once, and the card shows a moving bar until the PC is gone. After sleep it offers **Wake**, after a shutdown **Turn on**. Change when it shows in the app's settings.
 - **Lights:** loads the **Lights off** or **Lights on** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
 - **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
@@ -28,7 +28,7 @@ Every request needs the secret from the pairing code. **Anyone with the code can
 
 ### How fresh it is
 
-With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back.
+With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back, except for **Tailscale is off**, which stays away until Tailscale was on again.
 
 ### The notification card
 
@@ -50,7 +50,7 @@ The server looks up the address Tailscale reaches the phone at. A private addres
 
 ### Asleep, off or no answer
 
-A sleeping PC can't answer, so the app says **Asleep** or **Off** only after you did it from that phone. Otherwise it says **No answer** and checks the phone's internet and Tailscale. On carriers that use Tailscale's address range, it can't notice that Tailscale is off.
+A sleeping PC can't answer, so the app says **Asleep** or **Off** only after you did it from that phone. Otherwise it says **No answer** and checks the phone's internet and Tailscale. Some carriers use Tailscale's address range. There it recognizes Tailscale by the phone's own address, which it learns the first time the PC answers.
 
 ## Wake it from far away
 
