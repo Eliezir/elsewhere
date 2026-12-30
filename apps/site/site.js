@@ -1,29 +1,40 @@
-/* global document, window, navigator, fetch */
-const screens = {
-  home: "Home showing running projects, WSL disk space and shortcuts",
-  "dev-preview": "Dev Preview listing three projects with Git details and ports",
-  "menu-connected": "Connected menu with the preview count and available disk space",
-  "menu-offline": "No response menu with the time of the last reading",
-};
-
-function switcher(selector, imageId, file) {
-  const group = document.querySelector(selector);
-  const image = document.getElementById(imageId);
-  group.hidden = false;
-  group.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-    const name = file(button);
-    image.src = "assets/" + name + ".png";
-    image.alt = screens[name];
-    for (const item of group.querySelectorAll("button")) {
-      item.setAttribute("aria-pressed", String(item === button));
-    }
-  });
+/* global document, window, navigator, fetch, IntersectionObserver */
+// The hero's sky follows the PC in the recording: sunset while it's on, night asleep, dawn while it wakes.
+const hero = document.querySelector(".hero");
+const loop = document.getElementById("loop");
+const pause = document.querySelector(".pause");
+const skyAt = (seconds) => (seconds < 4.3 || seconds >= 17.6 ? "day" : seconds < 11.2 ? "night" : "dawn");
+let wanted = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let seen = false;
+function play() {
+  if (wanted && seen) loop.play().catch(() => {});
+  else loop.pause();
+  pause.classList.toggle("is-paused", !wanted);
+  pause.setAttribute("aria-label", wanted ? "Pause the recording" : "Play the recording");
 }
+loop.addEventListener("timeupdate", () => { hero.dataset.sky = skyAt(loop.currentTime); });
+pause.hidden = false;
+pause.addEventListener("click", () => { wanted = !wanted; play(); });
+new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; play(); }).observe(loop);
 
-switcher(".views", "screen", (button) => button.dataset.screen);
-switcher(".choices", "popover", (button) => "menu-" + button.dataset.state);
+const screens = {
+  home: ["What’s running, how much disk is left and the power controls, on one page.", "Home with three running projects, 64 GB free, and shortcuts for power, lights and the shared keyboard"],
+  "dev-preview": ["Open an Electron project from WSL in its own Mac window, with hot reload.", "Dev Preview with three projects, their Git branches and ports"],
+  cleanup: ["Claude Code on the PC looks at what’s taking up space and says what can go.", "Cleanup with old projects, their dependencies and package caches, and how much each would free"],
+};
+const views = document.querySelector(".views");
+const screen = document.getElementById("screen");
+views.hidden = false;
+views.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const name = button.dataset.screen;
+  const [text, alt] = screens[name];
+  screen.src = "assets/app-" + name + ".webp";
+  screen.alt = alt;
+  document.getElementById("view-text").textContent = text;
+  for (const item of views.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === button));
+});
 
 const menu = document.querySelector(".menu-toggle");
 const navigation = document.getElementById("navigation");
@@ -59,9 +70,10 @@ window.addEventListener("hashchange", showVersions);
 document.querySelector('a[href="#versions"]').addEventListener("click", () => { versions.open = true; });
 
 const repo = "https://github.com/Eliezir/elsewhere";
-const downloads = document.querySelectorAll(".dl");
-const preferred = /Win/i.test(navigator.platform || navigator.userAgent) ? "win" : "mac";
-for (const link of downloads) link.classList.toggle("suggested", link.dataset.os === preferred);
+const downloads = document.querySelectorAll(".dl[data-kind]");
+// Nothing tells Apple silicon from Intel, so a Mac gets the newer one.
+const preferred = /Android|iPhone|iPad/i.test(navigator.userAgent) ? "" : /Win/i.test(navigator.platform || navigator.userAgent) ? "exe" : "arm64";
+for (const link of downloads) link.classList.toggle("suggested", link.dataset.kind === preferred);
 
 const packages = { arm64: "arm64.dmg", x64: "x64.dmg", exe: "x64.exe" };
 function assetFor(release, kind) {
@@ -102,13 +114,10 @@ async function loadReleases() {
   document.getElementById("version-list").prepend(...releases.map(versionRow));
   const latest = releases[0];
   if (![...downloads].every((link) => assetFor(latest, link.dataset.kind))) return;
-  const tag = document.getElementById("latest-tag");
-  tag.textContent = latest.tag_name;
-  tag.href = repo + "/releases/tag/" + latest.tag_name;
   for (const link of downloads) {
     const asset = assetFor(latest, link.dataset.kind);
     link.href = asset.browser_download_url;
-    link.querySelector("span").textContent += " · " + Math.round(asset.size / 1048576) + " MB";
+    link.querySelector("span").textContent += ", " + Math.round(asset.size / 1048576) + " MB";
   }
 }
 loadReleases().catch(() => { /* The static download and version links remain available. */ });

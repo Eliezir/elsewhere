@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["apps/site/**", "apps/desktop/src/renderer/src/assets/**", "docs/screenshots/**", ".github/workflows/pages.yml"]
+    paths: ["apps/site/**", "apps/desktop/src/renderer/src/assets/fonts/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
