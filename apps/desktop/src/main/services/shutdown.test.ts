@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT, WATCHER_SCRIPT } from "./shutdown";
+import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, RESTORE_SCRIPT, STATUS_SCRIPT, WATCHER_SCRIPT } from "./shutdown";
 
 const homes: string[] = [];
 
@@ -220,6 +220,42 @@ describe("shutdown scripts and status", () => {
     const run = (script: string) => parseShutdownStatus(execFileSync("sh", ["-s"], { input: script.replaceAll("/mnt/c/Windows/System32/shutdown.exe", "true"), encoding: "utf8", env: { ...process.env, HOME: home } }));
     expect(run(STATUS_SCRIPT).state).toBe("off");
     expect(run(DISARM_SCRIPT).state).toBe("off");
+  });
+
+  describe("after a restart", () => {
+    const setup = (state: string) => {
+      const home = fakeHome();
+      const dir = join(home, ".vmc", "shutdown");
+      mkdirSync(dir, { recursive: true });
+      // After a restart another program can have the old number.
+      writeFileSync(join(dir, "pid"), String(process.pid));
+      writeFileSync(join(dir, "state"), state);
+      const run = (script: string) => parseShutdownStatus(execFileSync("sh", ["-s"], { input: script.replaceAll("/mnt/c/Windows/System32/shutdown.exe", "true"), encoding: "utf8", env: { ...process.env, HOME: home } }));
+      return { run, pid: () => Number(readFileSync(join(dir, "pid"), "utf8")) };
+    };
+
+    it("sleeps when idle again, with the same numbers and only one watcher, until it's turned off", () => {
+      const { run, pid } = setup("state=counting-down\nidle_since=1\nidle_min=240\ngrace=45\nends=2\naction=sleep\nonce=0\nwhy=\n");
+      expect(run(STATUS_SCRIPT).state).toBe("off");
+      expect(run(RESTORE_SCRIPT)).toMatchObject({ state: "watching", action: "sleep", idleMinutes: 240, graceSeconds: 45, once: false });
+      const first = pid();
+      try {
+        expect(run(RESTORE_SCRIPT).state).toBe("watching");
+        expect(pid()).toBe(first);
+        expect(run(DISARM_SCRIPT).state).toBe("off");
+        expect(run(RESTORE_SCRIPT).state).toBe("off");
+      } finally {
+        killGroup(first);
+      }
+    }, 15_000);
+
+    it.each([
+      ["an idle shutdown", "idle_min=240\ngrace=60\naction=shutdown\nonce=0\n"],
+      ["a one-time sleep", "idle_min=240\ngrace=60\naction=sleep\nonce=1\n"],
+      ["a state without its numbers", "idle_min=\ngrace=60\naction=sleep\nonce=0\n"],
+    ])("leaves %s off", (_, state) => {
+      expect(setup(state).run(RESTORE_SCRIPT).state).toBe("off");
+    });
   });
 
   it("embeds the watcher and the numbers in the arm script", () => {

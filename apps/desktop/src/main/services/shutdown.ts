@@ -154,6 +154,29 @@ export const DISARM_SCRIPT = `${FIND_WATCHER}if watcher; then kill "$p" 2>/dev/n
 rm -f "$D/pid" "$D/state"
 ${STATUS_SCRIPT}`;
 
+const startWatcher = (args: string) => `cat > "$D/watch.sh" <<'VMC_WATCHER'
+${WATCHER_SCRIPT}VMC_WATCHER
+if command -v setsid >/dev/null 2>&1; then
+  setsid nohup sh "$D/watch.sh" ${args} >"$D/log" 2>&1 </dev/null &
+else
+  nohup sh "$D/watch.sh" ${args} >"$D/log" 2>&1 </dev/null &
+fi
+`;
+
+/**
+ * Brings "sleep when idle" back after a restart ended its watcher. Turning it off deletes the state, so only one that was on comes back.
+ * An idle shutdown stays off: whoever turned the PC on again wants to use it.
+ */
+export const RESTORE_SCRIPT = `${FIND_WATCHER}number() { sed -n "s/^$1=\\([0-9][0-9]*\\)$/\\1/p" "$D/state"; }
+if ! watcher && grep -qx 'action=sleep' "$D/state" 2>/dev/null && grep -qx 'once=0' "$D/state"; then
+  idle=$(number idle_min)
+  grace=$(number grace)
+  if [ -n "$idle" ] && [ -n "$grace" ]; then
+${startWatcher('"$idle" "$grace" sleep')}    sleep 2
+  fi
+fi
+${STATUS_SCRIPT}`;
+
 export function buildArmScript(input: Pick<ShutdownArm, "idleMinutes" | "graceSeconds" | "once"> & { action?: IdleAction }): string {
   const action: IdleAction = input.action === "sleep" ? "sleep" : "shutdown";
   const idle = Math.trunc(input.idleMinutes);
@@ -166,14 +189,7 @@ if watcher; then
   # Windows already has the shutdown the old watcher asked for, and would carry on without it.
   if grep -q '^state=counting-down' "$D/state" 2>/dev/null; then /mnt/c/Windows/System32/shutdown.exe /a >/dev/null 2>&1; fi
 fi
-cat > "$D/watch.sh" <<'VMC_WATCHER'
-${WATCHER_SCRIPT}VMC_WATCHER
-if command -v setsid >/dev/null 2>&1; then
-  setsid nohup sh "$D/watch.sh" ${idle} ${grace} ${action}${once} >"$D/log" 2>&1 </dev/null &
-else
-  nohup sh "$D/watch.sh" ${idle} ${grace} ${action}${once} >"$D/log" 2>&1 </dev/null &
-fi
-sleep 2
+${startWatcher(`${idle} ${grace} ${action}${once}`)}sleep 2
 ${STATUS_SCRIPT}`;
 }
 

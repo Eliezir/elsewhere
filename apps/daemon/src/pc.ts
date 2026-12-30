@@ -7,7 +7,7 @@ import { DEV_PREVIEW_SCRIPT, parseDevPreviewList } from "../../desktop/src/main/
 import { HOST_SLEEP_SCRIPT, parseHostSleep } from "../../desktop/src/main/services/hostSleep";
 import { BUSY_SCRIPT, parseBusy } from "../../desktop/src/main/services/pcMode";
 import { CANCEL_SCRIPT, launchScript } from "../../desktop/src/main/services/power";
-import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
+import { buildArmScript, DISARM_SCRIPT, parseShutdownStatus, RESTORE_SCRIPT, STATUS_SCRIPT } from "../../desktop/src/main/services/shutdown";
 import { cleanSpace, scanSpace } from "../../desktop/src/main/services/space";
 import { runLocal } from "../../desktop/src/main/services/ssh";
 import { HEALTH_SCRIPT, parseHealth } from "../../desktop/src/main/services/vmSnapshot";
@@ -66,6 +66,9 @@ export async function changeIdle(script: string, armed: boolean, run = sh): Prom
   if (!/^@@ALIVE [01]/m.test(stdout) || (idle.state !== "off") !== armed) throw new Error("The idle watcher didn't change");
   return idle;
 }
+
+/** For when this server starts, which is also when the PC does. */
+export const restoreIdle = async () => idleOf((await sh(RESTORE_SCRIPT, 20_000)).stdout);
 
 export interface Pc {
   /** `from` is the address of the phone that asked. */

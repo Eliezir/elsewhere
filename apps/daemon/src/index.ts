@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isTailscaleHost, pairLink, PHONE_PORT } from "@vmc/shared/phone";
 import QRCode from "qrcode";
-import { realPc } from "./pc";
+import { realPc, restoreIdle } from "./pc";
 import { createPhoneServer } from "./server";
 
 const folder = join(homedir(), ".vmc");
@@ -45,4 +45,5 @@ if (command === "pair") {
 } else {
   const token = readToken() ?? newToken();
   createPhoneServer(token, realPc).listen(PHONE_PORT, host, () => console.log(`Listening on ${host}:${PHONE_PORT}`));
+  restoreIdle().then(({ state, action, idleMinutes }) => console.log(state === "off" ? "When idle: stays on" : `When idle: ${action} after ${idleMinutes} minutes`), (error) => console.error("Couldn't restore the idle watcher:", error));
 }

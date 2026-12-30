@@ -8,7 +8,7 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 - **Notification:** a full card that stays in the drawer while the PC is on and you're out. It says how many agents are working, shows their projects' icons (never names), and has **Sleep** and **Shut down**. A tap answers at once, and the card shows a moving bar until the PC is gone. After sleep it offers **Wake**, after a shutdown **Turn on**. Change when it shows in the app's settings.
 - **Lights:** loads the **Lights off** or **Lights on** profile you chose in Elsewhere on Windows. See [PC lighting](OPENRGB.md#from-the-android-app).
 - **Free up space:** finds package caches and rebuildable project files in WSL, and clears the ones you tick. It can't delete whole projects. See [Cleanup](CLEANUP.md#from-the-android-app).
-- **When it's idle:** stay on, sleep or shut down after 15 minutes to 2 hours with WSL idle. It replaces what the Mac app set.
+- **When it's idle:** stay on, sleep or shut down after 15 minutes to 2 hours with WSL idle. It replaces what the Mac app set. Sleep comes back by itself after the PC restarts, shut down doesn't.
 - **Shut down when finished:** for going to bed while agents still work. Tap **Shut down when finished** at the top of the app, its button in the widget, or **Shut down → When finished** in the notification. The PC turns off one time, after 10 minutes in a row with:
   - no agent writing, no T3 Code chat running and none waiting for a background command (a command left running counts for two hours after its chat went quiet, because a dev server never ends);
   - no build or test, and WSL quiet.
