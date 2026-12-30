@@ -2,7 +2,7 @@ import { sceneOf, type Scene } from "./theme";
 import { leavesAt, secondsLeft, type Memory, type State } from "./state";
 import { agentCount, clock, duration, leavingText, STAYED } from "./words";
 
-export type Category = "pc_on" | "pc_on_lights" | "pc_finish" | "pc_finish_lights" | "pc_leaving" | "pc_asleep" | "pc_asleep_alexa" | "pc_ask_sleep" | "pc_ask_shutdown" | "pc_ask_shutdown_finish";
+export type Category = "pc_on" | "pc_on_lights" | "pc_finish" | "pc_finish_lights" | "pc_leaving" | "pc_asleep" | "pc_asleep_alexa" | "pc_tailscale" | "pc_ask_sleep" | "pc_ask_shutdown" | "pc_ask_shutdown_finish";
 /** Says what the notification's drawing shows. Read by `modules/pc-card` on Android. The buttons follow the order of the category's. */
 export interface Card {
   scene: Scene;
@@ -70,6 +70,7 @@ export function cardOf(state: State, memory: Memory, at: number, canWake: boolea
   if (state === "restarting") return { card: { ...plain(TITLES.restart(name), "Waiting for it to come back"), progress: "busy", expiresIn: EXPIRES_MS } };
   if (state === "waking") return { card: { ...plain(`Waking ${name}`, "Waiting for it to answer"), progress: "busy", expiresIn: EXPIRES_MS } };
   if (state === "off") return { card: { ...plain(`${name} is off`, memory.sent ? `Since ${clock(memory.sent.at, at)}` : "When everything finished"), short: ["Turn on"], buttons: ["Turn on"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };
+  if (state === "tailscale-off") return { card: { ...plain("Tailscale is off", `Turn it on to reach ${memory.name ?? "your PC"}`), short: ["Turn it on"], buttons: ["Turn it on"] }, category: "pc_tailscale" };
   if (state !== "on") {
     const woke = state !== "not-woken";
     return { card: { ...plain(woke ? `${name} is asleep` : `${name} didn't wake`, woke ? (memory.sent ? `Since ${clock(memory.sent.at, at)}` : "") : "It didn't answer in 3 minutes"), short: ["Wake"], buttons: ["Wake"] }, category: canWake ? "pc_asleep" : "pc_asleep_alexa" };

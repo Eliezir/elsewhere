@@ -105,12 +105,16 @@ export function Group({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-export function Press({ role = "button", selected, disabled = false, onPress, children }: { role?: "button" | "radio" | "checkbox"; selected?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
+export function Press({ role = "button", selected, disabled = false, onPress, children }: { role?: "button" | "radio" | "checkbox" | "switch"; selected?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
   return <Pressable accessibilityRole={role} accessibilityState={{ disabled, ...(selected !== undefined && { checked: selected }) }} disabled={disabled} android_ripple={{ color: "#14664c22" }} onPress={onPress}>{children}</Pressable>;
 }
 
 export const Radio = ({ on }: { on: boolean }) => (
   <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, alignItems: "center", justifyContent: "center" }}>{on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color.accent }} />}</View>
+);
+
+export const Toggle = ({ on }: { on: boolean }) => (
+  <View style={{ width: 46, height: 28, borderRadius: 14, borderWidth: 2, borderColor: on ? color.accent : color.textSoft, backgroundColor: on ? color.accent : "transparent", alignItems: on ? "flex-end" : "flex-start", justifyContent: "center", paddingHorizontal: 4 }}><View style={{ width: on ? 18 : 14, height: on ? 18 : 14, borderRadius: 9, backgroundColor: on ? color.card : color.textSoft }} /></View>
 );
 
 export const Tick = ({ on }: { on: boolean }) => (

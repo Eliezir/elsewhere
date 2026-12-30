@@ -1,4 +1,4 @@
-import { POWER_START_SECONDS, POWER_WARNING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
+import { isTailscaleHost, POWER_START_SECONDS, POWER_WARNING_SECONDS, type PhoneStatus } from "@vmc/shared/phone";
 import type { PcError } from "./api";
 import { finishes, isWorking } from "./words";
 
@@ -37,10 +37,19 @@ export interface Memory {
   wakeAt: number | null;
   /** The last notification button that was handled. Android can deliver the same tap twice. */
   handledTap: string | null;
+  /** This phone's Tailscale address, from when the PC last answered. */
+  address: string | null;
+  /** The notification already said Tailscale is off. Swiped away, it stays away until Tailscale was on again. */
+  toldOff: boolean;
 }
-export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, finish: false, lights: false, canFinish: false, stayed: null, wakeAt: null, handledTap: null };
+export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, finish: false, lights: false, canFinish: false, stayed: null, wakeAt: null, handledTap: null, address: null, toldOff: false };
 
-export interface Net { internet: boolean; tailscale: boolean }
+/** `mobile` is mobile data, with or without Tailscale on top. */
+export interface Net { internet: boolean; tailscale: boolean; mobile: boolean }
+
+/** Some mobile carriers hand out addresses from Tailscale's range, so on mobile data only the phone's own one counts, once it's known. */
+export const tailscaleOn = (ip: string, known: string | null, mobile: boolean): boolean => isTailscaleHost(ip) && (!mobile || known === null || ip === known);
+
 export type Reply = { ok: true; status: PhoneStatus } | { ok: false; kind: PcError["kind"]; message: string };
 export type State = "on" | "leaving" | "asleep" | "off" | "restarting" | "waking" | "not-woken" | "no-answer" | "tailscale-off" | "no-internet" | "problem";
 
@@ -108,11 +117,19 @@ export function stateOf(memory: Memory, reply: Reply, net: Net, now: number): St
   return "no-answer";
 }
 
+/** What the notification talks about. Alexa wakes the PC without Tailscale, so after a sleep or shutdown from here the way back comes first. */
+export function noticeOf(state: State, { sent, wakeAt }: Pick<Memory, "sent" | "wakeAt">): State {
+  if (state !== "tailscale-off" || !sent?.gone || wakeAt !== null || sent.action === "restart") return state;
+  return sent.action === "sleep" ? "asleep" : "off";
+}
+
 export type Notify = "away" | "always" | "never";
 
 /** What the fixed notification should do. The phone's place is only known while the PC answers, so an unknown place counts as away. */
-export function showsNotification(state: State, memory: Memory, notify: Notify): boolean {
+export function showsNotification(state: State, memory: Memory, notify: Notify, mobile = false): boolean {
   if (notify === "never") return false;
+  // The place is from before Tailscale went off. Mobile data means the phone left home since.
+  if (state === "tailscale-off") return notify === "always" || memory.place !== "home" || mobile;
   if (state === "on") return notify === "always" || memory.place !== "home";
   // Sent from this phone, so the way back belongs in the same place.
   return state === "leaving" || state === "restarting" || state === "off" || state === "asleep" || state === "waking" || state === "not-woken";

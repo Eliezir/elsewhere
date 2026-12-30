@@ -64,7 +64,9 @@ async function onWidget(action: string | undefined, info: WidgetInfo, render: (v
     }
     await show();
   } catch (error) {
-    await show({ problem: error instanceof Error ? error.message : "Something went wrong." });
+    // The PC may be gone, or Tailscale off, which has its own button.
+    last = await check(5_000);
+    await show(last?.state === "tailscale-off" ? {} : { problem: error instanceof Error ? error.message : "Something went wrong." });
   }
 }
 type JSX = React.JSX.Element;

@@ -5,7 +5,8 @@ import { busyCard, cardOf, questionCard, type Category, type Shown } from "./car
 import { fetchIcons, iconFile } from "./icons";
 import { native } from "./native";
 import { memoryStore, notifyStore, wakeStore } from "./pair";
-import { leavesAt, showsNotification } from "./state";
+import { leavesAt, noticeOf, showsNotification } from "./state";
+import { turnOnTailscale } from "./tailscale";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
@@ -20,6 +21,8 @@ const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
   pc_asleep: [button("wake", "Wake")],
   // Without a Voice Monkey key the app itself shows how to wake the PC.
   pc_asleep_alexa: [button("open", "Wake", { opensAppToForeground: true })],
+  // Only an app that's on the screen can turn Tailscale on.
+  pc_tailscale: [button("tailscale", "Turn it on", { opensAppToForeground: true })],
   pc_ask_sleep: [button("sleep-now", "Sleep anyway", { isDestructive: true }), button("cancel", "Cancel")],
   pc_ask_shutdown: [button("shutdown-now", "Shut down", { isDestructive: true }), button("cancel", "Cancel")],
   pc_ask_shutdown_finish: [button("shutdown-now", "Shut down", { isDestructive: true }), button("finish", "When finished"), button("cancel", "Cancel")],
@@ -56,19 +59,25 @@ async function put({ card, category, sticky = false }: Shown, force = false): Pr
   });
 }
 
+const isUp = async () => (await Notifications.getPresentedNotificationsAsync().catch(() => [])).some(({ request }) => request.identifier === ID);
+
 /** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because it can be swiped away. */
-export async function showNotification({ state, memory, at }: Pick<Checked, "state" | "memory" | "at">, fresh: boolean): Promise<void> {
+export async function showNotification({ state: found, memory, at, net }: Pick<Checked, "state" | "memory" | "at"> & Partial<Pick<Checked, "net">>, fresh: boolean): Promise<void> {
+  const state = noticeOf(found, memory);
   if (Date.now() < heldUntil) return;
-  if (!showsNotification(state, memory, await notifyStore.load())) {
+  if (!showsNotification(state, memory, await notifyStore.load(), net?.mobile)) {
     if (shown !== "none") await Notifications.dismissNotificationAsync(ID);
     shown = "none";
     return;
   }
+  const off = state === "tailscale-off";
+  if (off && memory.toldOff && !(await isUp())) return;
   if (state === "on") await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
   const next = cardOf(state, memory, at, (await wakeStore.load()) !== null, iconFile);
   // It may have been held while the pictures came in.
   if (Date.now() < heldUntil) return;
   if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
+  if (off) await memoryStore.update((current) => (current.toldOff ? current : { ...current, toldOff: true }));
 }
 
 let leaving: Promise<void> | null = null;
@@ -131,6 +140,7 @@ export async function handleTap({ actionIdentifier, notification }: Notification
   if (!first) return;
   heldUntil = 0;
   try {
+    if (actionIdentifier === "tailscale") return await turnOnTailscale();
     if (actionIdentifier === "shutdown") return await ask("shutdown", null);
     if (actionIdentifier === "sleep") return await send("sleep", false);
     if (actionIdentifier === "sleep-now") return await send("sleep", true);
