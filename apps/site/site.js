@@ -1,39 +1,129 @@
-/* global document, window, navigator, fetch, IntersectionObserver */
-// The hero's sky follows the PC in the recording: sunset while it's on, night asleep, dawn while it wakes.
-const hero = document.querySelector(".hero");
+/* global document, window, navigator, fetch, IntersectionObserver, setTimeout, clearTimeout */
+// One evening. The sky and the phone follow the chapter you're reading, and in the first one they follow the PC:
+// in the recording, or in your hands once you press the button.
+const evening = document.querySelector(".evening");
 const loop = document.getElementById("loop");
 const pause = document.querySelector(".pause");
-const skyAt = (seconds) => (seconds < 4.3 || seconds >= 17.6 ? "day" : seconds < 11.2 ? "night" : "dawn");
-let wanted = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-let seen = false;
-function play() {
-  if (wanted && seen) loop.play().catch(() => {});
-  else loop.pause();
-  pause.classList.toggle("is-paused", !wanted);
-  pause.setAttribute("aria-label", wanted ? "Pause the recording" : "Play the recording");
-}
-loop.addEventListener("timeupdate", () => { hero.dataset.sky = skyAt(loop.currentTime); });
-pause.hidden = false;
-pause.addEventListener("click", () => { wanted = !wanted; play(); });
-new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; play(); }).observe(loop);
+const power = document.getElementById("power");
+const status = document.querySelector(".status");
+const framed = window.matchMedia("(min-width: 861px) and (min-height: 521px)");
+const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+// Moments in the recording, in seconds.
+const SLEEP = 3.65, ASLEEP = 7.9, WAKE = 9.25, ON = 13.6;
+const skyAt = (t) => (t < 3.6 || t >= 12.8 ? "on" : t < 9.2 ? "night" : "dawn");
+let chapter = "hero", pc = "on", yours = false, playing = !still.matches, stopAt = null, later;
 
-const screens = {
-  home: ["What’s running, how much disk is left and the power controls, on one page.", "Home with three running projects, 64 GB free, and shortcuts for power, lights and the shared keyboard"],
-  "dev-preview": ["Open an Electron project from WSL in its own Mac window, with hot reload.", "Dev Preview with three projects, their Git branches and ports"],
-  cleanup: ["Claude Code on the PC looks at what’s taking up space and says what can go.", "Cleanup with old projects, their dependencies and package caches, and how much each would free"],
+function paint() {
+  const { sky, shot } = document.querySelector(`[data-chapter="${chapter}"]`).dataset;
+  evening.dataset.sky = chapter === "hero" ? pc : sky;
+  evening.dataset.shot = shot;
+  power.textContent = pc === "night" ? "Wake it up" : "Put it to sleep";
+}
+function run() {
+  if (framed.matches && playing && chapter === "hero") {
+    if (!loop.src) loop.src = "assets/phone." + (loop.canPlayType("video/webm; codecs=vp9") ? "webm" : "mp4");
+    loop.play().catch(() => {});
+  } else loop.pause();
+  pause.classList.toggle("is-paused", !playing);
+  pause.setAttribute("aria-label", playing ? "Pause the recording" : "Play the recording");
+}
+loop.addEventListener("playing", () => loop.classList.add("has-picture"));
+loop.addEventListener("seeked", () => loop.classList.add("has-picture"));
+loop.addEventListener("timeupdate", () => {
+  if (stopAt !== null && loop.currentTime >= stopAt) { playing = false; run(); }
+  if (yours && !framed.matches) return;
+  pc = skyAt(loop.currentTime);
+  if (chapter === "hero") paint();
+});
+pause.addEventListener("click", () => { playing = !playing; run(); });
+
+function say(text) { status.textContent = text; }
+power.addEventListener("click", () => {
+  const wake = pc === "night";
+  clearTimeout(later);
+  yours = true;
+  loop.loop = false;
+  pause.hidden = true;
+  pc = wake ? (still.matches ? "on" : "dawn") : "night";
+  say(wake ? "Waking up." : "Asleep. Everything stays open.");
+  if (wake) later = setTimeout(() => { if (!framed.matches) { pc = "on"; paint(); } say("The PC is on."); }, still.matches ? 0 : 2600);
+  paint();
+  if (!framed.matches) return;
+  if (!loop.src) { playing = true; run(); }
+  stopAt = wake ? ON : ASLEEP;
+  const go = () => {
+    loop.currentTime = still.matches ? stopAt : wake ? WAKE : SLEEP;
+    playing = !still.matches;
+    run();
+  };
+  if (loop.readyState) go(); else loop.addEventListener("loadedmetadata", go, { once: true });
+});
+
+// The chapter in the middle of the screen decides.
+const reading = new IntersectionObserver((entries) => {
+  const next = entries.find((entry) => entry.isIntersecting)?.target.dataset.chapter;
+  if (!next || next === chapter) return;
+  const from = chapter;
+  chapter = next;
+  if (from === "bed") clearTimeout(later);
+  paint();
+  // Going down, you see it wait for the last agent first, and then turn off.
+  if (chapter === "bed" && from !== "wake") {
+    evening.dataset.sky = "on";
+    evening.dataset.shot = "finish";
+    later = setTimeout(paint, still.matches ? 0 : 1100);
+  }
+  run();
+}, { rootMargin: "-50% 0px -50% 0px" });
+for (const item of document.querySelectorAll(".chapter")) reading.observe(item);
+const arriving = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting, boundingClientRect } of entries) target.classList.toggle("early", !isIntersecting && boundingClientRect.top > 0);
+}, { rootMargin: "0px 0px -92% 0px" });
+for (const item of document.querySelectorAll(".slide")) {
+  item.classList.add("early");
+  arriving.observe(item);
+}
+
+power.hidden = false;
+pause.hidden = false;
+framed.addEventListener("change", run);
+function start() {
+  evening.classList.add("ready");
+  run();
+}
+if (document.readyState === "complete") start(); else window.addEventListener("load", start);
+
+const mascot = document.querySelector(".mascot");
+mascot.classList.add("waiting");
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  mascot.classList.remove("waiting");
+  observer.disconnect();
+}, { threshold: 0.3 }).observe(mascot);
+
+const texts = {
+  home: "What’s running, how much disk is left and the power controls, on one page.",
+  "dev-preview": "See an Electron project that runs in WSL in its own Mac window, with hot reload.",
+  cleanup: "What takes up space on the PC or the Mac. Claude Code gives advice, you choose what to delete.",
 };
 const views = document.querySelector(".views");
-const screen = document.getElementById("screen");
+function mark() {
+  const button = views.querySelector("[aria-pressed=true]");
+  views.style.setProperty("--x", button.offsetLeft + "px");
+  views.style.setProperty("--w", button.offsetWidth + "px");
+}
 views.hidden = false;
+mark();
+document.fonts.ready.then(mark);
+window.addEventListener("resize", mark);
 views.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
   const name = button.dataset.screen;
-  const [text, alt] = screens[name];
-  screen.src = "assets/app-" + name + ".webp";
-  screen.alt = alt;
-  document.getElementById("view-text").textContent = text;
+  document.getElementById("view-text").textContent = texts[name];
   for (const item of views.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === button));
+  for (const item of document.querySelectorAll(".window picture")) item.classList.toggle("away", item.dataset.screen !== name);
+  mark();
 });
 
 const menu = document.querySelector(".menu-toggle");
@@ -71,9 +161,10 @@ document.querySelector('a[href="#versions"]').addEventListener("click", () => { 
 
 const repo = "https://github.com/Eliezir/elsewhere";
 const downloads = document.querySelectorAll(".dl[data-kind]");
-// Nothing tells Apple silicon from Intel, so a Mac gets the newer one.
-const preferred = /Android|iPhone|iPad/i.test(navigator.userAgent) ? "" : /Win/i.test(navigator.platform || navigator.userAgent) ? "exe" : "arm64";
-for (const link of downloads) link.classList.toggle("suggested", link.dataset.kind === preferred);
+// Nothing tells Apple silicon from Intel, so a Mac gets the newer one. An iPhone or Linux gets no suggestion.
+const agent = navigator.userAgent;
+const own = /Android/.test(agent) ? "[data-os=android]" : /iPhone|iPad/.test(agent) || navigator.maxTouchPoints > 1 && /Mac/.test(agent) ? null : /Windows/.test(agent) ? "[data-kind=exe]" : /Macintosh/.test(agent) ? "[data-kind=arm64]" : null;
+if (own) document.querySelector(".dl" + own).classList.add("suggested");
 
 const packages = { arm64: "arm64.dmg", x64: "x64.dmg", exe: "x64.exe" };
 function assetFor(release, kind) {
@@ -106,7 +197,7 @@ function versionRow(release) {
 
 // Keep the bundled links usable if the API is unavailable or a build is still uploading.
 async function loadReleases() {
-  const response = await fetch("https://api.github.com/repos/Eliezir/elsewhere/releases?per_page=20");
+  const response = await fetch("https://api.github.com/repos/Eliezir/elsewhere/releases?per_page=12");
   if (!response.ok) return;
   const all = await response.json();
   const releases = all.filter((r) => !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name));
@@ -120,4 +211,8 @@ async function loadReleases() {
     link.querySelector("span").textContent += ", " + Math.round(asset.size / 1048576) + " MB";
   }
 }
-loadReleases().catch(() => { /* The static download and version links remain available. */ });
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  observer.disconnect();
+  loadReleases().catch(() => { /* The static download and version links remain available. */ });
+}, { rootMargin: "100% 0px" }).observe(document.getElementById("download"));
