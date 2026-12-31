@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { broadcastAddresses, macBytes, magicPacket, wakeHost } from "./wake";
+import { broadcastAddresses, macBytes, magicPacket, ownsMac, wakeHost } from "./wake";
 
 describe("magicPacket", () => {
   it("is six 0xff bytes followed by the MAC repeated sixteen times", () => {
@@ -30,33 +30,43 @@ describe("broadcastAddresses", () => {
   });
 });
 
-describe("wakeHost", () => {
-  const mac = "aa:bb:cc:dd:ee:ff";
-  const key = { device: "wake-pc", token: "fixture" };
-  const ways = (packet: Error | null, alexa: Error | null) => ({
-    packet: vi.fn(async () => { if (packet) throw packet; }),
-    alexa: vi.fn(async () => { if (alexa) throw alexa; }),
+describe("ownsMac", () => {
+  it("knows this computer's own cards, however the address is written", () => {
+    const interfaces = { en0: [{ address: "192.168.1.42", mac: "aa:bb:cc:dd:ee:ff" }] } as unknown as Parameters<typeof ownsMac>[1];
+    expect(ownsMac("AA-BB-CC-DD-EE-FF", interfaces)).toBe(true);
+    expect(ownsMac("aa:bb:cc:dd:ee:00", interfaces)).toBe(false);
   });
+});
 
-  it("asks both ways in one press, since the Mac can't tell which network the PC is on", async () => {
-    const send = ways(null, null);
-    await expect(wakeHost({ mac, key }, send)).resolves.toEqual({ ok: true, alexa: true, error: null });
-    expect(send.packet).toHaveBeenCalledExactlyOnceWith(mac);
-    expect(send.alexa).toHaveBeenCalledExactlyOnceWith(key);
+describe("wakeHost", () => {
+  const all = { mac: "aa:bb:cc:dd:ee:ff", key: { device: "wake-pc", token: "fixture" }, helper: { host: "100.64.0.7", port: 47617, token: "a".repeat(43) } };
+  const none = { mac: null, key: null, helper: null };
+  const ways = (packet: string | null, alexa: string | null = null, helper: string | null = null) => {
+    const way = (problem: string | null) => vi.fn(async () => { if (problem) throw new Error(problem); });
+    return { packet: way(packet), alexa: way(alexa), helper: way(helper) };
+  };
+
+  it("asks every way in one press, since this computer can't tell which network the PC is on", async () => {
+    const send = ways(null);
+    await expect(wakeHost(all, send)).resolves.toEqual({ ok: true, alexa: true, helper: true, error: null });
+    expect(send.packet).toHaveBeenCalledExactlyOnceWith(all.mac);
+    expect(send.alexa).toHaveBeenCalledExactlyOnceWith(all.key);
+    expect(send.helper).toHaveBeenCalledExactlyOnceWith(all.helper);
   });
 
   it("uses only what is set up", async () => {
-    const send = ways(null, null);
-    await expect(wakeHost({ mac, key: null }, send)).resolves.toEqual({ ok: true, alexa: false, error: null });
+    const send = ways(null);
+    await expect(wakeHost({ ...none, mac: all.mac }, send)).resolves.toEqual({ ok: true, alexa: false, helper: false, error: null });
+    await expect(wakeHost({ ...none, helper: all.helper }, send)).resolves.toEqual({ ok: true, alexa: false, helper: true, error: null });
     expect(send.alexa).not.toHaveBeenCalled();
-    await expect(wakeHost({ mac: null, key }, send)).resolves.toEqual({ ok: true, alexa: true, error: null });
     expect(send.packet).toHaveBeenCalledOnce();
-    await expect(wakeHost({ mac: null, key: null }, send)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("Set up") });
+    await expect(wakeHost(none, send)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("Set up") });
   });
 
-  it("reports Alexa's problem even when the packet went out, and hides the packet's when Alexa took it", async () => {
-    await expect(wakeHost({ mac, key }, ways(null, new Error("limit")))).resolves.toEqual({ ok: true, alexa: false, error: "limit" });
-    await expect(wakeHost({ mac, key }, ways(new Error("no network"), null))).resolves.toEqual({ ok: true, alexa: true, error: null });
-    await expect(wakeHost({ mac, key: null }, ways(new Error("no network"), null))).resolves.toEqual({ ok: false, alexa: false, error: "no network" });
+  it("is fine when either far way worked, and otherwise says what went wrong even if the packet went out", async () => {
+    await expect(wakeHost(all, ways("no network", "limit", null))).resolves.toEqual({ ok: true, alexa: false, helper: true, error: null });
+    await expect(wakeHost(all, ways("no network", null, "gone"))).resolves.toEqual({ ok: true, alexa: true, helper: false, error: null });
+    await expect(wakeHost(all, ways(null, "limit", "No helper."))).resolves.toEqual({ ok: true, alexa: false, helper: false, error: "No helper. Alexa: limit" });
+    await expect(wakeHost({ ...none, mac: all.mac }, ways("no network"))).resolves.toEqual({ ok: false, alexa: false, helper: false, error: "no network" });
   });
 });

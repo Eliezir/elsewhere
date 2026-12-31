@@ -1,4 +1,4 @@
-import { useAlexaWake, useLinkStatus } from "@/data/hooks";
+import { useFarWake, useLinkStatus } from "@/data/hooks";
 import { MacAddressSchema, VmTargetSchema, type WakeCheckResult } from "@vmc/shared";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/controls";
@@ -8,7 +8,7 @@ import { wakeThenWaitForConnection } from "@/lib/wakeReconnect";
 
 type Step =
   | { status: "idle" | "sending" | "checking" }
-  | { status: "waiting"; alexa: boolean; problem: string | null }
+  | { status: "waiting"; far: string | null; problem: string | null }
   | { status: "failed"; message: string }
   | { status: "done"; result: WakeCheckResult; woke: boolean; problem: string | null };
 type Props = { profile: HostProfile; primary?: boolean; showWhileIdle?: boolean; /** The PC was shut down rather than put to sleep. */ off?: boolean };
@@ -21,7 +21,7 @@ export function WakeButton(props: Props) {
 
 function TargetWake({ profile, primary = false, showWhileIdle = true, off = false }: Props) {
   const link = useLinkStatus();
-  const alexa = useAlexaWake(profile.id);
+  const far = useFarWake(profile.id);
   const [step, setStep] = useState<Step>({ status: "idle" });
   const busy = useRef(false);
   const watch = useRef<AbortController | null>(null);
@@ -32,7 +32,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true, off = fals
   }, []);
   const target = VmTargetSchema.safeParse({ host: profile.host.trim(), user: profile.user.trim() });
   const nearby = MacAddressSchema.safeParse(profile.mac).success;
-  const ready = nearby || Boolean(alexa);
+  const ready = nearby || Boolean(far?.length);
   const name = profile.name || "The PC";
 
   const wake = async () => {
@@ -48,7 +48,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true, off = fals
       controller.signal,
       (sent) => {
         problem = sent.error;
-        setStep({ status: "waiting", alexa: sent.alexa, problem });
+        setStep({ status: "waiting", far: sent.helper ? "Your home helper" : sent.alexa ? "Alexa" : null, problem });
       },
     );
     if (watch.current !== controller) return;
@@ -76,7 +76,7 @@ function TargetWake({ profile, primary = false, showWhileIdle = true, off = fals
   const verb = off ? "Turn on" : "Wake";
   const line: { state: "idle" | "loading" | "success" | "warning" | "error"; message?: string } =
     step.status === "sending" ? { state: "loading", message: "Sending the wake request…" }
-    : step.status === "waiting" ? { state: "loading", message: step.alexa ? `Alexa got it. Waiting for ${name} to answer…` : `Sent on this network. Waiting for ${name} to answer…` }
+    : step.status === "waiting" ? { state: "loading", message: step.far ? `${step.far} got it. Waiting for ${name} to answer…` : `Sent on this network. Waiting for ${name} to answer…` }
     : step.status === "checking" ? { state: "loading", message: `Checking ${name}…` }
     : step.status === "failed" ? { state: "error", message: step.message }
     : done?.status === "confirmed" ? { state: "success", message: `${name} is on.` }
@@ -102,13 +102,13 @@ function TargetWake({ profile, primary = false, showWhileIdle = true, off = fals
       </div>
       <p className="text-xs leading-snug text-[var(--text-secondary)]">
         {!target.success ? "Set a valid SSH host and user in Settings first."
-          : !ready ? "To wake it from here, set up Wake with Alexa or save its MAC address, in Settings under Computers."
-          : alexa === null ? "Works on the PC's own network. To wake it from anywhere, set up Wake with Alexa in Settings under Computers."
-          : nearby ? "Works from any network. It asks Alexa and also tries this network directly."
-          : "Works from any network, through Alexa."}
+          : !ready ? "To wake it from here, set up a home helper or Alexa, or save its MAC address, in Settings under Computers."
+          : far?.length === 0 ? "Works on the PC's own network. To wake it from anywhere, set up a home helper or Alexa in Settings under Computers."
+          : !far ? ""
+          : `Works from any network, through ${far.join(" and ")}.${nearby ? " It also tries this network directly." : ""}`}
       </p>
       <ResultLine className="empty:hidden" state={line.state} message={line.message} />
-      <ResultLine className="empty:hidden" state={problem ? "warning" : "idle"} message={problem ? `Alexa: ${problem}` : undefined} />
+      <ResultLine className="empty:hidden" state={problem ? "warning" : "idle"} message={problem ?? undefined} />
       {done?.status === "approval" && link.state === "approval" && link.approvalUrl && <Button size="sm" variant="outline" className="self-start" onClick={() => void window.api.openApproval(link.approvalUrl!)}>Open SSH approval</Button>}
     </div>
   );

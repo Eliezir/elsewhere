@@ -1,9 +1,11 @@
 import { FINISH_MINUTES, isTailscaleHost, type PhoneLights, type PhonePair, type PhonePowerResult, type PhoneStatus } from "@vmc/shared/phone";
 import { cancelPower, getStatus, lights, PcError, power, stayOn, whenIdle } from "./api";
 import { ownAddress, readNet } from "./net";
-import { hiddenStore, memoryStore, pairStore, wakeStore } from "./pair";
+import { hiddenStore, memoryStore, pairStore, wakeWays } from "./pair";
 import { remember, stateOf, type Action, type Memory, type Net, type Part, type Reply, type State } from "./state";
+import { wakeWithHelper } from "@vmc/shared/helper";
 import { triggerWake } from "@vmc/shared/voice-monkey";
+import { anyOf } from "./anyOf";
 import { LIGHTS } from "./words";
 
 export interface Checked { state: State; memory: Memory; net: Net; status: PhoneStatus | null; problem: string | null; at: number }
@@ -111,8 +113,9 @@ export async function keepOn(): Promise<void> {
 }
 
 export async function wakePc(): Promise<void> {
-  const key = await wakeStore.load();
-  if (!key) throw new Error("Set up Alexa first.");
-  await triggerWake(key);
+  const { alexa, helper } = await wakeWays();
+  if (!alexa && !helper) throw new Error("Set up a home helper or Alexa first.");
+  // Both at once: this phone can't tell which one is reachable, and waking twice does no harm.
+  await anyOf([...(helper ? [wakeWithHelper(helper)] : []), ...(alexa ? [triggerWake(alexa)] : [])]);
   await memoryStore.update((memory) => ({ ...memory, wakeAt: Date.now() }));
 }

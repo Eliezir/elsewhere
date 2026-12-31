@@ -6,7 +6,7 @@ import { ScrollView, View } from "react-native";
 import { stayOn, whenIdle } from "../src/api";
 import { check, shutDownWhenFinished } from "../src/check";
 import { useChecked } from "../src/checked";
-import { pairStore, wakeStore } from "../src/pair";
+import { pairStore, useCanWake } from "../src/pair";
 import { BackButton, Dock, DockLine, DockText, Group, Headline, Key, Keys, Press, Radio, Row, Scenery, TopBar } from "../src/ui";
 import { finishes, waitOf, windowsSleep } from "../src/words";
 
@@ -22,7 +22,7 @@ const MINUTES = [15, 30, 60, 120];
 /** What the PC does by itself when WSL goes quiet. */
 export default function Idle() {
   const pair = pairStore.use();
-  const canWake = Boolean(wakeStore.use());
+  const canWake = useCanWake();
   const query = useChecked(pair ?? null);
   const status = query.data?.status ?? null;
   const now: { choice: Choice; minutes: number } | null = status && { choice: status.idle.state === "off" ? "stay" : finishes(status.idle) ? "finish" : status.idle.action ?? "shutdown", minutes: finishes(status.idle) ? 30 : status.idle.idleMinutes ?? 30 };
@@ -67,7 +67,7 @@ export default function Idle() {
         {!now ? <DockText title="Reaching your PC…" /> : (
           <>
             {(save.isError || (action !== "stay" && !canWake)) && <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 6 }} accessibilityLiveRegion="polite">
-              {save.isError ? <DockLine tone="danger">{save.error.message}</DockLine> : <DockLine>{`To ${action === "sleep" ? "wake it" : "turn it on again"} from here, set up Alexa first.`}</DockLine>}
+              {save.isError ? <DockLine tone="danger">{save.error.message}</DockLine> : <DockLine>{`To ${action === "sleep" ? "wake it" : "turn it on again"} from here, first choose what wakes it, in Settings.`}</DockLine>}
             </View>}
             <Keys><Key tone="main" label="Save" disabled={!changed} busy={save.isPending} onPress={() => save.mutate()} /></Keys>
           </>

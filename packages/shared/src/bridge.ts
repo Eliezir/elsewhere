@@ -5,6 +5,7 @@ import type { RgbAction, RgbAwayRequest, RgbAwayStatus, RgbResult, RgbStatus, Rg
 import type { LocalAppCacheClear, LocalAppCacheSize, WeeklyCleanupReview } from "./cleanup";
 import type { PcModeSelection, PcOperatingMode } from "./pcModeSelection";
 import type { PhoneControl, PhoneServer } from "./phoneServer";
+import type { FoundMac, HelperControl, HelperSaved, HelperSaveInput, HelperStatus } from "./helper";
 import type { AutoSleepSettings, AutoSleepStatus, PublishedSleep } from "./hostSleep";
 import type { TailscaleStatus } from "./status";
 import type { TailscaleControlResult } from "./status";
@@ -37,6 +38,12 @@ export const IPC = {
   openVoiceMonkey: "host:wake:voice-monkey",
   alexaWakeSave: "host:wake:alexa-save",
   alexaWakeRemove: "host:wake:alexa-remove",
+  helperWake: "host:wake:helper",
+  helperWakeSave: "host:wake:helper-save",
+  helperWakeRemove: "host:wake:helper-remove",
+  helperStatus: "helper:status",
+  helperControl: "helper:control",
+  findMac: "host:mac",
   remoteT3Open: "tools:remote-t3-open",
   openApproval: "app:open-approval",
   projectIcons: "icons:get",
@@ -129,6 +136,16 @@ export interface Api {
   saveAlexaWake(input: AlexaWakeInput): Promise<AlexaWakeSaved>;
   removeAlexaWake(profileId: string): Promise<void>;
   openVoiceMonkey(): Promise<void>;
+  /** The home helper this computer asks to wake the PC. Its secret never comes back to the page. */
+  getHelperWake(profileId: string): Promise<{ host: string } | null>;
+  /** Asks the helper first and saves it only if it answers. */
+  saveHelperWake(input: HelperSaveInput): Promise<HelperSaved>;
+  removeHelperWake(profileId: string): Promise<void>;
+  /** This computer as the home helper. */
+  getHelperStatus(): Promise<HelperStatus>;
+  controlHelper(input: HelperControl): Promise<HelperStatus>;
+  /** Asks the PC for the address of its network card. */
+  findMac(target: VmTarget): Promise<FoundMac>;
   openInRemoteT3(input: RemoteT3Input): Promise<RemoteT3Result>;
   openApproval(url: string): Promise<boolean>;
   getProjectIcons(input: IconInput): Promise<ProjectIcons>;

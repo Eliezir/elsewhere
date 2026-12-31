@@ -1,6 +1,7 @@
 export * from "./status";
 export * from "./phone";
 export * from "./phoneServer";
+export * from "./helper";
 export * from "./worktree";
 export * from "./move";
 export * from "./move-plan";

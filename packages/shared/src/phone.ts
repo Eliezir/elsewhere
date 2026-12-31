@@ -150,16 +150,20 @@ export function isTailscaleHost(host: string): boolean {
   return parts !== undefined && parts.every((n) => n <= 255) && parts[0] === 100 && (parts[1] ?? 0) >= 64 && (parts[1] ?? 0) <= 127;
 }
 
-export function pairLink({ host, port, token }: PhonePair): string {
-  return `elsewhere://pair?host=${host}&port=${port}&token=${token}`;
+/** What a code or a link carries: where to ask, and the secret that lets this device in. */
+export function makeLink(kind: string, { host, port, token }: PhonePair): string {
+  return `elsewhere://${kind}?host=${host}&port=${port}&token=${token}`;
 }
 
-export function parsePairLink(link: string): PhonePair | null {
-  const query = /^elsewhere:\/\/\/?pair\?([\w=&.-]+)$/.exec(link.trim())?.[1];
-  if (!query) return null;
-  const fields = new Map(query.split("&").map((part) => part.split("=", 2) as [string, string]));
+export function parseLink(kind: string, link: string): PhonePair | null {
+  const query = /^elsewhere:\/\/\/?([a-z]+)\?([\w=&.-]+)$/.exec(link.trim());
+  if (query?.[1] !== kind) return null;
+  const fields = new Map((query[2] ?? "").split("&").map((part) => part.split("=", 2) as [string, string]));
   const host = fields.get("host") ?? "";
   const port = Number(fields.get("port"));
   const token = fields.get("token") ?? "";
   return isTailscaleHost(host) && Number.isInteger(port) && port > 0 && port < 65_536 && /^[\w-]{43}$/.test(token) ? { host, port, token } : null;
 }
+
+export const pairLink = (pair: PhonePair): string => makeLink("pair", pair);
+export const parsePairLink = (link: string): PhonePair | null => parseLink("pair", link);

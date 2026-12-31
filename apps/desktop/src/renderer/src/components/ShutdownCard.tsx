@@ -6,7 +6,7 @@ import { HostSleepInfo, hostSleepText, useHostSleep } from "@/components/AutoSle
 import { ExpandableRow, PanelHeading, useBackgroundAction } from "@/components/ExpandableRow";
 import { ResultLine } from "@/components/ui/ResultLine";
 import { SkeletonBar } from "@/components/ui/Skeleton";
-import { useAlexaWake, useShutdownStatus } from "@/data/hooks";
+import { useFarWake, useShutdownStatus } from "@/data/hooks";
 import { activeOf } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 
@@ -66,8 +66,8 @@ function ShutdownPanel() {
   // The choice above differs from what is already on in WSL. Nothing changes there until it is turned off.
   const mismatch = armed && running !== sleeping;
   const queryClient = useQueryClient();
-  const alexa = useAlexaWake(profile.id);
-  const canWake = Boolean(alexa) || MacAddressSchema.safeParse(profile.mac).success;
+  const far = useFarWake(profile.id);
+  const canWake = Boolean(far?.length) || MacAddressSchema.safeParse(profile.mac).success;
   const name = profile.name || "the host";
   // Only Windows can tell whether someone is using the PC, so sleep is decided there. The old WSL watcher can still be turned off.
   const fromWindows = sleeping && !armed;
@@ -117,7 +117,7 @@ function ShutdownPanel() {
                 ? sleeping
                   ? "Puts the PC to sleep once no agent has written anything and nothing is building. It wakes faster than a full start, and new activity during the warning cancels it."
                   : "Powers the PC off completely once no agent has written anything and nothing is building in WSL. It can't tell whether someone is using Windows. Wake brings it back."
-                : "Set up Wake with Alexa or save this host's MAC address first, otherwise you couldn't wake it again from here."}
+                : "Set up a home helper or Alexa, or save this host's MAC address first, otherwise you couldn't wake it again from here."}
             </div>
           </div>
           <SwitchControl

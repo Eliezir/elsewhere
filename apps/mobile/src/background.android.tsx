@@ -7,7 +7,7 @@ import { check, checkUntil, followChecks, keepOn, sendPower, shutDownWhenFinishe
 import { forgetIcons } from "./icons";
 import { native } from "./native";
 import { handleTap, setUpNotification, showNotification } from "./notification";
-import { pairStore, wakeStore } from "./pair";
+import { pairStore, wakeWays } from "./pair";
 import { EMPTY } from "./state";
 import { tileOf } from "./tile";
 import { PcWidget, type WidgetView } from "./Widget";
@@ -23,7 +23,10 @@ let last: Checked | null = null;
 let drawn = "";
 
 const draw = (view: WidgetView) => ({ width, height }: WidgetInfo) => <PcWidget view={view} width={width} height={height} />;
-const viewOf = async (checked: Checked | null, extra: Pick<WidgetView, "question" | "problem"> = {}): Promise<WidgetView> => ({ checked, canWake: (await wakeStore.load()) !== null, ...extra });
+const viewOf = async (checked: Checked | null, extra: Pick<WidgetView, "question" | "problem"> = {}): Promise<WidgetView> => {
+  const { alexa, helper } = await wakeWays();
+  return { checked, canWake: alexa !== null || helper !== null, ...extra };
+};
 
 function setTile({ checked, canWake }: WidgetView): void {
   const { label, detail, on, action } = tileOf(checked?.state ?? null, checked?.memory ?? EMPTY, canWake);

@@ -45,11 +45,11 @@ const TITLES = { sleep: (name: string) => `Putting ${name} to sleep`, shutdown: 
 /** Longer than any of these takes. */
 const EXPIRES_MS = 3 * 60_000;
 
-/** Shown the moment a button is tapped, before the PC or Alexa answered. */
+/** Shown the moment a button is tapped, before anything answered. */
 export function busyCard(doing: "sleep" | "shutdown" | "wake" | "keep" | "finish" | "lights" | "tailscale", memory: Memory): Shown {
   const name = memory.name ?? "your PC";
   const title = doing === "wake" ? `Waking ${name}` : doing === "keep" ? `Keeping ${name} on` : doing === "finish" ? "Shut down when finished" : doing === "lights" ? "Switching the lights" : doing === "tailscale" ? "Turning Tailscale on" : TITLES[doing](name);
-  const text = doing === "wake" ? "Asking Alexa" : doing === "tailscale" ? `To reach ${name}` : `Asking ${name}`;
+  const text = doing === "wake" ? "Sending the wake request" : doing === "tailscale" ? `To reach ${name}` : `Asking ${name}`;
   return { card: { scene: doing === "wake" ? "dawn" : doing === "tailscale" ? "fog" : "on", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
 }
 

@@ -158,6 +158,18 @@ export function useAlexaWake(profileId: string): string | null | undefined {
   return useQuery({ queryKey: ["alexa-wake", profileId], queryFn: () => window.api.getAlexaWake(profileId), staleTime: 5_000, retry: false }).data;
 }
 
+export function useHelperWake(profileId: string): { host: string } | null | undefined {
+  return useQuery({ queryKey: ["helper-wake", profileId], queryFn: () => window.api.getHelperWake(profileId), staleTime: 5_000, retry: false }).data;
+}
+
+/** The ways that wake the PC from any network, in words. Undefined while it looks. */
+export function useFarWake(profileId: string): string[] | undefined {
+  const alexa = useAlexaWake(profileId);
+  const helper = useHelperWake(profileId);
+  if (alexa === undefined && helper === undefined) return undefined;
+  return [...(helper ? ["your home helper"] : []), ...(alexa ? ["Alexa"] : [])];
+}
+
 export function useLinkStatus(): LinkStatus {
   const [settings] = useSettings();
   const [status, setStatus] = useState<LinkStatus>(pendingLink);
