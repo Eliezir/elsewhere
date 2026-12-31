@@ -41,10 +41,11 @@ export default function Settings() {
         <Group title="This PC">
           <Press onPress={forget}><Row lines={3} first title="Forget this PC" detail="Removes the pairing from this phone" /></Press>
         </Group>
-        {version && <Group title="This app">
-          <Press onPress={version.press}><Row lines={3} first title={version.title} detail={version.detail} /></Press>
+        <Group title="This app">
+          <Press onPress={() => router.push("/setup")}><Row lines={3} first title="Tutorial" detail="Choose what you use, then see where everything is" end={<ChevronRight size={20} color={color.textSoft} />} /></Press>
+          {version && <Press onPress={version.press}><Row lines={3} title={version.title} detail={version.detail} /></Press>}
           {apk && <Press onPress={() => openApk(apk)}><Row lines={3} title={`Version ${apk.version} is out`} detail="Download it, open the file and choose Update. The pairing stays" end={<Download size={20} color={color.textSoft} />} /></Press>}
-        </Group>}
+        </Group>
       </ScrollView>
     </Scenery>
   );

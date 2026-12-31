@@ -16,6 +16,7 @@ import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
 import { SettingsView } from "@/views/SettingsView";
 import { StorageView } from "@/views/StorageView";
+import { Tour } from "@/components/Tour";
 import { UpdatePanel } from "@/components/UpdatePanel";
 import { WelcomeView } from "@/views/WelcomeView";
 
@@ -31,11 +32,15 @@ const navIndex = (id: NavId) => NAV_ITEMS.findIndex((item) => item.id === id);
 function MainWindow() {
   const [{ active, direction }, setPage] = useState<{ active: NavId; direction: number }>({ active: "overview", direction: 1 });
   const [updating, setUpdating] = useState(false);
+  const [tour, setTour] = useState<"first" | "again" | null>(null);
   const [{ features, onboarded }] = useSettings();
   const setActive = useCallback((to: Destination) => {
     if (to === "update") return setUpdating(true);
+    if (to === "tour") setTour("again");
+    // Anything else that opens a page ends the tour.
+    else if (to !== "overview") setTour(null);
     // An old notification can still point to a page that is off now.
-    const next = visibleNav(features).some(({ id }) => id === to) ? to : "overview";
+    const next = visibleNav(features).find(({ id }) => id === to)?.id ?? "overview";
     setPage((page) => (page.active === next ? page : { active: next, direction: navIndex(next) > navIndex(page.active) ? 1 : -1 }));
   }, [features]);
   const reduce = useReducedMotion();
@@ -63,7 +68,7 @@ function MainWindow() {
     return (
       <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}>
         <TopBar title="Welcome" sidebar={false} />
-        <WelcomeView onDone={() => setActive("overview")} />
+        <WelcomeView onDone={(tour) => { setActive("overview"); if (tour) setTour("first"); }} />
       </AnimatedSidebarProvider>
     );
   }
@@ -85,6 +90,7 @@ function MainWindow() {
           </main>
         </div>
       </AnimatedSidebarProvider>
+      {tour && active === "overview" && <Tour ask={tour === "again"} onEnd={() => setTour(null)} />}
       <UpdatePanel open={updating} onClose={() => setUpdating(false)} />
     </NavProvider>
   );

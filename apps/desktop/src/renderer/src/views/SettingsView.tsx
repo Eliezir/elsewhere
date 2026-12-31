@@ -7,6 +7,7 @@ import {
   AppWindow,
   BellRing,
   Cable,
+  Compass,
   EyeOff,
   FolderGit2,
   Gauge,
@@ -326,10 +327,12 @@ function ConnectionTab() {
 
 function FeaturesTab() {
   const [settings, update] = useSettings();
+  const go = useNavigate();
   return (
     <Section title="Features" titleHidden>
       <p className="mb-1 text-[13px] text-[var(--text-secondary)]">What you turn off disappears from the app and stops running. It keeps its settings for when you turn it on again.</p>
       <FeatureRows features={settings.features} onChange={(features) => update({ features })} />
+      <SettingsRow icon={<Compass />} title="Tutorial" description="Choose what you use, then see where everything is." control={<Button size="sm" variant="outline" onClick={() => go("tour")}>Start</Button>} />
     </Section>
   );
 }

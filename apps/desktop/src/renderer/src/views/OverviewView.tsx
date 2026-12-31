@@ -116,7 +116,7 @@ export function OverviewView() {
     <div className="page-scroll home">
       {(features.devPreview || features.cleanup) && <div className={cn("home-first", !(features.devPreview && features.cleanup) && "home-first-alone")}>
         {features.devPreview && <Projects />}
-        {features.cleanup && <section className="cleanup-card" aria-labelledby="home-cleanup-title">
+        {features.cleanup && <section data-tour="cleanup" className="cleanup-card" aria-labelledby="home-cleanup-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="home-cleanup-title" className="home-heading !text-white">Cleanup</h2>
             <HardDrive size={20} aria-hidden className="text-[#b8d4c7]" />
@@ -185,6 +185,7 @@ export function OverviewView() {
             detail={gaming ? "SSH is off until the PC restarts" : stopping ? "The PC goes offline shortly" : state === "asleep" ? "Wake it to change the mode" : "Gaming mode frees memory"}
             loading={state === "checking"}
             title="PC mode"
+            tour="gaming"
             onClick={() => setPanel("PC mode")}
           />
         ) : (
@@ -207,10 +208,10 @@ export function OverviewView() {
         </div>
         {pc ? (
           <div className={cn("grid gap-3 max-[760px]:grid-cols-1", ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Number(features.lights) + Number(features.keyboard)])}>
-            <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" onClick={() => setPanel("Power")} />
-            {features.lights && <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tone="amber" onClick={() => setPanel("OpenRGB")} />}
-            {features.keyboard && <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tone="blue" onClick={() => setPanel("Lan Mouse")} />}
-            <div className="col-span-full"><FinishShutdown host={host.host} user={host.user} name={host.name || "the PC"} /></div>
+            <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" tour="power" onClick={() => setPanel("Power")} />
+            {features.lights && <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tour="lights" tone="amber" onClick={() => setPanel("OpenRGB")} />}
+            {features.keyboard && <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tour="keyboard" tone="blue" onClick={() => setPanel("Lan Mouse")} />}
+            <div className="col-span-full" data-tour="finish"><FinishShutdown host={host.host} user={host.user} name={host.name || "the PC"} /></div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[var(--hairline)] px-4 py-3">

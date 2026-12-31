@@ -21,7 +21,8 @@ import { useTailscaleStatus } from "@/lib/queries";
 import { useSettings, type Settings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Connect", "Choose", "Set up"] as const;
+/** The tour of the app is the last one. It happens on Home. */
+const STEPS = ["Connect", "Choose", "Set up", "Look around"] as const;
 type Step = 0 | 1 | 2;
 
 const mac = () => window.api.platform === "darwin";
@@ -155,7 +156,7 @@ function Wake() {
 }
 
 /** What someone new sees instead of the app: connect, choose what to use, and set up only that. */
-export function WelcomeView({ onDone }: { onDone: () => void }) {
+export function WelcomeView({ onDone }: { onDone: (tour: boolean) => void }) {
   const [settings, update] = useSettings();
   const [step, setStep] = useState<Step>(0);
   const [picks, setPicks] = useState<Features>(() => ({ devPreview: mac(), cleanup: true, lights: false, keyboard: false, gaming: false }));
@@ -172,9 +173,9 @@ export function WelcomeView({ onDone }: { onDone: () => void }) {
     update({ features: picks });
     setStep(2);
   };
-  const finish = () => {
+  const finish = (tour: boolean) => {
     update({ onboarded: true });
-    onDone();
+    onDone(tour);
   };
 
   return (
@@ -204,7 +205,7 @@ export function WelcomeView({ onDone }: { onDone: () => void }) {
               </Page>
             )}
             {step === 2 && (
-              <Page title="Set up what you chose." detail="All of this is optional, and it's also in Settings." back={() => setStep(1)} next={<Button variant="primary" onClick={finish}>Open Elsewhere</Button>}>
+              <Page title="Set up what you chose." detail="All of this is optional, and it's also in Settings." back={() => setStep(1)} next={<><Button variant="ghost" onClick={() => finish(false)}>Skip the tour</Button><Button variant="primary" onClick={() => finish(true)}>Show me around</Button></>}>
                 {!online && <ResultLine state="warning" variant="filled" message="Some of these need the connection from the first step." />}
                 <div className="flex flex-col gap-2">
                   {mac() ? <Wake /> : <PcModeRow />}

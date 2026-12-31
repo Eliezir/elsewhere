@@ -25,15 +25,15 @@ export function Sidebar({ active }: { active: NavId }) {
     <nav aria-label="Sections">
       {visibleNav(settings.features).map(item => {
         const Icon = icons[item.id];
-        return <AnimatedSidebarMenuButton key={item.id} isActive={item.id === active}
-          icon={<Icon size={19} />} onSelect={() => go(item.id)}>{item.label}</AnimatedSidebarMenuButton>;
+        return <div key={item.id} className="min-w-0" data-tour={item.id === "settings" ? "settings" : undefined}><AnimatedSidebarMenuButton isActive={item.id === active}
+          icon={<Icon size={19} />} onSelect={() => go(item.id)}>{item.label}</AnimatedSidebarMenuButton></div>;
       })}
     </nav>
     {next && <button className="rail-update ui-pressable" onClick={() => go("update")} title={`Update to ${next.version}`} aria-label={`Update to ${next.version}`}>
       <CircleArrowUp size={19} aria-hidden />
       {open && <span className="truncate">Update to {next.version}</span>}
     </button>}
-    <button className="rail-status" onClick={() => go("settings")} title={label} aria-label={label}>
+    <button data-tour="connection" className="rail-status" onClick={() => go("settings")} title={label} aria-label={label}>
       <span className={"dot " + state} />
       {open && <span className="truncate">{since ? connectionLabels[state] : label}<small className="block truncate">{state === "empty" ? "Open settings" : host.name + since}</small></span>}
     </button>

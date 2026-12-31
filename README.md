@@ -53,7 +53,7 @@ The Mac and Windows packages are unsigned, so the first start shows a warning. O
 ## Connect your Mac to WSL
 
 1. Connect the Mac and PC to the same [Tailscale](https://tailscale.com) network. From Terminal on the Mac, run `ssh <user>@<host> uname -s` with your SSH user and host. The command should print `Linux`. Verify the host identity and complete any SSH approval before continuing.
-2. Open Elsewhere. The first start asks for the PC's address and Linux user name, then what you want to use: Dev Preview, Cleanup, lights, shared keyboard and gaming mode. What you leave out disappears and doesn't run in the background. Change it in **Settings → Features**, and the computers in **Settings → Connection**.
+2. Open Elsewhere. The first start asks for the PC's address and Linux user name, then what you want to use: Dev Preview, Cleanup, lights, shared keyboard and gaming mode. What you leave out disappears and doesn't run in the background. A short tour then shows where everything is. Change your choices or see the tour again in **Settings → Features**, and the computers in **Settings → Connection**.
 3. In a Git checkout in WSL, start the project's Electron Vite development server. For a headless renderer, follow the [opt-in instructions](docs/DEV-PREVIEW.md). Give each project its own IPv4 loopback port.
 4. Open **Dev Preview → Scan WSL** on your Mac. Check the branch and port, then select **Open preview**. Open a second project and edit a renderer file in the first. Only the first window should update.
 
