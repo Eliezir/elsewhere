@@ -80,7 +80,7 @@ export async function readLights(action?: "off" | "restore"): Promise<PhoneLight
 
 /** Shows or hides a part of the app. Hidden lights also leave the notification and the widget; the home screen brings them back. */
 export async function showPart(part: Part, shown: boolean): Promise<void> {
-  await hiddenStore.save([...(await hiddenStore.load()).filter((other) => other !== part), ...(shown ? [] : [part])]);
+  await hiddenStore.update((hidden) => [...hidden.filter((other) => other !== part), ...(shown ? [] : [part])]);
   if (part !== "lights" || shown) return;
   await memoryStore.update((memory) => ({ ...memory, lights: false }));
   await check();

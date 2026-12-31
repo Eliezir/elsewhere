@@ -37,12 +37,16 @@ export function NotifyChoice() {
 }
 
 const SHOWN: { id: Part; title: string; detail: string }[] = [
-  { id: "agents", title: "Agents and projects", detail: "What your coding agents ask and what runs in WSL" },
   { id: "lights", title: "Lights", detail: "Needs OpenRGB set up in Elsewhere on Windows" },
+  { id: "finish", title: "Shut down when finished", detail: "Turns the PC off one time, once the work is done" },
+  { id: "stats", title: "Disk, memory and CPU", detail: "How full and how busy the PC is" },
   { id: "space", title: "Free up space", detail: "Clears package caches and old build files" },
+  { id: "idle", title: "When it's idle", detail: "Sleeps or shuts down when nobody uses it" },
+  { id: "agents", title: "Agents", detail: "What your coding agents do, and their questions" },
+  { id: "projects", title: "Running projects", detail: "What runs in WSL, and on which port" },
 ];
 
-/** Power isn't here: it's what the app is for. */
+/** In the order of the first screen. Power isn't here: it's what the app is for. */
 export function PartsChoice() {
   const hidden = hiddenStore.use() ?? [];
   return (

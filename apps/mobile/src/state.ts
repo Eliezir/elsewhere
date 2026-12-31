@@ -135,11 +135,18 @@ export function showsNotification(state: State, memory: Memory, notify: Notify, 
   return state === "leaving" || state === "restarting" || state === "off" || state === "asleep" || state === "waking" || state === "not-woken";
 }
 
-/** The parts of the app that can be hidden. Power isn't one of them. */
-export const PARTS = ["agents", "lights", "space"] as const;
+/** The parts of the first screen that can be hidden, from top to bottom. Power isn't one of them. */
+export const PARTS = ["lights", "finish", "stats", "space", "idle", "agents", "projects"] as const;
 export type Part = (typeof PARTS)[number];
 
 export function hiddenFrom(text: string): Part[] {
   const saved: unknown = JSON.parse(text);
   return Array.isArray(saved) ? PARTS.filter((part) => saved.includes(part)) : [];
+}
+
+/** Something already set to turn the PC off shows even when its part is hidden, or nobody could see it or stop it. */
+export function shows(part: Part, hidden: readonly Part[], idle?: PhoneStatus["idle"]): boolean {
+  if (!hidden.includes(part)) return true;
+  if (!idle || idle.state === "off") return false;
+  return idle.once === true ? part === "finish" : part === "idle";
 }

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { ChevronRight, HardDrive, Hourglass } from "lucide-react-native";
 import { space } from "./api";
 import { hiddenStore } from "./pair";
+import { shows } from "./state";
 import { color } from "./theme";
 import { Card, Press, Row } from "./ui";
 import { finishes, waitOf, windowsSleep } from "./words";
@@ -14,7 +15,7 @@ const more = <ChevronRight size={20} color={color.textSoft} />;
 export function Controls({ pair, status }: { pair: PhonePair; status: PhoneStatus }) {
   const { idle } = status;
   const hidden = hiddenStore.use() ?? [];
-  const can = status.can.filter((part) => part !== "space" || !hidden.includes("space"));
+  const can = (["space", "idle"] as const).filter((part) => status.can.includes(part) && shows(part, hidden, idle));
   const working = useQuery({ queryKey: ["space", pair.host], queryFn: () => space(pair), enabled: can.includes("space"), refetchInterval: ({ state }) => (state.data && state.data.state !== "idle" ? 3_000 : false) }).data?.state;
   if (!can.includes("space") && !can.includes("idle")) return null;
   const verb = idle.action === "sleep" ? "Sleeps" : "Shuts down";

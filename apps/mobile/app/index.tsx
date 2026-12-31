@@ -18,7 +18,7 @@ import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
 import { Quick } from "../src/Quick";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
-import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
+import { leavesAt, secondsLeft, shows, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
 import { color, font, sceneOf } from "../src/theme";
 import { Tour, type Spot, type TourStop } from "../src/Tour";
@@ -71,12 +71,12 @@ function Pc({ pair }: { pair: PhonePair }) {
   };
   const onWake = () => (canWake ? wake.mutate() : router.push("/wake"));
 
-  const lights = (status?.can.includes("lights") ?? false) && !hidden.includes("lights");
-  const finish = status?.can.includes("finish") ?? false;
+  const lights = (status?.can.includes("lights") ?? false) && shows("lights", hidden);
+  const finish = (status?.can.includes("finish") ?? false) && shows("finish", hidden, status?.idle);
   const stops: TourStop[] = [
     ...(lights || finish ? [{ target: quick, title: "One tap", text: [lights && "Switch the PC's lights.", finish && "Going to bed? The PC can shut down by itself once the work is finished."].filter(Boolean).join(" ") }] : []),
     { target: dock, title: "Power", text: status ? "Sleep, restart or shut down the PC. If it's busy, you're asked first. When it's asleep, the button to wake it is here." : "What you can do now is always here. When the PC is on, that's sleep, restart and shut down." },
-    ...(hidden.includes("agents") ? [] : [{ title: "Your agents", text: "When a coding agent asks you something, it shows at the top of this screen. What's running is further down." }]),
+    ...(shows("agents", hidden) ? [{ title: "Your agents", text: "When a coding agent asks you something, it shows at the top of this screen. What's running is further down." }] : []),
     { target: menu, title: "Settings", text: "Change what the app shows, set up waking from far away, add the widget, or see this again." },
   ];
   const touring = link.tour === "1" && checked !== null && !sent && !counting && asking === null;
@@ -163,13 +163,16 @@ const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed
 
 function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: PhoneStatus; quick: RefObject<Spot | null>; onChange: () => void }) {
   const { health } = status;
-  const quiet = (hiddenStore.use() ?? []).includes("agents");
-  const asks = quiet ? [] : status.asks;
-  const projects = quiet ? [] : status.projects ?? [];
+  const hidden = hiddenStore.use() ?? [];
+  const [withAgents, withProjects] = [shows("agents", hidden), shows("projects", hidden)];
+  const asks = withAgents ? status.asks : [];
+  const projects = withProjects ? status.projects ?? [] : [];
   // An agent whose question is already at the top isn't listed twice.
-  const agents = quiet ? [] : status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link)));
+  const agents = withAgents ? status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link))) : [];
   useIcons([...asks, ...agents, ...projects].map(({ icon }) => icon));
-  const nothing = quiet ? null : status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : status.agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
+  const noAgents = withAgents && status.agents.length === 0;
+  const nothing = withProjects && status.scanning ? "Looking for projects…" : withProjects && status.projects === null ? "Couldn't look for projects this time."
+    : withProjects ? (noAgents ? "No agent in the last hour, and nothing running in WSL." : withAgents ? null : "Nothing running in WSL.") : noAgents ? "No agent in the last hour." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
       <NewVersion />
@@ -184,7 +187,7 @@ function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: Phon
         </Card>
       )}
       <View ref={quick} collapsable={false}><Quick pair={pair} status={status} onChange={onChange} /></View>
-      {health && (
+      {health && shows("stats", hidden) && (
         <Card style={{ flexDirection: "row", paddingHorizontal: 18, paddingVertical: 15, gap: 12 }}>
           <Figure value={gb(health.diskTotalGb - health.diskUsedGb)} label="free on disk" low={health.diskUsedGb / health.diskTotalGb >= 0.9} />
           <Figure value={gb(health.memUsedGb)} label="of memory" low={health.memUsedGb / health.memTotalGb >= 0.9} />

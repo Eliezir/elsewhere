@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { otherLights, readLights, shutDownWhenFinished } from "./check";
 import { hiddenStore } from "./pair";
+import { shows } from "./state";
 import { color, font } from "./theme";
 import { Text } from "./ui";
 import { finishes, LIGHTS, waitsText } from "./words";
@@ -14,7 +15,7 @@ import { finishes, LIGHTS, waitsText } from "./words";
 export function Quick({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
   const { idle } = status;
   const hidden = hiddenStore.use() ?? [];
-  const can = status.can.filter((part) => part !== "lights" || !hidden.includes("lights"));
+  const can = (["lights", "finish"] as const).filter((part) => status.can.includes(part) && shows(part, hidden, idle));
   if (!can.includes("lights") && !can.includes("finish")) return null;
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>
