@@ -63,7 +63,7 @@ export function notifySleepWarning(): void {
 }
 
 export function notifyNewVersion(version: string, current: string): void {
-  sink(`Elsewhere ${version} is out`, `This computer has ${current}. The link is at the bottom of Settings.`, "settings");
+  sink(`Elsewhere ${version} is out`, `This computer has ${current}. Click to update.`, "update");
 }
 
 export const notifier = createNotifier({ show: sink, now: () => Date.now(), prefs: getPrefs });

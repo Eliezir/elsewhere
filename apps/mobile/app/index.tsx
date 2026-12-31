@@ -2,9 +2,9 @@ import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Check, ChevronRight, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Linking, RefreshControl, ScrollView, View } from "react-native";
+import { Check, ChevronRight, Download, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
 import { openChat, tapOf } from "../src/chats";
@@ -13,15 +13,17 @@ import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
 import { native } from "../src/native";
 import { Now } from "../src/Now";
-import { memoryStore, pairStore, wakeStore } from "../src/pair";
+import { hiddenStore, memoryStore, pairStore, skippedStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
 import { Quick } from "../src/Quick";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
-import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } from "../src/state";
+import { leavesAt, secondsLeft, shows, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
 import { color, font, sceneOf } from "../src/theme";
+import { Tour, type Spot, type TourStop } from "../src/Tour";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
+import { openApk, useNewApk } from "../src/updates";
 import { agentLine, askLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
@@ -32,13 +34,17 @@ export default function Home() {
 const isAction = (value: unknown): value is Action => value === "sleep" || value === "shutdown" || value === "restart";
 
 function Pc({ pair }: { pair: PhonePair }) {
-  const link = useLocalSearchParams<{ ask?: string }>();
+  const link = useLocalSearchParams<{ ask?: string; tour?: string }>();
   const [asking, setAsking] = useState<Action | null>(null);
   const [pulling, setPulling] = useState(false);
   const canWake = Boolean(wakeStore.use());
   const turning = useTailscale().busy;
   const saved = memoryStore.use();
   const query = useChecked(pair);
+  const hidden = hiddenStore.use() ?? [];
+  const quick = useRef<Spot>(null);
+  const dock = useRef<Spot>(null);
+  const menu = useRef<Spot>(null);
   const refetch = () => void query.refetch();
   const wake = useMutation({ mutationFn: wakePc, onSuccess: refetch });
 
@@ -65,20 +71,35 @@ function Pc({ pair }: { pair: PhonePair }) {
   };
   const onWake = () => (canWake ? wake.mutate() : router.push("/wake"));
 
+  const lights = (status?.can.includes("lights") ?? false) && shows("lights", hidden);
+  const finish = (status?.can.includes("finish") ?? false) && shows("finish", hidden, status?.idle);
+  const stops: TourStop[] = [
+    ...(lights || finish ? [{ target: quick, title: "One tap", text: [lights && "Switch the PC's lights.", finish && "Going to bed? The PC can shut down by itself once the work is finished."].filter(Boolean).join(" ") }] : []),
+    { target: dock, title: "Power", text: status ? "Sleep, restart or shut down the PC. If it's busy, you're asked first. When it's asleep, the button to wake it is here." : "What you can do now is always here. When the PC is on, that's sleep, restart and shut down." },
+    ...(shows("agents", hidden) ? [{ title: "Your agents", text: "When a coding agent asks you something, it shows at the top of this screen. What's running is further down." }] : []),
+    { target: menu, title: "Settings", text: "Change what the app shows, set up waking from far away, add the widget, or see this again." },
+  ];
+  const touring = link.tour === "1" && checked !== null && !sent && !counting && asking === null;
+
   return (
+    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} importantForAccessibility={touring ? "no-hide-descendants" : "auto"} aria-hidden={touring}>
     <Scenery scene={scene} turning={sent && { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) }} lift={status && !sent ? 130 : state === "no-answer" ? 60 : 0} dim={asking !== null && status !== null && !sent}>
-      <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} />} />
+      <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<View ref={menu} collapsable={false}><RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} /></View>} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 120 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[color.accent]} />}>
         {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. ${finishes(status.idle) ? "Everything has finished" : "Nobody is using it"}.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
-        {status && !sent && asking === null && <Live pair={pair} status={status} onChange={refetch} />}
+        {status && !sent && asking === null && <Live pair={pair} status={status} quick={quick} onChange={refetch} />}
       </ScrollView>
-      <Dock scene={scene}>
+      <Dock scene={scene} spot={dock}>
         {!checked || !state ? <DockText title={turning ? "Turning Tailscale on" : "One moment…"} />
           : sent ? <LeavingDock sent={sent} canCancel={checked.memory.canCancel} onKept={refetch} />
           : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power canFinish={status.can.includes("finish") && !finishes(status.idle)} asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
           : <Silent checked={checked} busy={pulling} retry={() => void pull()} wake={onWake} waking={wake.isPending} problem={wake.isError ? wake.error.message : null} />}
       </Dock>
     </Scenery>
+    </View>
+    {touring && <Tour stops={stops} moved={query.dataUpdatedAt} onEnd={() => router.setParams({ tour: undefined })} />}
+    </View>
   );
 }
 
@@ -140,15 +161,21 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
-function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
-  const { health, asks } = status;
-  const projects = status.projects ?? [];
+function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: PhoneStatus; quick: RefObject<Spot | null>; onChange: () => void }) {
+  const { health } = status;
+  const hidden = hiddenStore.use() ?? [];
+  const [withAgents, withProjects] = [shows("agents", hidden), shows("projects", hidden)];
+  const asks = withAgents ? status.asks : [];
+  const projects = withProjects ? status.projects ?? [] : [];
   // An agent whose question is already at the top isn't listed twice.
-  const agents = status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link)));
+  const agents = withAgents ? status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link))) : [];
   useIcons([...asks, ...agents, ...projects].map(({ icon }) => icon));
-  const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : status.agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
+  const noAgents = withAgents && status.agents.length === 0;
+  const nothing = withProjects && status.scanning ? "Looking for projects…" : withProjects && status.projects === null ? "Couldn't look for projects this time."
+    : withProjects ? (noAgents ? "No agent in the last hour, and nothing running in WSL." : withAgents ? null : "Nothing running in WSL.") : noAgents ? "No agent in the last hour." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <NewVersion />
       {asks.length > 0 && (
         <Card>
           {asks.map((ask, i) => (
@@ -159,8 +186,8 @@ function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus
           ))}
         </Card>
       )}
-      <Quick pair={pair} status={status} onChange={onChange} />
-      {health && (
+      <View ref={quick} collapsable={false}><Quick pair={pair} status={status} onChange={onChange} /></View>
+      {health && shows("stats", hidden) && (
         <Card style={{ flexDirection: "row", paddingHorizontal: 18, paddingVertical: 15, gap: 12 }}>
           <Figure value={gb(health.diskTotalGb - health.diskUsedGb)} label="free on disk" low={health.diskUsedGb / health.diskTotalGb >= 0.9} />
           <Figure value={gb(health.memUsedGb)} label="of memory" low={health.memUsedGb / health.memTotalGb >= 0.9} />
@@ -183,6 +210,21 @@ function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus
         {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
       </Card>}
     </View>
+  );
+}
+
+/** A version that can't come over the air. Closing it hides it here until the next one; Settings keeps it. */
+function NewVersion() {
+  const apk = useNewApk();
+  const skipped = skippedStore.use();
+  if (!apk || skipped === undefined || skipped === apk.version) return null;
+  return (
+    <Card style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flex: 1 }}>
+        <Press onPress={() => openApk(apk)}><Row first lines={2} icon={<Download size={20} color={color.accent} />} title={`Elsewhere ${apk.version} is out`} detail="Tap to download, then open the file" /></Press>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={() => void skippedStore.save(apk.version)} android_ripple={{ color: "#14664c22" }} style={{ width: 52, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}><X size={18} color={color.textSoft} /></Pressable>
+    </Card>
   );
 }
 

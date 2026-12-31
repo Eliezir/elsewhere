@@ -19,7 +19,7 @@ export function Projects() {
   const projects = phase.kind === "ready" ? phase.projects : [];
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-labelledby="running-projects-title">
+    <section data-tour="projects" className="flex min-w-0 flex-col gap-3" aria-labelledby="running-projects-title">
       <div className="flex items-center justify-between gap-3">
         <h2 id="running-projects-title" className="home-heading">Running projects</h2>
         <div className="flex items-center gap-2">

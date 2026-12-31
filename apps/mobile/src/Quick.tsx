@@ -5,12 +5,17 @@ import { Lightbulb, PowerOff } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { otherLights, readLights, shutDownWhenFinished } from "./check";
+import { hiddenStore } from "./pair";
+import { shows } from "./state";
 import { color, font } from "./theme";
 import { Text } from "./ui";
 import { finishes, LIGHTS, waitsText } from "./words";
 
 /** What's worth one tap: the lights, and shutting down once the work is done. An older server on the PC shows neither. */
-export function Quick({ pair, status: { can, idle }, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
+export function Quick({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
+  const { idle } = status;
+  const hidden = hiddenStore.use() ?? [];
+  const can = (["lights", "finish"] as const).filter((part) => status.can.includes(part) && shows(part, hidden, idle));
   if (!can.includes("lights") && !can.includes("finish")) return null;
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>

@@ -1,10 +1,11 @@
+import { ALL_FEATURES, AppPrefsSchema } from "@vmc/shared";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { isPackaged: false, setLoginItemSettings: vi.fn() } }));
 
 const { hidesFromDock, keepsRunningInBackground } = await import("./prefs");
 
-const NOTIFY = { notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80 };
+const NOTIFY = { notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES };
 
 describe("keepsRunningInBackground", () => {
   it("only hides the app when there is a menu bar icon to get back in through", () => {
@@ -12,6 +13,12 @@ describe("keepsRunningInBackground", () => {
     expect(keepsRunningInBackground({ startAtLogin: false, runInBackground: true, showInMenuBar: false, hideFromDock: false, ...NOTIFY })).toBe(false);
     expect(keepsRunningInBackground({ startAtLogin: false, runInBackground: false, showInMenuBar: true, hideFromDock: false, ...NOTIFY })).toBe(false);
   });
+});
+
+it("keeps every feature on for settings saved before features could be turned off", () => {
+  const saved = { startAtLogin: false, runInBackground: true, showInMenuBar: true };
+  expect(AppPrefsSchema.parse(saved).features).toEqual(ALL_FEATURES);
+  expect(AppPrefsSchema.parse({ ...saved, features: { lights: false } }).features).toEqual({ ...ALL_FEATURES, lights: false });
 });
 
 describe("hidesFromDock", () => {

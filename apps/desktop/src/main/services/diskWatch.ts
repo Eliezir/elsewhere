@@ -2,6 +2,7 @@ import { createCleanupRoutines, routinesFile } from "./cleanupRoutines";
 import { getForwardConfig } from "./forwardLoop";
 import { notifier, sendCleanupNotification } from "./notifications";
 import { usedPercentFromDf } from "./notifier";
+import { getPrefs } from "./prefs";
 import { cleanSpace, scanSpace } from "./space";
 import { weeklyCleanup } from "./weeklyCleanup";
 import { runLocal, runSsh } from "./ssh";
@@ -43,6 +44,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function startDiskWatch(): void {
   if (timer !== null) return;
   const tick = () => {
+    // Routines keep their settings and wait until Cleanup is back.
+    if (!getPrefs().features.cleanup) return;
     void checkOnce().catch(() => undefined);
     void weeklyCleanup.tick().catch(() => undefined);
     void cleanupRoutines.tick().catch(() => undefined);

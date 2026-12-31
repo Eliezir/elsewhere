@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { Check, ChevronLeft } from "lucide-react-native";
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
 import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,11 +122,11 @@ export const Tick = ({ on }: { on: boolean }) => (
 );
 
 /** The dark panel at the bottom: what you can do now. */
-export function Dock({ scene, children }: { scene: Scene; children: ReactNode }) {
+export function Dock({ scene, spot, children }: { scene: Scene; /** For the tour, which points at the panel. */ spot?: RefObject<ComponentRef<typeof View> | null>; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 10) + 8 }}>
-      <View style={[styles.dock, { backgroundColor: scenes[scene].dock }]}>{children}</View>
+      <View ref={spot} collapsable={false} style={[styles.dock, { backgroundColor: scenes[scene].dock }]}>{children}</View>
     </View>
   );
 }

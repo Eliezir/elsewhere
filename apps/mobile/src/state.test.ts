@@ -1,6 +1,6 @@
 import type { PhoneStatus } from "@vmc/shared/phone";
 import { expect, it } from "vitest";
-import { EMPTY, leavesAt, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
+import { EMPTY, hiddenFrom, leavesAt, PARTS, shows, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
 
 const now = 1_800_000_000_000;
 const status: PhoneStatus = {
@@ -140,4 +140,19 @@ it("counts agents and lists each project once, worktrees included", () => {
     .toMatchObject({ agents: 4, projects: [{ name: "atlas", icon: "a".repeat(16) }, { name: "notes", icon: null }], quietSince: null });
   expect(remember(EMPTY, reply([{ ...agent, project: "a", idleSeconds: 900, working: 0 }, { ...agent, project: "b", idleSeconds: 700, working: 0 }]), now)).toMatchObject({ agents: 0, projects: [], quietSince: now - 700_000 });
   expect(remember(EMPTY, reply([]), now).quietSince).toBeNull();
+});
+
+it("remembers what is hidden, and ignores what it doesn't know", () => {
+  expect(hiddenFrom(JSON.stringify(["space", "agents", "old"]))).toEqual(["space", "agents"]);
+  expect(hiddenFrom("{}")).toEqual([]);
+});
+
+it("shows a hidden part while it's about to turn the PC off", () => {
+  const off = { state: "off", action: null, idleMinutes: null, secondsLeft: null } as const;
+  const set = { state: "watching", action: "shutdown", idleMinutes: 10, secondsLeft: null } as const;
+  const seen = (idle: Parameters<typeof shows>[2]) => PARTS.filter((part) => shows(part, PARTS, idle));
+  expect(seen(off)).toEqual([]);
+  expect(seen({ ...set, once: true })).toEqual(["finish"]);
+  expect(seen(set)).toEqual(["idle"]);
+  expect(PARTS.every((part) => shows(part, [], off))).toBe(true);
 });

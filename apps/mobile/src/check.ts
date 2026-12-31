@@ -1,8 +1,8 @@
 import { FINISH_MINUTES, isTailscaleHost, type PhoneLights, type PhonePair, type PhonePowerResult, type PhoneStatus } from "@vmc/shared/phone";
 import { cancelPower, getStatus, lights, PcError, power, stayOn, whenIdle } from "./api";
 import { ownAddress, readNet } from "./net";
-import { memoryStore, pairStore, wakeStore } from "./pair";
-import { remember, stateOf, type Action, type Memory, type Net, type Reply, type State } from "./state";
+import { hiddenStore, memoryStore, pairStore, wakeStore } from "./pair";
+import { remember, stateOf, type Action, type Memory, type Net, type Part, type Reply, type State } from "./state";
 import { triggerWake } from "@vmc/shared/voice-monkey";
 import { LIGHTS } from "./words";
 
@@ -73,9 +73,17 @@ export async function shutDownWhenFinished(on: boolean): Promise<Checked | null>
 /** Without an action it only looks. Remembers whether they can be switched, for the widget and the notification. */
 export async function readLights(action?: "off" | "restore"): Promise<PhoneLights> {
   const now = await lights(await paired(), action);
-  const ready = now.state === "ready";
+  const ready = now.state === "ready" && !(await hiddenStore.load()).includes("lights");
   if ((await memoryStore.load()).lights !== ready) await memoryStore.update((memory) => ({ ...memory, lights: ready }));
   return now;
+}
+
+/** Shows or hides a part of the app. Hidden lights also leave the notification and the widget; the home screen brings them back. */
+export async function showPart(part: Part, shown: boolean): Promise<void> {
+  await hiddenStore.update((hidden) => [...hidden.filter((other) => other !== part), ...(shown ? [] : [part])]);
+  if (part !== "lights" || shown) return;
+  await memoryStore.update((memory) => ({ ...memory, lights: false }));
+  await check();
 }
 
 /** Off when they're on, or when nobody knows. */

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { DevPreviewCandidate } from "@vmc/shared";
 import type { RgbAction } from "@vmc/shared/rgb";
-import { ChevronDown, ChevronRight, ExternalLink, HardDrive, Keyboard, Lightbulb, LoaderCircle, Power, RefreshCw, Settings2 } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleArrowUp, ExternalLink, HardDrive, Keyboard, Lightbulb, LoaderCircle, Power, RefreshCw, Settings2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { Meter } from "@/components/charts";
@@ -16,11 +16,11 @@ import { SwapText } from "@/components/projects/motion";
 import { CLIENT_KEY, lightsOutcome, useRemoteStatus, useSelectedPc } from "@/components/RgbRemoteCards";
 import { ResultLine, SkeletonBar, useAction } from "@/components/ui";
 import { Collapse } from "@/components/ui/Collapse";
-import { useLanMouse, useLinkStatus, useShutdownStatus, useVmSnapshot } from "@/data/hooks";
+import { useLanMouse, useLinkStatus, useNewVersion, useShutdownStatus, useVmSnapshot } from "@/data/hooks";
 import { connectionLabel, connectionState } from "@/lib/connection";
 import { formatDiskGb } from "@/lib/format";
 import { activeOf, hostKind } from "@/lib/hosts";
-import type { NavId } from "@/lib/nav";
+import type { Destination } from "@/lib/nav";
 import { projectIdentity } from "@/lib/preview";
 import { useSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ import mark from "@/assets/retro.png";
 const SHARE_MINUTES = 15;
 const MAX_PROJECTS = 4;
 
-const open = (section: NavId) => void window.api.openMainWindow(section);
+const open = (section: Destination) => void window.api.openMainWindow(section);
 
 /** Keeps the window as tall as its content. */
 function useFittedWindow() {
@@ -142,7 +142,7 @@ function LightsRow({ profileKey }: { profileKey: string }) {
 }
 
 /** What the PC will do by itself, and the controls to do it now. */
-function PowerRow({ name, host, user }: { name: string; host: string; user: string }) {
+function PowerRow({ name, host, user, gaming }: { name: string; host: string; user: string; gaming: boolean }) {
   const client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const watcher = useShutdownStatus(host, user).data;
@@ -176,7 +176,7 @@ function PowerRow({ name, host, user }: { name: string; host: string; user: stri
       <Collapse open={expanded}>
         <div className="flex flex-col gap-3.5 px-3 pb-3 pt-1 text-[13px]">
           <PowerControls compact />
-          <PopoverGamingMode />
+          {gaming && <PopoverGamingMode />}
         </div>
       </Collapse>
     </div>
@@ -185,6 +185,8 @@ function PowerRow({ name, host, user }: { name: string; host: string; user: stri
 
 export function PopoverView() {
   const [settings] = useSettings();
+  const { features } = settings;
+  const next = useNewVersion();
   const profile = activeOf(settings);
   const name = profile.name || "Your PC";
   const link = useLinkStatus();
@@ -221,21 +223,21 @@ export function PopoverView() {
         <button type="button" className="tray-icon ui-pressable" aria-label="Settings" title="Settings" onClick={() => open("settings")}><Settings2 size={16} aria-hidden /></button>
       </header>
       <div className="tray-body">
-        {online && pc && <Previews model={model} />}
+        {online && pc && features.devPreview && <Previews model={model} />}
         {online && (
           <section aria-label="Controls" className="tray-group">
-            {pc && mac && <KeyboardRow name={name} />}
-            {mac && profileKey && <LightsRow key={profileKey} profileKey={profileKey} />}
+            {pc && mac && features.keyboard && <KeyboardRow name={name} />}
+            {mac && profileKey && features.lights && <LightsRow key={profileKey} profileKey={profileKey} />}
             {pc && <FinishShutdown tray host={profile.host} user={profile.user} name={name} />}
-            {pc && <PowerRow name={name} host={profile.host} user={profile.user} />}
-            <button type="button" className="tray-row" onClick={() => open("storage")}>
+            {pc && <PowerRow name={name} host={profile.host} user={profile.user} gaming={features.gaming} />}
+            {features.cleanup && <button type="button" className="tray-row" onClick={() => open("storage")}>
               <HardDrive size={17} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-semibold leading-snug">{disk ? `${formatDiskGb(disk.diskTotalGb - disk.diskUsedGb)} free${pc ? " in WSL" : ""}` : snapshot.isPending ? "Reading the disk…" : "Disk reading unavailable"}</span>
                 {disk && <span className="mt-1.5 block"><Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="var(--accent)" track="var(--inset)" height={5} /></span>}
               </span>
               <span className="text-[11.5px] text-[var(--text-secondary)]">Clean up</span><ChevronRight size={14} aria-hidden />
-            </button>
+            </button>}
           </section>
         )}
         {state === "checking" && <div className="flex flex-col gap-2.5 px-1 py-2" aria-hidden><SkeletonBar width="60%" height={12} /><SkeletonBar width="42%" height={10} /></div>}
@@ -248,6 +250,12 @@ export function PopoverView() {
           </div>
         )}
         <Problem action={refresh} />
+        {next && (
+          <button type="button" className="tray-row rounded-[14px] bg-[var(--status-positive-fill)]!" onClick={() => open("update")}>
+            <CircleArrowUp size={17} aria-hidden />
+            <RowText title={`Elsewhere ${next.version} is out`} detail="See how to update" /><ChevronRight size={14} aria-hidden />
+          </button>
+        )}
       </div>
       <footer><Button className="w-full" variant="outline" onClick={() => open("overview")}>Open Elsewhere</Button></footer>
     </main></div>

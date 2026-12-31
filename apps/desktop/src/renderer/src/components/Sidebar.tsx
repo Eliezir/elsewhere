@@ -1,11 +1,11 @@
-import { HardDrive, House, PanelsTopLeft, Settings2 } from "lucide-react";
+import { CircleArrowUp, HardDrive, House, PanelsTopLeft, Settings2 } from "lucide-react";
 import { AnimatedSidebar, AnimatedSidebarMenuButton, useAnimatedSidebar } from "./motion/animated-sidebar";
-import { NAV_ITEMS, type NavId } from "@/lib/nav";
+import { visibleNav, type NavId } from "@/lib/nav";
 import { useNavigate } from "@/lib/nav-context";
 import { activeOf } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
 import { clockTime, connectionLabel, connectionLabels, connectionState } from "@/lib/connection";
-import { useLinkStatus } from "@/data/hooks";
+import { useLinkStatus, useNewVersion } from "@/data/hooks";
 
 const icons = { overview: House, devPreview: PanelsTopLeft, storage: HardDrive, settings: Settings2 };
 
@@ -17,18 +17,23 @@ export function Sidebar({ active }: { active: NavId }) {
   const link = useLinkStatus();
   const state = connectionState(host, link);
   const label = connectionLabel(state, link);
+  const next = useNewVersion();
   // The rail is narrow: the time goes on the second line.
   const since = state === "asleep" && link.sleep?.at != null ? ` · since ${clockTime(link.sleep.at)}` : "";
   return <AnimatedSidebar panelClassName="app-rail" ariaLabel="Workspace">
     {open && <small>Workspace</small>}
     <nav aria-label="Sections">
-      {NAV_ITEMS.map(item => {
+      {visibleNav(settings.features).map(item => {
         const Icon = icons[item.id];
-        return <AnimatedSidebarMenuButton key={item.id} isActive={item.id === active}
-          icon={<Icon size={19} />} onSelect={() => go(item.id)}>{item.label}</AnimatedSidebarMenuButton>;
+        return <div key={item.id} className="min-w-0" data-tour={item.id === "settings" ? "settings" : undefined}><AnimatedSidebarMenuButton isActive={item.id === active}
+          icon={<Icon size={19} />} onSelect={() => go(item.id)}>{item.label}</AnimatedSidebarMenuButton></div>;
       })}
     </nav>
-    <button className="rail-status" onClick={() => go("settings")} title={label} aria-label={label}>
+    {next && <button className="rail-update ui-pressable" onClick={() => go("update")} title={`Update to ${next.version}`} aria-label={`Update to ${next.version}`}>
+      <CircleArrowUp size={19} aria-hidden />
+      {open && <span className="truncate">Update to {next.version}</span>}
+    </button>}
+    <button data-tour="connection" className="rail-status" onClick={() => go("settings")} title={label} aria-label={label}>
       <span className={"dot " + state} />
       {open && <span className="truncate">{since ? connectionLabels[state] : label}<small className="block truncate">{state === "empty" ? "Open settings" : host.name + since}</small></span>}
     </button>

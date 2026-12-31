@@ -1,6 +1,8 @@
 import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
-import { AppState } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { AppState, Linking } from "react-native";
+import { newestApk, RELEASES, type Apk } from "./release";
 import { memoryStore } from "./pair";
 import { clock } from "./words";
 
@@ -62,3 +64,25 @@ export function useVersion(): { title: string; detail: string; press: () => void
     },
   };
 }
+
+const LOOK_EVERY_MS = 6 * 60 * 60_000;
+
+/** A newer app that has to be installed, because it changes more than an update over the air can. */
+export function useNewApk(): Apk | null {
+  const current = Updates.runtimeVersion;
+  const { data } = useQuery({
+    queryKey: ["new-apk", current],
+    enabled: Boolean(current),
+    staleTime: LOOK_EVERY_MS,
+    gcTime: Infinity,
+    queryFn: async () => {
+      const response = await fetch(RELEASES, { headers: { accept: "application/vnd.github+json" } });
+      if (!response.ok) throw new Error("GitHub didn't answer.");
+      return newestApk(await response.json(), current ?? "");
+    },
+  });
+  return data ?? null;
+}
+
+/** The browser downloads it, and Android installs it over this one. */
+export const openApk = ({ url }: Apk) => void Linking.openURL(url).catch(() => {});

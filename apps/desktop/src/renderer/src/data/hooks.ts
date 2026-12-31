@@ -129,10 +129,11 @@ export function useHostAppStatus(host: string, user: string) {
   });
 }
 
-export function useLanMouse() {
+export function useLanMouse(enabled = true) {
   return useQuery({
     queryKey: ["lan-mouse"],
     queryFn: () => window.api.controlLanMouse({ action: "status" }),
+    enabled,
     refetchInterval: 4000,
     staleTime: 2000,
     retry: false,
@@ -175,4 +176,13 @@ export function useLinkStatus(): LinkStatus {
     };
   }, []);
   return selectedLink(activeOf(settings), status);
+}
+
+/** A release newer than this app, once the check in the background found one. */
+export function useNewVersion() {
+  return useQuery({ queryKey: ["new-version"], queryFn: () => window.api.getNewVersion(), refetchInterval: 60_000 }).data ?? null;
+}
+
+export function useAppVersion() {
+  return useQuery({ queryKey: ["app-version"], queryFn: () => window.api.getAppVersion(), staleTime: Infinity }).data;
 }

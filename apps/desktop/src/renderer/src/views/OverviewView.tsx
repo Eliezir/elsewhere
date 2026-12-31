@@ -19,6 +19,7 @@ import { RgbCard } from "@/components/RgbCard";
 import { LanMouseQuick } from "@/components/LanMouseQuick";
 import { ConnectionAccordion } from "@/components/ConnectionAccordion";
 import { AreaChart, Meter } from "@/components/charts";
+import { cn } from "@/lib/utils";
 import { SwapText } from "@/components/projects/motion";
 import { useOverviewModel } from "./overview/model";
 import { Panel, ShortcutTile, StatusTile } from "./overview/parts";
@@ -60,6 +61,7 @@ function ConnectionPanel() {
 
 export function OverviewView() {
   const [settings] = useSettings();
+  const { features } = settings;
   const host = activeOf(settings);
   const link = useLinkStatus();
   const state = connectionState(host, link);
@@ -79,9 +81,9 @@ export function OverviewView() {
   const review = useQuery({
     queryKey: ["weekly-cleanup-review", target.host, target.user],
     queryFn: () => window.api.getWeeklyCleanupReview({ target }),
-    enabled: pc && state !== "empty", retry: false, refetchInterval: 60_000,
+    enabled: features.cleanup && pc && state !== "empty", retry: false, refetchInterval: 60_000,
   });
-  const lanMouse = useLanMouse();
+  const lanMouse = useLanMouse(features.keyboard);
   const candidates = review.data?.caches.filter((c) => c.state === "measured" && c.bytes > 0).length;
 
   // Gaming mode can finish after its panel is closed: report the outcome in a toast.
@@ -112,9 +114,9 @@ export function OverviewView() {
 
   return (
     <div className="page-scroll home">
-      <div className="home-first">
-        <Projects />
-        <section className="cleanup-card" aria-labelledby="home-cleanup-title">
+      {(features.devPreview || features.cleanup) && <div className={cn("home-first", !(features.devPreview && features.cleanup) && "home-first-alone")}>
+        {features.devPreview && <Projects />}
+        {features.cleanup && <section data-tour="cleanup" className="cleanup-card" aria-labelledby="home-cleanup-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="home-cleanup-title" className="home-heading !text-white">Cleanup</h2>
             <HardDrive size={20} aria-hidden className="text-[#b8d4c7]" />
@@ -153,10 +155,10 @@ export function OverviewView() {
           <button type="button" className="cleanup-cta ui-pressable" onClick={() => go("storage")}>
             Review space <ArrowUpRight size={15} aria-hidden />
           </button>
-        </section>
-      </div>
+        </section>}
+      </div>}
 
-      <div className="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
+      <div className={cn("grid gap-3 max-[760px]:grid-cols-1", features.cleanup ? "grid-cols-3" : "grid-cols-2")}>
         <StatusTile
           icon={state === "asleep" ? <Moon aria-hidden /> : <ShieldCheck aria-hidden />}
           label="SSH connection"
@@ -166,7 +168,7 @@ export function OverviewView() {
           title={state === "empty" ? "Open Settings" : state === "asleep" ? "Wake options" : "Connection details"}
           onClick={() => (state === "empty" ? go("settings") : setPanel(state === "asleep" ? "Power" : "Connection"))}
         />
-        <StatusTile
+        {features.cleanup && <StatusTile
           icon={<HardDrive aria-hidden />}
           label={pc ? "WSL disk" : "Disk"}
           value={disk ? `${formatDiskGb(disk.diskTotalGb - disk.diskUsedGb)} free` : online ? "No reading" : "—"}
@@ -174,8 +176,8 @@ export function OverviewView() {
           loading={diskLoading || state === "checking"}
           title="Open Cleanup"
           onClick={() => go("storage")}
-        />
-        {pc ? (
+        />}
+        {pc && features.gaming ? (
           <StatusTile
             icon={<Monitor aria-hidden />}
             label="PC mode"
@@ -183,6 +185,7 @@ export function OverviewView() {
             detail={gaming ? "SSH is off until the PC restarts" : stopping ? "The PC goes offline shortly" : state === "asleep" ? "Wake it to change the mode" : "Gaming mode frees memory"}
             loading={state === "checking"}
             title="PC mode"
+            tour="gaming"
             onClick={() => setPanel("PC mode")}
           />
         ) : (
@@ -204,11 +207,11 @@ export function OverviewView() {
           {vm && <small className="text-xs text-[var(--text-secondary)]">Updated {lastReading(snapshot.dataUpdatedAt)}</small>}
         </div>
         {pc ? (
-          <div className="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
-            <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" onClick={() => setPanel("Power")} />
-            <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tone="amber" onClick={() => setPanel("OpenRGB")} />
-            <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tone="blue" onClick={() => setPanel("Lan Mouse")} />
-            <div className="col-span-full"><FinishShutdown host={host.host} user={host.user} name={host.name || "the PC"} /></div>
+          <div className={cn("grid gap-3 max-[760px]:grid-cols-1", ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Number(features.lights) + Number(features.keyboard)])}>
+            <ShortcutTile icon={<Power />} name="Power" hint="Sleep, restart, wake" tour="power" onClick={() => setPanel("Power")} />
+            {features.lights && <ShortcutTile icon={<Rainbow />} name="RGB" hint="OpenRGB profiles" tour="lights" tone="amber" onClick={() => setPanel("OpenRGB")} />}
+            {features.keyboard && <ShortcutTile icon={<Mouse />} name="Lan Mouse" hint={lanHint} tour="keyboard" tone="blue" onClick={() => setPanel("Lan Mouse")} />}
+            <div className="col-span-full" data-tour="finish"><FinishShutdown host={host.host} user={host.user} name={host.name || "the PC"} /></div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-[var(--hairline)] px-4 py-3">

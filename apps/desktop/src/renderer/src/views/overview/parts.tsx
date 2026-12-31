@@ -54,7 +54,7 @@ export function Panel({ title, description, open, onClose, children }: {
 }
 
 /** Figma 01 status tile: small label with icon, a value that cross-fades, one muted line. */
-export function StatusTile({ icon, label, value, detail, loading, onClick, title }: {
+export function StatusTile({ icon, label, value, detail, loading, onClick, title, tour }: {
   icon: ReactNode;
   label: string;
   value: string;
@@ -63,10 +63,13 @@ export function StatusTile({ icon, label, value, detail, loading, onClick, title
   onClick: () => void;
   /** Tooltip / accessible hint for where the tile goes. */
   title: string;
+  /** Its name in the guided tour. */
+  tour?: string;
 }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       title={title}
       className={cn(ROW_CLASS, "ui-pressable group flex min-w-0 flex-col items-start gap-1 px-4 py-3.5 text-left")}
@@ -93,12 +96,14 @@ export function StatusTile({ icon, label, value, detail, loading, onClick, title
 }
 
 /** Figma 01 shortcut: icon square, name, one-line hint, chevron. Opens the full controls. */
-export function ShortcutTile({ icon, name, hint, onClick, tone = "green" }: {
+export function ShortcutTile({ icon, name, hint, onClick, tour, tone = "green" }: {
   icon: ReactNode;
   name: string;
   hint: string;
   onClick: () => void;
   tone?: "green" | "amber" | "blue";
+  /** Its name in the guided tour. */
+  tour?: string;
 }) {
   const square = {
     green: "bg-[var(--status-positive-fill)] text-[var(--accent)]",
@@ -108,6 +113,7 @@ export function ShortcutTile({ icon, name, hint, onClick, tone = "green" }: {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       className={cn(ROW_CLASS, "ui-pressable group grid min-h-[76px] min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left")}
     >

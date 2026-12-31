@@ -100,7 +100,13 @@ export const IPC = {
 
 export type NotificationTestResult = "shown" | "failed" | "unsupported" | "unconfirmed";
 
-export interface NewVersion { version: string; url: string }
+export interface NewVersion {
+  version: string;
+  /** Its page on GitHub. */
+  url: string;
+  /** The installer for this computer, once the release has it. */
+  download: string | null;
+}
 
 export interface Api {
   platform: string;
@@ -189,8 +195,8 @@ export interface Api {
   getAppVersion(): Promise<string>;
   /** A release newer than this app, once a check found one. */
   getNewVersion(): Promise<NewVersion | null>;
-  /** Its page on GitHub, in the browser. */
-  openNewVersion(): Promise<void>;
+  /** Starts the download in the browser, or opens the page on GitHub. */
+  openNewVersion(what: "download" | "page"): Promise<void>;
   /** Fits the menu bar window to its content. */
   setPopoverHeight(height: number): Promise<void>;
   onNavigate(listener: (section: string) => void): () => void;
