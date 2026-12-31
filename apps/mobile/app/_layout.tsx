@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { startBackground } from "../src/background";
 import { openedApp } from "../src/tailscale";
-import { memoryStore, notifyStore, pairStore, wakeStore } from "../src/pair";
+import { hiddenStore, memoryStore, notifyStore, pairStore, skippedStore, wakeStore } from "../src/pair";
 import { color } from "../src/theme";
 import { useAppUpdates } from "../src/updates";
 
@@ -22,7 +22,7 @@ export default function Layout() {
   const ready = (fonts || fontError !== null) && pair !== undefined;
 
   useEffect(() => {
-    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load()]);
+    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load(), hiddenStore.load(), skippedStore.load()]);
     void startBackground();
   }, []);
   useEffect(() => {

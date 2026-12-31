@@ -137,15 +137,29 @@ button:enabled, select { cursor: pointer; }
 .app-rail nav button:hover { background:#205043; }
 .app-rail nav button[aria-current] { color:var(--forest); }
 .rail-status { display:flex; align-items:center; gap:10px; margin-top:auto; text-align:left; padding:14px; background:#0b2b24; border-radius:12px; font-weight:650; }
+.rail-update { display:flex; align-items:center; gap:10px; margin-top:auto; min-height:46px; padding:0 14px; text-align:left; color:var(--forest); background:#aae9ba; border-radius:12px; font-weight:700; }
+.rail-update:hover { background:#c3f2cf; }
+.rail-update + .rail-status { margin-top:-14px; }
+[data-state=collapsed] .rail-update { justify-content:center; padding:0; }
 .rail-signature { font:16px Caprasimo,serif; margin-left:12px; }
 [data-state=collapsed] > .app-rail { padding:26px 11px; }
 [data-state=collapsed] .rail-status { justify-content:center; }
+.welcome-rail { display:flex; flex-direction:column; width:218px; flex:none; padding:28px 16px 14px; color:#b8d4c7; }
+.welcome-rail ol { display:grid; gap:6px; }
+.welcome-rail li { display:flex; align-items:center; gap:12px; height:48px; padding:0 14px; border-radius:10px; font-size:15px; font-weight:650; }
+.welcome-rail li > span { display:grid; place-items:center; width:26px; height:26px; border-radius:50%; background:#205043; color:#fffefa; font-size:13px; font-weight:700; }
+.welcome-rail li[aria-current] { color:#fffefa; background:#205043; }
+.welcome-rail li[aria-current] > span { background:#aae9ba; color:var(--forest); }
+.welcome-rail li[data-done] { color:#fffefa; }
+.welcome-rail .rail-signature { margin-top:auto; }
+.welcome-title { font:30px/1.15 Caprasimo,Georgia,serif; color:var(--forest); }
 .inset-content { background:var(--color-background); border-radius:22px; overflow:hidden; flex:1; min-width:0; position:relative; }
 /* Pages overlap while one leaves and the next arrives. */
 .page-motion { position:absolute; inset:0; }
 /* Positioned, so absolute children (screen-reader labels) scroll with the page instead of stretching the window. */
 .inset-content > .page-motion > * { position:relative; }
 .inset-content > .page-motion > .h-full { padding:22px; }
+.inset-content > .page-motion > .welcome-page { padding:0; }
 .inset-content [role=switch]:not([data-checked]) { background:#697f76; }
 .inset-content [role=switch][data-checked] { box-shadow:none; }
 .inset-content [role=radiogroup] { flex-wrap:wrap; }
@@ -286,6 +300,8 @@ button.tray-row:hover { background:var(--state-subtle-hover); }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 10px;
   background: #fffefa; color: var(--forest); font-weight: 700; font-size: 13px;
 }
+.home-first.home-first-alone { grid-template-columns:minmax(0,1fr); }
+.home-first-alone .cleanup-cta { align-self:flex-start; padding:0 22px; }
 .cleanup-card .cleanup-cta:hover { background: var(--glow); }
 .storage-hero { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 18px; background: var(--forest); color: white; }
 .storage-hero strong { font: 26px/1.15 Caprasimo,Georgia,serif; }

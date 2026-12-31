@@ -17,6 +17,7 @@ import { createRgbRemoteClient, finishRgbBeforeQuit, scopeRgbRemoteClient } from
 import { createRgbPairStore, createRgbRelayStore } from "./rgbPairingStore";
 import { requestRgbOverSsh, sshRoute } from "./rgbSshRoute";
 import { getForwardConfig, onForwardProfileChange } from "./forwardLoop";
+import { getPrefs, onPrefsChange } from "./prefs";
 
 const REASONS: Record<RgbEligibility | "already-requested" | "request-failed" | "no-mac" | "no-setup", string> = {
   disabled: "Lights off when away is turned off.",
@@ -37,6 +38,8 @@ const KEY_RETRY_MS = 60_000;
 const PORT_BUSY = "The local relay port is unavailable.";
 type Control = ReturnType<typeof createNativeOpenRgbControl>;
 type Store = ReturnType<typeof createPcModeSelectionStore>;
+/** Lights turned off under Features: nothing here touches them, not even for the Mac or the phone. */
+const wanted = () => getPrefs().features.lights;
 
 function localIdleSeconds(): number | null {
   try {
@@ -96,16 +99,17 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   }
   const relay = createRgbRelay(async (action, allowed) => {
     await refreshMode();
-    if (cachedMode !== "work" || !allowed()) return { status: "cancelled", state: rgb.get() };
+    if (!wanted() || cachedMode !== "work" || !allowed()) return { status: "cancelled", state: rgb.get() };
     holdManual();
     const modeAt = modeGeneration;
     return rgb.apply(action, () => allowed() && cachedMode === "work" && modeAt === modeGeneration);
   }, undefined, () => rgb.get().lastRequest);
+  const enabled = () => settings.enabled && wanted();
   const manualOverride = () => overrideGeneration !== null && overrideGeneration === detector.read().awayGeneration;
   function observe(): RgbObservation {
     const { home, awayGeneration } = detector.read();
     return {
-      enabled: settings.enabled, manualOverride: manualOverride(), mode: cachedMode, modeGeneration,
+      enabled: enabled(), manualOverride: manualOverride(), mode: cachedMode, modeGeneration,
       remote: relay.session.presence(), home, awayGeneration, localIdleSeconds: localIdleSeconds(),
     };
   }
@@ -130,7 +134,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   }
   async function tick(): Promise<void> {
     if (ticking) return;
-    if (!settings.enabled) { reason = REASONS.disabled; return; }
+    if (!enabled()) { reason = REASONS.disabled; return; }
     if (!settings.macName) { reason = REASONS["no-mac"]; return; }
     if (!configured()) { reason = REASONS["no-setup"]; return; }
     ticking = true;
@@ -147,8 +151,8 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
   /** Probing runs whenever a Mac name is saved, so the card can show home/away before automation is on. */
   function schedule(): void {
     const windows = process.platform === "win32";
-    const watch = windows && settings.macName !== "";
-    const act = watch && settings.enabled;
+    const watch = windows && wanted() && settings.macName !== "";
+    const act = watch && enabled();
     if (watch && !probeTimer) {
       probeTimer = setInterval(() => void probe(), MAC_PROBE_MS);
       void probe();
@@ -201,7 +205,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     const allow = () => relay.allowPhone(async () => {
       await refreshMode();
       const { configured: setUp, lastRequest: last } = rgb.get();
-      return { setUp, work: cachedMode === "work", last };
+      return { setUp: setUp && wanted(), work: cachedMode === "work", last };
     });
     const publish = createKeyPublisher({ running: wslRunning, shell: wslShell });
     let key: string | null = null;
@@ -268,6 +272,7 @@ export function registerNativeRgbRelay(rgb: Control, pcMode: Store, userData: st
     powerMonitor.on("resume", () => { relay.session.invalidate(); modeChanged(); detector.reset(); void probe(); });
     app.on("will-quit", () => { relay.close(); clearInterval(probeTimer); clearInterval(tickTimer); clearInterval(keyTimer); });
     schedule();
+    onPrefsChange(schedule);
     void resumeRelay();
     void allowPhone();
   }

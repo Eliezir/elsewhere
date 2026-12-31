@@ -53,7 +53,7 @@ The Mac and Windows packages are unsigned, so the first start shows a warning. O
 ## Connect your Mac to WSL
 
 1. Connect the Mac and PC to the same [Tailscale](https://tailscale.com) network. From Terminal on the Mac, run `ssh <user>@<host> uname -s` with your SSH user and host. The command should print `Linux`. Verify the host identity and complete any SSH approval before continuing.
-2. Open **Settings → Connection**. Choose **PC**, enter the host address and SSH user, then select **Test connection**. You can add more computers and switch between them in the same place.
+2. Open Elsewhere. The first start asks for the PC's address and Linux user name, then what you want to use: Dev Preview, Cleanup, lights, shared keyboard and gaming mode. What you leave out disappears and doesn't run in the background. Change it in **Settings → Features**, and the computers in **Settings → Connection**.
 3. In a Git checkout in WSL, start the project's Electron Vite development server. For a headless renderer, follow the [opt-in instructions](docs/DEV-PREVIEW.md). Give each project its own IPv4 loopback port.
 4. Open **Dev Preview → Scan WSL** on your Mac. Check the branch and port, then select **Open preview**. Open a second project and edit a renderer file in the first. Only the first window should update.
 
@@ -65,7 +65,7 @@ Each preview uses a separate, temporary browser session through an SSH tunnel. E
 
 ### Check the connection
 
-Click the macOS menu bar icon to open a running project's preview, lend the keyboard and mouse to the PC, switch its lights, use the power controls and see free disk space. If the PC is about to shut down for being idle, **Keep it on** cancels it. The icon changes when the PC doesn't answer or SSH needs approval. Right-click to open a section or quit. **⌘Q** closes the window and leaves Elsewhere in the menu bar; **⌥⌘Q**, or Quit in the Dock, quits it. When a newer version is out you get a notification, and the link is at the bottom of Settings. Switching hosts closes the previous preview windows and clears their connection status.
+Click the macOS menu bar icon to open a running project's preview, lend the keyboard and mouse to the PC, switch its lights, use the power controls and see free disk space. If the PC is about to shut down for being idle, **Keep it on** cancels it. The icon changes when the PC doesn't answer or SSH needs approval. Right-click to open a section or quit. **⌘Q** closes the window and leaves Elsewhere in the menu bar; **⌥⌘Q**, or Quit in the Dock, quits it. When a newer version is out you get a notification, and **Update** shows in the sidebar and in the menu bar panel. It downloads the right file and says how to install it. Switching hosts closes the previous preview windows and clears their connection status.
 
 <p align="center">
   <img src="docs/screenshots/menu.png" width="360" alt="Menu bar window with running projects, keyboard and mouse, lights, shut down when finished, power and disk space">

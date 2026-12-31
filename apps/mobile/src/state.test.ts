@@ -1,6 +1,6 @@
 import type { PhoneStatus } from "@vmc/shared/phone";
 import { expect, it } from "vitest";
-import { EMPTY, leavesAt, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
+import { EMPTY, hiddenFrom, leavesAt, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
 
 const now = 1_800_000_000_000;
 const status: PhoneStatus = {
@@ -140,4 +140,9 @@ it("counts agents and lists each project once, worktrees included", () => {
     .toMatchObject({ agents: 4, projects: [{ name: "atlas", icon: "a".repeat(16) }, { name: "notes", icon: null }], quietSince: null });
   expect(remember(EMPTY, reply([{ ...agent, project: "a", idleSeconds: 900, working: 0 }, { ...agent, project: "b", idleSeconds: 700, working: 0 }]), now)).toMatchObject({ agents: 0, projects: [], quietSince: now - 700_000 });
   expect(remember(EMPTY, reply([]), now).quietSince).toBeNull();
+});
+
+it("remembers what is hidden, and ignores what it doesn't know", () => {
+  expect(hiddenFrom(JSON.stringify(["space", "agents", "old"]))).toEqual(["agents", "space"]);
+  expect(hiddenFrom("{}")).toEqual([]);
 });

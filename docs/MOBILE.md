@@ -16,6 +16,8 @@ Early version. It shows what the PC is doing (free disk, memory, coding agents, 
 
   A chat that waits for your answer doesn't keep the PC on. Windows warns for a minute first, and work that starts in that minute calls it off. The app says what it's waiting for, and the same button takes it back. If the PC sleeps or restarts before that, it's off again. It doesn't notice games, videos or downloads in Windows.
 - **Widget:** one widget for every size. Small, it shows the state and one button. Large, it adds free disk and the agents at work. Its buttons sleep and wake the PC directly; shutting down always asks in the app.
+- **Only what you use:** after pairing, choose whether the app shows agents and projects, lights, and **Free up space**. Settings has the same switches. Hidden lights also leave the notification and the widget. The notification still counts working agents, because shutting down cuts them off.
+- **New versions:** most changes arrive by themselves. When one needs an install, a card on the first screen downloads it. Close the card and it stays away until the next version; Settings still has the download.
 - **Quick settings:** a tile that says what the PC is doing. One tap sleeps or wakes it, or turns Tailscale on. If the PC is busy, the question comes as a notification. A locked phone asks to be unlocked first. Add it from **Settings → Add to the quick settings**.
 
 ## Install it
@@ -91,7 +93,7 @@ The build is signed with the test key that comes with every React Native project
 
 `apksigner sign --ks release.p12 --ks-key-alias elsewhere --out Elsewhere-Android-<version>.apk app-release.apk`
 
-The key isn't in the repository. **Without it, nobody can update the installed apps**, so keep a backup. The certificate's SHA-256 is `a1d5252cf289893d5762177111a69c6159c3692b39faa9303077cae596b4e340`. Attach the APK to the newest desktop release, because the desktop apps look at the newest release for their own updates. The website links to the newest APK it finds.
+The key isn't in the repository. **Without it, nobody can update the installed apps**, so keep a backup. The certificate's SHA-256 is `a1d5252cf289893d5762177111a69c6159c3692b39faa9303077cae596b4e340`. Attach the APK to the newest desktop release, because the desktop apps look at the newest release for their own updates. The website links to the newest APK it finds, and the installed app offers it when its version is higher than its own, so keep the name `Elsewhere-Android-X.Y.Z.apk`.
 
 ## Send an update
 

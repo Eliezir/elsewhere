@@ -134,3 +134,12 @@ export function showsNotification(state: State, memory: Memory, notify: Notify, 
   // Sent from this phone, so the way back belongs in the same place.
   return state === "leaving" || state === "restarting" || state === "off" || state === "asleep" || state === "waking" || state === "not-woken";
 }
+
+/** The parts of the app that can be hidden. Power isn't one of them. */
+export const PARTS = ["agents", "lights", "space"] as const;
+export type Part = (typeof PARTS)[number];
+
+export function hiddenFrom(text: string): Part[] {
+  const saved: unknown = JSON.parse(text);
+  return Array.isArray(saved) ? PARTS.filter((part) => saved.includes(part)) : [];
+}

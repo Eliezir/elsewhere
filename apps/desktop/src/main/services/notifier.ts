@@ -1,6 +1,6 @@
 import type { AppPrefs, LinkStatus, VmPort } from "@vmc/shared";
 
-export type NotifySection = "overview" | "storage" | "settings";
+export type NotifySection = "overview" | "storage" | "settings" | "update";
 
 export interface NotifierDeps {
   show: (title: string, body: string, section: NotifySection) => void;

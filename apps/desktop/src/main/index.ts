@@ -100,7 +100,7 @@ function syncTray(popover: BrowserWindow): void {
   created.on("click", () => togglePopover(popover, created.getBounds()));
   created.on("right-click", () =>
     created.popUpContextMenu(
-      Menu.buildFromTemplate(trayMenu(showMainWindow, () => app.quit())),
+      Menu.buildFromTemplate(trayMenu(getPrefs().features, showMainWindow, () => app.quit())),
     ),
   );
   tray = created;

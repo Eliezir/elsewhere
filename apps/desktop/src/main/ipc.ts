@@ -163,9 +163,9 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.linkRefresh, () => refreshLink());
   ipcMain.handle(IPC.appVersion, () => app.getVersion());
   ipcMain.handle(IPC.newVersion, () => newVersion());
-  ipcMain.handle(IPC.newVersionOpen, async (event) => {
+  ipcMain.handle(IPC.newVersionOpen, async (event, what: unknown) => {
     const found = newVersion();
-    if (found && isTrustedAppMainFrame(event)) await shell.openExternal(found.url);
+    if (found && isTrustedAppMainFrame(event)) await shell.openExternal(what === "download" && found.download ? found.download : found.url);
   });
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));

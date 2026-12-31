@@ -29,7 +29,7 @@ export function useProjectsModel(openSettings: () => void): ProjectsModel {
   const target = { host: host.host.trim(), user: host.user.trim() };
   const state = connectionState(host, useLinkStatus());
   const pc = hostKind(host) === "pc";
-  const available = pc && state === "ok";
+  const available = settings.features.devPreview && pc && state === "ok";
   const key = profileKey(host);
   const query = useQuery({
     queryKey: ["electron-projects", key],

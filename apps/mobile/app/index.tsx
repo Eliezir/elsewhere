@@ -2,9 +2,9 @@ import type { PhonePair, PhoneStatus } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Check, ChevronRight, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
+import { Check, ChevronRight, Download, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { Linking, RefreshControl, ScrollView, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
 import { openChat, tapOf } from "../src/chats";
@@ -13,7 +13,7 @@ import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
 import { native } from "../src/native";
 import { Now } from "../src/Now";
-import { memoryStore, pairStore, wakeStore } from "../src/pair";
+import { hiddenStore, memoryStore, pairStore, skippedStore, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
 import { Quick } from "../src/Quick";
@@ -22,6 +22,7 @@ import { leavesAt, secondsLeft, WAKE_MS, type Action, type Sent, type State } fr
 import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
 import { color, font, sceneOf } from "../src/theme";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
+import { openApk, useNewApk } from "../src/updates";
 import { agentLine, askLine, clock, countdown, duration, finishes, headline, idleText, isWorking, leaving, stayedText } from "../src/words";
 
 export default function Home() {
@@ -141,14 +142,17 @@ function detailOf({ state, memory, status, problem, at }: Checked): string {
 const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed(1)} GB`;
 
 function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus; onChange: () => void }) {
-  const { health, asks } = status;
-  const projects = status.projects ?? [];
+  const { health } = status;
+  const quiet = (hiddenStore.use() ?? []).includes("agents");
+  const asks = quiet ? [] : status.asks;
+  const projects = quiet ? [] : status.projects ?? [];
   // An agent whose question is already at the top isn't listed twice.
-  const agents = status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link)));
+  const agents = quiet ? [] : status.agents.filter(({ chats }) => !chats?.length || !chats.every(({ link }) => asks.some((ask) => ask.link === link)));
   useIcons([...asks, ...agents, ...projects].map(({ icon }) => icon));
-  const nothing = status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : status.agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
+  const nothing = quiet ? null : status.scanning ? "Looking for projects…" : status.projects === null ? "Couldn't look for projects this time." : status.agents.length === 0 ? "No agent in the last hour, and nothing running in WSL." : null;
   return (
     <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <NewVersion />
       {asks.length > 0 && (
         <Card>
           {asks.map((ask, i) => (
@@ -183,6 +187,21 @@ function Live({ pair, status, onChange }: { pair: PhonePair; status: PhoneStatus
         {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
       </Card>}
     </View>
+  );
+}
+
+/** A version that can't come over the air. Closing it hides it here until the next one; Settings keeps it. */
+function NewVersion() {
+  const apk = useNewApk();
+  const skipped = skippedStore.use();
+  if (!apk || skipped === undefined || skipped === apk.version) return null;
+  return (
+    <Card style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flex: 1 }}>
+        <Press onPress={() => openApk(apk)}><Row first lines={2} icon={<Download size={20} color={color.accent} />} title={`Elsewhere ${apk.version} is out`} detail="Tap to download, then open the file" /></Press>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={() => void skippedStore.save(apk.version)} android_ripple={{ color: "#14664c22" }} style={{ width: 52, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}><X size={18} color={color.textSoft} /></Pressable>
+    </Card>
   );
 }
 

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { getStatus } from "../src/api";
 import { EMPTY } from "../src/state";
-import { memoryStore, pairStore } from "../src/pair";
+import { memoryStore, pairStore, welcomedStore } from "../src/pair";
 import { Field } from "../src/Field";
 import { Dock, DockLine, DockText, Headline, Key, Keys, Scenery, TopBar } from "../src/ui";
 
@@ -29,7 +29,8 @@ export default function Pair() {
       await memoryStore.save(EMPTY);
       await pairStore.save(next);
     },
-    onSuccess: () => router.replace("/"),
+    // The first time, it goes on to what this phone should show.
+    onSuccess: async () => router.replace((await welcomedStore.load()) ? "/" : "/setup"),
   });
 
   useEffect(() => {

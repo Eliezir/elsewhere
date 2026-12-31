@@ -1,3 +1,4 @@
+import { ALL_FEATURES, FeaturesSchema, type Features } from "@vmc/shared";
 import { useCallback, useSyncExternalStore } from "react";
 import { syncActive } from "./hosts";
 
@@ -33,6 +34,9 @@ export interface Settings {
   hideFromDock: boolean;
   runInBackground: boolean;
   autoForward: boolean;
+  features: Features;
+  /** The first steps are done, or were never needed. */
+  onboarded: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,6 +60,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hideFromDock: false,
   runInBackground: true,
   autoForward: true,
+  features: ALL_FEATURES,
+  onboarded: false,
 };
 
 export function splitLines(value: string): string[] {
@@ -68,17 +74,24 @@ export function splitLines(value: string): string[] {
 const KEY = "vmc:settings";
 const listeners = new Set<() => void>();
 
-function load(): Settings {
+export function parseSettings(raw: string | null): Settings {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed === "object" && parsed !== null) return { ...DEFAULT_SETTINGS, ...(parsed as Partial<Settings>) };
-    }
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
+    const saved = parsed as Partial<Settings>;
+    const features = FeaturesSchema.safeParse(saved.features);
+    return { ...DEFAULT_SETTINGS, onboarded: true, ...saved, features: features.success ? features.data : ALL_FEATURES };
   } catch {
     return DEFAULT_SETTINGS;
   }
-  return DEFAULT_SETTINGS;
+}
+
+function load(): Settings {
+  try {
+    return parseSettings(localStorage.getItem(KEY));
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
 }
 
 let current = load();

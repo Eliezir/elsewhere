@@ -7,7 +7,7 @@ import { pageSwitch, presence } from "@/lib/motion";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { TopBar } from "@/components/TopBar";
 import { ToastProvider } from "@/components/ui/Toast";
-import { isNavId, NAV_ITEMS, type NavId } from "@/lib/nav";
+import { isNavId, NAV_ITEMS, visibleNav, type Destination, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
 import { useSettings } from "@/lib/settings";
@@ -16,6 +16,8 @@ import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
 import { SettingsView } from "@/views/SettingsView";
 import { StorageView } from "@/views/StorageView";
+import { UpdatePanel } from "@/components/UpdatePanel";
+import { WelcomeView } from "@/views/WelcomeView";
 
 const VIEWS: Record<NavId, ReactNode> = {
   devPreview: <DevPreviewView />,
@@ -28,35 +30,49 @@ const navIndex = (id: NavId) => NAV_ITEMS.findIndex((item) => item.id === id);
 
 function MainWindow() {
   const [{ active, direction }, setPage] = useState<{ active: NavId; direction: number }>({ active: "overview", direction: 1 });
-  const setActive = useCallback((next: NavId) => {
+  const [updating, setUpdating] = useState(false);
+  const [{ features, onboarded }] = useSettings();
+  const setActive = useCallback((to: Destination) => {
+    if (to === "update") return setUpdating(true);
+    // An old notification can still point to a page that is off now.
+    const next = visibleNav(features).some(({ id }) => id === to) ? to : "overview";
     setPage((page) => (page.active === next ? page : { active: next, direction: navIndex(next) > navIndex(page.active) ? 1 : -1 }));
-  }, []);
+  }, [features]);
   const reduce = useReducedMotion();
   const [settings] = useSettings();
   const [wide, setWide] = useState(() => window.innerWidth >= 1000);
 
   useEffect(() => {
     const target = VmTargetSchema.safeParse({ host: settings.host.trim(), user: settings.user.trim() });
-    void window.api.setForwardConfig({ profileId: activeOf(settings).id, target: target.success ? target.data : null, autoForward: settings.autoForward, kind: hostKind(activeOf(settings)), name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
+    void window.api.setForwardConfig({ profileId: activeOf(settings).id, target: target.success ? target.data : null, autoForward: settings.autoForward && settings.features.devPreview, kind: hostKind(activeOf(settings)), name: activeOf(settings).name.trim() || undefined, mac: activeOf(settings).mac.trim() || undefined });
   }, [settings]);
 
   useEffect(() => {
-    void window.api.setAppPrefs({ startAtLogin: settings.startAtLogin, runInBackground: settings.runInBackground, showInMenuBar: settings.showInMenuBar, hideFromDock: settings.hideFromDock, notifyUnreachable: settings.notifyUnreachable, notifyDisk: settings.notifyDisk, notifyPorts: settings.notifyPorts, diskWarn: settings.diskWarn });
-  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn]);
+    void window.api.setAppPrefs({ startAtLogin: settings.startAtLogin, runInBackground: settings.runInBackground, showInMenuBar: settings.showInMenuBar, hideFromDock: settings.hideFromDock, notifyUnreachable: settings.notifyUnreachable, notifyDisk: settings.notifyDisk, notifyPorts: settings.notifyPorts, diskWarn: settings.diskWarn, features: settings.features });
+  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn, settings.features]);
 
   useEffect(
     () =>
       window.api.onNavigate((section) => {
-        if (isNavId(section)) setActive(section);
+        if (isNavId(section) || section === "update") setActive(section);
       }),
     [setActive],
   );
+
+  if (!onboarded) {
+    return (
+      <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}>
+        <TopBar title="Welcome" sidebar={false} />
+        <WelcomeView onDone={() => setActive("overview")} />
+      </AnimatedSidebarProvider>
+    );
+  }
 
   return (
     <NavProvider value={setActive}>
       <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}
         style={{ "--sidebar-width": "218px", "--sidebar-width-icon": "68px" }}>
-        <TopBar active={active} />
+        <TopBar title={NAV_ITEMS[navIndex(active)]?.label ?? ""} />
         <div className="flex min-h-0 flex-1">
           <Sidebar active={active} />
           <main className="inset-content">
@@ -69,6 +85,7 @@ function MainWindow() {
           </main>
         </div>
       </AnimatedSidebarProvider>
+      <UpdatePanel open={updating} onClose={() => setUpdating(false)} />
     </NavProvider>
   );
 }

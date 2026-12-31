@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { EASE_OUT } from "@/lib/motion";
 import type { NotificationTestResult, TailscaleControlResult, VmSnapshot } from "@vmc/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Slider } from "@base-ui/react/slider";
 import {
   AppWindow,
@@ -30,6 +30,7 @@ import { Section, SettingsRow } from "@/components/ui/Section";
 import { SkeletonGroup, SkeletonRow } from "@/components/ui/Skeleton";
 import { useAction } from "@/lib/useAction";
 import { HostSwitcher, OtherMachines } from "@/components/HostSwitcher";
+import { FeatureRows } from "@/components/Features";
 import { HostAppsRow } from "@/components/HostAppsCard";
 import { RgbRelayRow, RgbRemoteRow } from "@/components/RgbRemoteCards";
 import { RgbRow } from "@/components/RgbCard";
@@ -37,7 +38,7 @@ import { PcModeRow } from "@/components/PcModeSelectionCard";
 import { PhoneRow } from "@/components/PhoneRow";
 import { ShutdownRow } from "@/components/ShutdownCard";
 import { VmTerminalButton } from "@/components/TerminalButtons";
-import { useLinkStatus, useVmSnapshot } from "@/data/hooks";
+import { useAppVersion, useLinkStatus, useNewVersion, useVmSnapshot } from "@/data/hooks";
 import { messageFor, type TailscaleAction } from "@/lib/tailscale";
 import { useTailscaleStatus } from "@/lib/queries";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/motion/tabs";
@@ -46,7 +47,7 @@ import { activeOf, hostKind, profilesOf } from "@/lib/hosts";
 import { useNavigate } from "@/lib/nav-context";
 import { DEFAULT_SETTINGS, useSettings } from "@/lib/settings";
 
-const TABS = ["Connection", "PC & Peripherals", "Notifications", "Appearance"] as const;
+const TABS = ["Connection", "Features", "PC & Peripherals", "Notifications", "Appearance"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 /** Let a long row description wrap instead of truncating. */
@@ -323,15 +324,26 @@ function ConnectionTab() {
 // ---------------------------------------------------------------------------------------------
 // PC & peripherals
 
+function FeaturesTab() {
+  const [settings, update] = useSettings();
+  return (
+    <Section title="Features" titleHidden>
+      <p className="mb-1 text-[13px] text-[var(--text-secondary)]">What you turn off disappears from the app and stops running. It keeps its settings for when you turn it on again.</p>
+      <FeatureRows features={settings.features} onChange={(features) => update({ features })} />
+    </Section>
+  );
+}
+
 function PeripheralsTab() {
+  const [{ features }] = useSettings();
   return (
     <Section title="PC & peripherals" titleHidden>
       {window.api.platform === "win32" && <PcModeRow />}
       <ShutdownRow />
-      {window.api.platform === "win32" && <RgbRow />}
-      {window.api.platform === "win32" && <RgbRelayRow />}
-      {window.api.platform === "darwin" && <RgbRemoteRow />}
-      <HostAppsRow />
+      {features.lights && window.api.platform === "win32" && <RgbRow />}
+      {features.lights && window.api.platform === "win32" && <RgbRelayRow />}
+      {features.lights && window.api.platform === "darwin" && <RgbRemoteRow />}
+      {features.keyboard && <HostAppsRow />}
       <PhoneRow />
     </Section>
   );
@@ -351,6 +363,7 @@ const UNSIGNED_MAC_NOTE = " On macOS, unsigned builds may not show native notifi
 
 function NotificationTest() {
   const go = useNavigate();
+  const [{ features: { cleanup } }] = useSettings();
   const macNote = window.api.platform === "darwin" ? UNSIGNED_MAC_NOTE : "";
   const send = useAction(() => window.api.sendTestNotification(), {
     loadingMessage: "Sending the test notification…",
@@ -365,10 +378,10 @@ function NotificationTest() {
     <SettingsRow
       icon={<BellRing />}
       title="Test notification"
-      description={wrap("Saved weekly WSL reviews are available even without a system notification.")}
+      description={wrap(cleanup ? "Saved weekly WSL reviews are available even without a system notification." : "Checks that your system shows them.")}
       control={
         <>
-          <Button size="sm" variant="ghost" onClick={() => go("storage")}>Open Cleanup</Button>
+          {cleanup && <Button size="sm" variant="ghost" onClick={() => go("storage")}>Open Cleanup</Button>}
           <Button size="sm" variant="outline" state={send.buttonState} loadingLabel="Sending…" successLabel="Sent" onClick={() => void send.run()}>
             Send a test notification
           </Button>
@@ -396,6 +409,7 @@ function InlineSlider({ label, value, min, max, onChange }: { label: string; val
 function NotificationsTab() {
   const host = useHostName();
   const [settings, update] = useSettings();
+  const { cleanup, devPreview } = settings.features;
   return (
     <Section title="Notifications" titleHidden>
       <SettingsRow
@@ -404,26 +418,26 @@ function NotificationsTab() {
         description={`When SSH to ${host} stops answering.`}
         control={<SwitchControl label={`${host} unreachable`} checked={settings.notifyUnreachable} onChange={(notifyUnreachable) => update({ notifyUnreachable })} />}
       />
-      <SettingsRow
+      {cleanup && <SettingsRow
         icon={<HardDrive />}
         title="Disk almost full"
         description={wrap("Daily disk warnings and weekly WSL reviews while Elsewhere is running.")}
         control={<SwitchControl label="Disk almost full" checked={settings.notifyDisk} onChange={(notifyDisk) => update({ notifyDisk })} />}
-      />
-      <SettingsRow
+      />}
+      {devPreview && <SettingsRow
         icon={<Cable />}
         title="Port can't be forwarded"
         description="A dev server on the host that this Mac couldn't open"
         control={<SwitchControl label="Port can't be forwarded" checked={settings.notifyPorts} onChange={(notifyPorts) => update({ notifyPorts })} />}
-      />
-      <SettingsRow
+      />}
+      {cleanup && <SettingsRow
         icon={<Gauge />}
         title="Disk warning"
         description={`Alert when this Mac or ${host} is fuller than this.`}
         control={<span className="min-w-10 text-right text-sm font-semibold tabular-nums text-[var(--text-primary)]">{settings.diskWarn}%</span>}
       >
         <InlineSlider label="Disk warning" value={settings.diskWarn} min={50} max={95} onChange={(diskWarn) => update({ diskWarn })} />
-      </SettingsRow>
+      </SettingsRow>}
       <NotificationTest />
     </Section>
   );
@@ -491,12 +505,13 @@ function AppearanceTab() {
 
 /** Under every tab, so nobody has to look for it. A build made outside a release has no version number. */
 function AppVersion() {
-  const { data: version } = useQuery({ queryKey: ["app-version"], queryFn: () => window.api.getAppVersion(), staleTime: Infinity });
-  const { data: next } = useQuery({ queryKey: ["new-version"], queryFn: () => window.api.getNewVersion(), refetchInterval: 60_000 });
+  const version = useAppVersion();
+  const next = useNewVersion();
+  const go = useNavigate();
   return (
     <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-secondary)] select-text">
       {version && (version === "0.0.0" ? "Elsewhere, development build" : `Elsewhere ${version}`)}
-      {next && <> · <button type="button" className="cursor-default underline underline-offset-2 hover:text-[var(--text-primary)]" onClick={() => void window.api.openNewVersion()}>{`Get ${next.version}`}</button></>}
+      {next && <> · <button type="button" className="cursor-default underline underline-offset-2 hover:text-[var(--text-primary)]" onClick={() => go("update")}>{`Update to ${next.version}`}</button></>}
     </p>
   );
 }
@@ -528,6 +543,9 @@ export function SettingsView() {
         </TabsList>
         <TabsContent value="Connection" className="settings-stack">
           <TabSlide direction={direction}><ConnectionTab /></TabSlide>
+        </TabsContent>
+        <TabsContent value="Features" className="settings-stack">
+          <TabSlide direction={direction}><FeaturesTab /></TabSlide>
         </TabsContent>
         <TabsContent value="PC & Peripherals" className="settings-stack">
           <TabSlide direction={direction}><PeripheralsTab /></TabSlide>

@@ -16,7 +16,7 @@ const api: Api = {
   },
   getAppVersion: () => ipcRenderer.invoke(IPC.appVersion),
   getNewVersion: () => ipcRenderer.invoke(IPC.newVersion),
-  openNewVersion: () => ipcRenderer.invoke(IPC.newVersionOpen),
+  openNewVersion: (what) => ipcRenderer.invoke(IPC.newVersionOpen, what),
   setAppPrefs: (input) => ipcRenderer.invoke(IPC.appPrefs, input),
   setForwardConfig: (input) => ipcRenderer.invoke(IPC.forwardConfig, input),
   npmMaintenanceEnabled: () => ipcRenderer.invoke(IPC.npmMaintenanceEnabled),
