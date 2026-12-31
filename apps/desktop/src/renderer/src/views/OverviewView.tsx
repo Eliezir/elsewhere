@@ -119,7 +119,7 @@ export function OverviewView() {
         {features.cleanup && <section data-tour="cleanup" className="cleanup-card" aria-labelledby="home-cleanup-title">
           <div className="flex items-center justify-between gap-3">
             <h2 id="home-cleanup-title" className="home-heading !text-white">Cleanup</h2>
-            <HardDrive size={20} aria-hidden className="text-[#b8d4c7]" />
+            <HardDrive size={20} aria-hidden className="text-[var(--frame-muted)]" />
           </div>
           {diskLoading ? (
             <div className="flex flex-col gap-2.5 py-1" aria-hidden>
@@ -133,7 +133,7 @@ export function OverviewView() {
                 <SwapText value={disk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free" : state === "empty" ? "Local storage" : "Space unknown"} />
               </strong>
               {disk ? <>
-                <Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="#aae9ba" track="#ffffff26" height={8} />
+                <Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="var(--frame-accent)" track="#ffffff26" height={8} />
                 <p><SwapText value={`${formatDiskGb(disk.diskUsedGb)} of ${formatDiskGb(disk.diskTotalGb)} used${pc ? " in WSL" : ""}`} /></p>
               </> : <>
                 <div className="meter-ghost" aria-hidden><span /></div>

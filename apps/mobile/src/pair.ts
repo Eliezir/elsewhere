@@ -1,4 +1,5 @@
 import { pairLink, parsePairLink, type PhonePair } from "@vmc/shared/phone";
+import { firstLook, LookSchema, type Look } from "@vmc/shared/theme";
 import { EMPTY, hiddenFrom, type Memory, type Notify, type Part } from "./state";
 import { createStore } from "./store";
 import { helperLink, parseHelperLink, type HelperPair } from "@vmc/shared/helper";
@@ -15,6 +16,8 @@ export const welcomedStore = createStore<boolean>("elsewhere.welcomed", false, (
 export const skippedStore = createStore<string>("elsewhere.skipped", "", String, String);
 /** Whether opening the app turns Tailscale on. */
 export const autoTailscaleStore = createStore<boolean>("elsewhere.auto-tailscale", true, (text) => text !== "false", String);
+/** Light or dark, and the colours. Null until `settleLook`. */
+export const lookStore = createStore<Look | null>("elsewhere.look", null, (text) => LookSchema.parse(JSON.parse(text)));
 export const wakeStore = createStore<WakeKey | null>("elsewhere.wake", null, (text) => JSON.parse(text) as WakeKey);
 /** A computer at home that wakes the PC. */
 export const helperStore = createStore<HelperPair | null>("elsewhere.helper", null, parseHelperLink, (helper) => (helper ? helperLink(helper) : ""));
@@ -29,6 +32,12 @@ export function useCanWake(): boolean {
 export async function wakeWays(): Promise<{ alexa: WakeKey | null; helper: HelperPair | null }> {
   const [alexa, helper] = await Promise.all([wakeStore.load(), helperStore.load()]);
   return { alexa, helper };
+}
+
+/** Decided once, the first time the app opens with themes. */
+export async function settleLook(): Promise<void> {
+  const pair = await pairStore.load();
+  await lookStore.update((look) => look ?? firstLook(pair !== null));
 }
 
 /** Forgets the PC and everything learned about it. The Alexa key and the home helper aren't about one PC's pairing, but they wake that PC, so they go too. */

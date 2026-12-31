@@ -1,4 +1,5 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type Rectangle } from "electron";
+import { frameOf, type ThemeId } from "@vmc/shared";
 import { join } from "node:path";
 import { MAIN_WINDOW_SIZE, POPOVER_SIZE } from "./config";
 
@@ -25,15 +26,27 @@ function loadView(window: BrowserWindow, view: View): void {
 
 const IS_MAC = process.platform === "darwin";
 
-export function createMainWindow(opaque: boolean): BrowserWindow {
+const TITLE_BAR = { symbolColor: "#d8cffb", height: 52 };
+
+/** Follows a change of theme. On the Mac the windows have no colour or buttons of their own to paint. */
+export function paintWindows(main: BrowserWindow | null, popover: BrowserWindow, theme: ThemeId): void {
+  if (IS_MAC) return;
+  const color = frameOf(theme);
+  popover.setBackgroundColor(color);
+  if (main === null || main.isDestroyed()) return;
+  main.setBackgroundColor(color);
+  main.setTitleBarOverlay({ color, ...TITLE_BAR });
+}
+
+export function createMainWindow(opaque: boolean, theme: ThemeId): BrowserWindow {
   const window = new BrowserWindow({
     ...MAIN_WINDOW_SIZE,
     minWidth: 860,
     minHeight: 600,
     show: false,
     titleBarStyle: IS_MAC ? "hiddenInset" : "hidden",
-    ...(IS_MAC ? { trafficLightPosition: { x: 22, y: 31 } } : { titleBarOverlay: { color: "#10392f", symbolColor: "#d8cffb", height: 52 } }),
-    backgroundColor: opaque || !IS_MAC ? "#10392f" : "#00000000",
+    ...(IS_MAC ? { trafficLightPosition: { x: 22, y: 31 } } : { titleBarOverlay: { color: frameOf(theme), ...TITLE_BAR } }),
+    backgroundColor: opaque || !IS_MAC ? frameOf(theme) : "#00000000",
     vibrancy: opaque || !IS_MAC ? undefined : "under-window",
     visualEffectState: "active",
     webPreferences: SHARED_PREFERENCES,
@@ -43,7 +56,7 @@ export function createMainWindow(opaque: boolean): BrowserWindow {
   return window;
 }
 
-export function createPopover(): BrowserWindow {
+export function createPopover(theme: ThemeId): BrowserWindow {
   const popover = new BrowserWindow({
     ...POPOVER_SIZE,
     show: false,
@@ -54,7 +67,7 @@ export function createPopover(): BrowserWindow {
     skipTaskbar: true,
     alwaysOnTop: true,
     transparent: IS_MAC,
-    backgroundColor: IS_MAC ? undefined : "#10392f",
+    backgroundColor: IS_MAC ? undefined : frameOf(theme),
     hasShadow: true,
     vibrancy: IS_MAC ? "popover" : undefined,
     visualEffectState: "active",

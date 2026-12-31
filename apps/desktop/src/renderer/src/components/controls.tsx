@@ -70,11 +70,11 @@ export function SwitchControl({ checked, onChange, label, disabled, id }: Switch
       onCheckedChange={onChange}
       disabled={disabled}
       aria-label={label}
-      className="relative flex h-6 w-[42px] shrink-0 items-center cursor-default rounded-full bg-white/10 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)] outline-none transition-[background-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-fast)] focus-visible:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.45)] data-[checked]:bg-[var(--accent)] data-[checked]:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.28),inset_0_-6px_10px_oklch(0.4_0.25_285/0.5)] data-[disabled]:opacity-40"
+      className="relative flex h-6 w-[42px] shrink-0 items-center cursor-default rounded-full bg-[var(--switch-off)] outline-none transition-[background-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-fast)] focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_45%,transparent)] data-[checked]:bg-[var(--accent)] data-[disabled]:opacity-40"
     >
       {/* The thumb rides the panel spring; MotionConfig reducedMotion="user" makes it jump under reduced motion. */}
       <Switch.Thumb
-        className="block size-5 rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)]"
+        className="block size-5 rounded-full bg-white data-[checked]:bg-[var(--on-accent)] shadow-[0_1px_3px_oklch(0_0_0/0.45)]"
         render={<motion.span initial={false} animate={{ x: checked ? 20 : 2 }} transition={SPRING_UI_PANEL} />}
       />
     </Switch.Root>
@@ -119,13 +119,12 @@ export function SliderRow({ label, hint, value, min = 0, max = 100, unit = "%", 
         min={min}
         max={max}
         onValueChange={(next) => onChange(Array.isArray(next) ? (next[0] ?? value) : next)}
-        aria-label={label}
         className="mt-2.5"
       >
         <Slider.Control className="flex h-5 w-full items-center">
           <Slider.Track className="h-1.5 w-full rounded-full bg-[var(--inset)]">
             <Slider.Indicator className="rounded-full bg-[var(--accent)]" />
-            <Slider.Thumb className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-200 hover:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.25)] focus-visible:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.4)]" />
+            <Slider.Thumb aria-label={label} className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-200 hover:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-ring)_25%,transparent)] focus-visible:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-ring)_40%,transparent)]" />
           </Slider.Track>
         </Slider.Control>
       </Slider.Root>
@@ -134,7 +133,7 @@ export function SliderRow({ label, hint, value, min = 0, max = 100, unit = "%", 
 }
 
 export const FIELD =
-  "w-full rounded-2xl border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-2.5 caret-[var(--accent)] outline-none transition-[border-color,box-shadow] duration-200 hover:border-[oklch(0.82_0.12_295/0.28)] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.28)]";
+  "w-full rounded-2xl border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-2.5 caret-[var(--accent)] outline-none transition-[border-color,box-shadow] duration-200 hover:border-[var(--control-border)] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_28%,transparent)]";
 
 export function TextField(props: ComponentProps<typeof Input>) {
   return <Input {...props} classNames={{ label: "text-xs text-muted-foreground", field: "rounded-[10px] bg-card border-border" }} />;
@@ -182,9 +181,9 @@ export interface ButtonProps extends ComponentProps<"button"> {
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent)] text-white hover:bg-[var(--state-primary-hover)] active:bg-[var(--state-primary-press)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
+    "bg-[var(--accent)] text-[var(--on-accent)] hover:bg-[var(--state-primary-hover)] active:bg-[var(--state-primary-press)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
   danger:
-    "bg-[var(--down)] text-white hover:bg-[var(--state-danger-hover)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
+    "bg-[var(--down)] text-[var(--on-down)] hover:bg-[var(--state-danger-hover)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
   ghost:
     "border border-[var(--hairline)] bg-white/5 hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-white/5",
   outline:

@@ -138,15 +138,15 @@ export function CleanupDialog({ open, onOpenChange, entries, sizes, icons, vmRea
         {open && (
           <Dialog.Portal keepMounted>
             <Dialog.Backdrop
-              className="fixed inset-0 z-40 bg-[#0b2b2466]"
+              className="fixed inset-0 z-40 bg-[var(--scrim)]"
               render={<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1, transition: preset.standard }} exit={{ opacity: 0, transition: preset.fast }} />}
             />
             <Dialog.Popup
-              className="fixed inset-0 z-50 m-auto flex h-fit max-h-[84vh] w-[760px] max-w-[94vw] flex-col rounded-[20px] border border-[var(--hairline)] bg-[var(--color-background)] p-6 text-[var(--text-primary)] shadow-[0_30px_70px_-30px_#10392f99] outline-none"
+              className="fixed inset-0 z-50 m-auto flex h-fit max-h-[84vh] w-[760px] max-w-[94vw] flex-col rounded-[20px] border border-[var(--hairline)] bg-[var(--color-background)] p-6 text-[var(--text-primary)] shadow-[var(--shadow-panel)] outline-none"
               render={<motion.div {...preset.panelEnter} />}
             >
               <div className="mb-1 flex items-center justify-between gap-3">
-                <Dialog.Title className="font-normal text-[var(--forest)]" style={{ font: "20px/1.2 Caprasimo, Georgia, serif" }}>Clean up worktrees</Dialog.Title>
+                <Dialog.Title className="font-normal text-[var(--heading)]" style={{ font: "20px/1.2 Caprasimo, Georgia, serif" }}>Clean up worktrees</Dialog.Title>
                 <Dialog.Close
                   disabled={running}
                   className="ui-pressable no-drag rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--state-subtle-hover)] disabled:opacity-50"

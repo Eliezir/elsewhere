@@ -2,8 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { KeyboardAvoidingView, Linking, ScrollView, View } from "react-native";
 import { Field } from "../src/Field";
+import { usePaper } from "../src/look";
 import { wakeStore } from "../src/pair";
-import { color, font } from "../src/theme";
+import { font } from "../src/theme";
 import { BackButton, Card, Dock, DockLine, Headline, Key, Keys, Scenery, Text, TopBar } from "../src/ui";
 import { triggerWake } from "@vmc/shared/voice-monkey";
 
@@ -18,6 +19,7 @@ const STEPS = [
 
 /** The PC can't hear the phone while it sleeps, so Alexa wakes it from home. */
 export default function Alexa() {
+  const paper = usePaper();
   const saved = wakeStore.use();
   const [device, setDevice] = useState<string | null>(null);
   const [token, setToken] = useState("");
@@ -45,11 +47,11 @@ export default function Alexa() {
           <Card style={{ marginHorizontal: 16, padding: 18, gap: 14 }}>
             {STEPS.map((step, i) => (
               <View key={step} style={{ flexDirection: "row", gap: 12 }}>
-                <Text style={{ width: 16, fontFamily: font.bold, color: color.accent }}>{i + 1}</Text>
+                <Text style={{ width: 16, fontFamily: font.bold, color: paper.accent }}>{i + 1}</Text>
                 <Text style={{ flex: 1 }}>{step}</Text>
               </View>
             ))}
-            <Text accessibilityRole="link" onPress={() => void Linking.openURL("https://app.voicemonkey.io/routines").catch(() => {})} style={{ fontFamily: font.semibold, color: color.accent, paddingVertical: 12, marginVertical: -8, textDecorationLine: "underline" }}>Open Voice Monkey</Text>
+            <Text accessibilityRole="link" onPress={() => void Linking.openURL("https://app.voicemonkey.io/routines").catch(() => {})} style={{ fontFamily: font.semibold, color: paper.accent, paddingVertical: 12, marginVertical: -8, textDecorationLine: "underline" }}>Open Voice Monkey</Text>
           </Card>
         </ScrollView>
         <Dock scene="dawn">

@@ -11,6 +11,7 @@
     "./helper": "./src/helper.ts",
     "./rgb": "./src/rgb.ts",
     "./phone": "./src/phone.ts",
+    "./theme": "./src/theme.ts",
     "./move-plan": "./src/move-plan.ts",
     "./voice-monkey": "./src/voiceMonkey.ts"
   },

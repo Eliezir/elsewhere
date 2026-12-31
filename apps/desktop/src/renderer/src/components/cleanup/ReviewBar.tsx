@@ -61,7 +61,7 @@ export function ReviewBar({ space, scan, name }: { space: Space; scan: SpaceRead
   const confirm = () => space.run(chosen.items);
 
   return (
-    <div className="sticky bottom-3 z-10 rounded-[14px] border border-[var(--hairline)] bg-[var(--card,#fff)] px-4 py-2.5 shadow-[0_6px_20px_oklch(0_0_0/0.10)]">
+    <div className="sticky bottom-3 z-10 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] px-4 py-2.5 shadow-[0_6px_20px_oklch(0_0_0/0.10)]">
       <Collapse open={reviewing && !space.cleaning && !empty}>
         <section aria-label="Confirm cleanup" className="flex flex-col gap-3 pb-3 pt-1">
           <p className="text-[15px] font-semibold">{`Delete ${total} on ${name}?`}</p>

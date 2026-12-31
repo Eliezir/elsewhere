@@ -1,11 +1,11 @@
-import { ALL_FEATURES, AppPrefsSchema } from "@vmc/shared";
+import { ALL_FEATURES, AppPrefsSchema, NEW_LOOK } from "@vmc/shared";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { isPackaged: false, setLoginItemSettings: vi.fn() } }));
 
 const { hidesFromDock, keepsRunningInBackground } = await import("./prefs");
 
-const NOTIFY = { notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES };
+const NOTIFY = { notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES, ...NEW_LOOK };
 
 describe("keepsRunningInBackground", () => {
   it("only hides the app when there is a menu bar icon to get back in through", () => {
@@ -19,6 +19,12 @@ it("keeps every feature on for settings saved before features could be turned of
   const saved = { startAtLogin: false, runInBackground: true, showInMenuBar: true };
   expect(AppPrefsSchema.parse(saved).features).toEqual(ALL_FEATURES);
   expect(AppPrefsSchema.parse({ ...saved, features: { lights: false } }).features).toEqual({ ...ALL_FEATURES, lights: false });
+});
+
+it("stays on light for settings saved before there were themes", () => {
+  const saved = { startAtLogin: false, runInBackground: true, showInMenuBar: true };
+  expect(AppPrefsSchema.parse(saved)).toMatchObject({ mode: "light", theme: "forest" });
+  expect(AppPrefsSchema.parse({ ...saved, mode: "dark", theme: "neon" })).toMatchObject({ mode: "dark", theme: "forest" });
 });
 
 describe("hidesFromDock", () => {

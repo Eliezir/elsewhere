@@ -10,7 +10,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { isNavId, NAV_ITEMS, visibleNav, type Destination, type NavId } from "@/lib/nav";
 import { NavProvider } from "@/lib/nav-context";
 import { activeOf, hostKind } from "@/lib/hosts";
-import { useSettings } from "@/lib/settings";
+import { prefsOf, useSettings } from "@/lib/settings";
 import { DevPreviewView } from "@/views/DevPreviewView";
 import { OverviewView } from "@/views/OverviewView";
 import { PopoverView } from "@/views/PopoverView";
@@ -53,8 +53,8 @@ function MainWindow() {
   }, [settings]);
 
   useEffect(() => {
-    void window.api.setAppPrefs({ startAtLogin: settings.startAtLogin, runInBackground: settings.runInBackground, showInMenuBar: settings.showInMenuBar, hideFromDock: settings.hideFromDock, notifyUnreachable: settings.notifyUnreachable, notifyDisk: settings.notifyDisk, notifyPorts: settings.notifyPorts, diskWarn: settings.diskWarn, features: settings.features });
-  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn, settings.features]);
+    void window.api.setAppPrefs(prefsOf(settings));
+  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn, settings.features, settings.mode, settings.theme]);
 
   useEffect(
     () =>

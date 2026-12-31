@@ -73,6 +73,10 @@ Click the macOS menu bar icon to open a running project's preview, lend the keyb
 
 If a host needs approval, open **Settings → Connection** and review the selected computer before approving in the browser. **Checking SSH** means a probe is pending. **No host configured** means you need to add a computer.
 
+### Choose a theme
+
+**Settings → Appearance → Theme** has light, dark, or the same as your computer, in four colours: Forest, Coast, Canyon and Granite. The menu bar panel follows. The Android app has its own choice in its settings.
+
 ### Review storage
 
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.

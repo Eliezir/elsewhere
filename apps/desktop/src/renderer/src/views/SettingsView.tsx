@@ -15,7 +15,6 @@ import {
   LogIn,
   Monitor,
   Network,
-  Palette,
   PanelTop,
   RotateCcw,
   ShieldCheck,
@@ -38,6 +37,7 @@ import { RgbRow } from "@/components/RgbCard";
 import { PcModeRow } from "@/components/PcModeSelectionCard";
 import { HomeHelperRow } from "@/components/HomeHelperRow";
 import { PhoneRow } from "@/components/PhoneRow";
+import { ThemeRow } from "@/components/ThemeRow";
 import { ShutdownRow } from "@/components/ShutdownCard";
 import { VmTerminalButton } from "@/components/TerminalButtons";
 import { useAppVersion, useLinkStatus, useNewVersion, useVmSnapshot } from "@/data/hooks";
@@ -400,11 +400,11 @@ function NotificationTest() {
 
 function InlineSlider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   return (
-    <Slider.Root value={value} min={min} max={max} onValueChange={(next) => onChange(Array.isArray(next) ? (next[0] ?? value) : next)} aria-label={label}>
+    <Slider.Root value={value} min={min} max={max} onValueChange={(next) => onChange(Array.isArray(next) ? (next[0] ?? value) : next)}>
       <Slider.Control className="flex h-5 w-full items-center">
         <Slider.Track className="h-1.5 w-full rounded-full bg-[var(--inset)]">
           <Slider.Indicator className="rounded-full bg-[var(--accent)]" />
-          <Slider.Thumb className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-[var(--dur-fast)] hover:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.25)] focus-visible:shadow-[0_0_0_5px_oklch(0.62_0.24_285/0.4)]" />
+          <Slider.Thumb aria-label={label} className="size-[18px] rounded-full bg-white shadow-[0_1px_3px_oklch(0_0_0/0.45)] outline-none transition-shadow duration-[var(--dur-fast)] hover:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-ring)_25%,transparent)] focus-visible:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-ring)_40%,transparent)]" />
         </Slider.Track>
       </Slider.Control>
     </Slider.Root>
@@ -456,6 +456,7 @@ function AppearanceTab() {
   const reset = useAction(async () => update(DEFAULT_SETTINGS), { successMessage: "Settings reset." });
   return (
     <Section title="Appearance" titleHidden>
+      <ThemeRow />
       <SettingsRow
         icon={<LogIn />}
         title="Start at login"
@@ -489,7 +490,6 @@ function AppearanceTab() {
         disabled={!settings.showInMenuBar}
         control={<SwitchControl label="Hide from the Dock" checked={settings.hideFromDock} onChange={(hideFromDock) => update({ hideFromDock })} disabled={!settings.showInMenuBar} />}
       />
-      <SettingsRow icon={<Palette />} title="Appearance" description="The window theme." control={<span className="text-sm text-[var(--text-secondary)]">Forest</span>} />
       <SettingsRow
         icon={<RotateCcw />}
         title="Reset to defaults"

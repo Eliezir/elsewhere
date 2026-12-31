@@ -251,7 +251,7 @@ export function PopoverView() {
         )}
         <Problem action={refresh} />
         {next && (
-          <button type="button" className="tray-row rounded-[14px] bg-[var(--status-positive-fill)]!" onClick={() => open("update")}>
+          <button type="button" className="tray-row rounded-[14px] bg-[var(--color-muted)]!" onClick={() => open("update")}>
             <CircleArrowUp size={17} aria-hidden />
             <RowText title={`Elsewhere ${next.version} is out`} detail="See how to update" /><ChevronRight size={14} aria-hidden />
           </button>

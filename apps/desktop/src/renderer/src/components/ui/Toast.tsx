@@ -152,7 +152,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         focused.current = false;
         sync();
       }}
-      className="no-drag pointer-events-auto flex w-full items-start gap-3 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] p-3.5 pr-2.5 text-[var(--text-primary)] shadow-[0_18px_40px_-22px_#10392f80,0_2px_6px_-2px_#10392f26]"
+      className="no-drag pointer-events-auto flex w-full items-start gap-3 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] p-3.5 pr-2.5 text-[var(--text-primary)] shadow-[var(--shadow-toast)]"
     >
       <span className={cn("grid size-8 shrink-0 place-items-center rounded-[9px]", color)}>
         <Icon size={16} aria-hidden="true" />

@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { startBackground } from "../src/background";
 import { openedApp } from "../src/tailscale";
-import { helperStore, hiddenStore, memoryStore, notifyStore, pairStore, skippedStore, wakeStore, welcomedStore } from "../src/pair";
+import { helperStore, hiddenStore, lookStore, memoryStore, notifyStore, pairStore, settleLook, skippedStore, wakeStore, welcomedStore } from "../src/pair";
 import { color } from "../src/theme";
 import { useAppUpdates } from "../src/updates";
 
@@ -18,11 +18,12 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 export default function Layout() {
   const [fonts, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold });
   const pair = pairStore.use();
+  const look = lookStore.use();
   useAppUpdates();
-  const ready = (fonts || fontError !== null) && pair !== undefined;
+  const ready = (fonts || fontError !== null) && pair !== undefined && Boolean(look);
 
   useEffect(() => {
-    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load(), helperStore.load(), hiddenStore.load(), skippedStore.load(), welcomedStore.load()]);
+    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load(), helperStore.load(), hiddenStore.load(), skippedStore.load(), welcomedStore.load(), settleLook()]);
     void startBackground();
   }, []);
   useEffect(() => {

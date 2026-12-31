@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { BackHandler, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePaper } from "./look";
 import { color } from "./theme";
 import { Key, Keys, Text } from "./ui";
 
@@ -15,6 +16,7 @@ const dim = "#021f13cc";
 
 /** Points at the parts of a screen, one at a time. React Joyride does this on the desktop, but it needs a browser. `moved` changes when the screen below may have. */
 export function Tour({ stops, moved, onEnd }: { stops: TourStop[]; moved: unknown; onEnd: () => void }) {
+  const paper = usePaper();
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const root = useRef<Spot>(null);
@@ -44,7 +46,7 @@ export function Tour({ stops, moved, onEnd }: { stops: TourStop[]; moved: unknow
   return (
     <View ref={root} collapsable={false} style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} onStartShouldSetResponder={() => true} accessibilityViewIsModal>
       {box ? <View pointerEvents="none" style={{ position: "absolute", left: box.x - SHADE, top: box.y - SHADE, width: box.width + SHADE * 2, height: box.height + SHADE * 2, borderWidth: SHADE, borderColor: dim, borderRadius: SHADE + 28 }} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: dim }]} />}
-      <View style={[{ position: "absolute", left: 16, right: 16, backgroundColor: color.accent, borderRadius: 28, padding: 8, gap: 12 }, place]}>
+      <View style={[{ position: "absolute", left: 16, right: 16, backgroundColor: paper.fill, borderRadius: 28, padding: 8, gap: 12 }, place]}>
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 4 }} accessibilityLiveRegion="polite">
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Text kind="title" accessibilityRole="header" style={{ flex: 1, color: color.onDark }}>{stop.title}</Text>

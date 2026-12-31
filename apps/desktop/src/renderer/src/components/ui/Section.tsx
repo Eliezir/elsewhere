@@ -40,7 +40,7 @@ export function Section({ title, titleHidden = false, description, action, level
           {/* Inline font: index.css styles `.inset-content section h2` unlayered, which beats utilities. */}
           <Heading
             id={headingId}
-            className="font-normal text-[var(--forest)]"
+            className="font-normal text-[var(--heading)]"
             style={{ font: `${level === 3 ? 17 : 20}px/1.2 Caprasimo, Georgia, serif` }}
           >
             {title}

@@ -94,11 +94,11 @@ function FreeSpaceHero({ id, query, pc }: { id: string; query: UseQueryResult<Vm
         <strong><SwapText value={`${formatBytes(total - used)} free`} /></strong>
         <small className="tabular-nums"><SwapText value={`${formatBytes(used)} used of ${formatBytes(total)}`} /></small>
       </div>
-      <Meter label="Disk used" value={percent} color={low ? "#ffbd3a" : "#aae9ba"} track="#ffffff26" height={8} />
+      <Meter label="Disk used" value={percent} color={low ? "#ffbd3a" : "var(--frame-accent)"} track="#ffffff26" height={8} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs font-semibold">
           <SwapText value={`${percent}% in use`} />
-          {low && <span className="rounded-full bg-[#ffbd3a] px-2 py-0.5 text-[11px] text-[var(--forest)]">Running low</span>}
+          {low && <span className="rounded-full bg-[#ffbd3a] px-2 py-0.5 text-[11px] text-[var(--frame)]">Running low</span>}
           {day !== null && Math.abs(day) >= GIGABYTE / 10 && (
             <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium">{`${formatChange(day, formatBytes)} in 24 h`}</span>
           )}

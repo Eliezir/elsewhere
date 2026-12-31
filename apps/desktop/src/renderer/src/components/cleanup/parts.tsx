@@ -7,7 +7,7 @@ import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function Size({ bytes }: { bytes: number | null }) {
-  return <span className="shrink-0 rounded-md bg-[var(--status-positive-fill)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--accent)]">{bytes === null ? "Not measured" : formatBytes(bytes)}</span>;
+  return <span className="shrink-0 rounded-md bg-[var(--color-muted)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--accent)]">{bytes === null ? "Not measured" : formatBytes(bytes)}</span>;
 }
 
 export function Note({ note }: { note: SpaceNote | undefined }) {

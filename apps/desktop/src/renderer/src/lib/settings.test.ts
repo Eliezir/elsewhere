@@ -17,3 +17,15 @@ it("keeps what is off, and turns on what it doesn't know about", () => {
   expect(parseSettings(JSON.stringify({ features: "broken" })).features).toEqual(ALL_FEATURES);
   for (const broken of ["", "{", "null", "[]", "3"]) expect(parseSettings(broken).features).toEqual(ALL_FEATURES);
 });
+
+it("starts someone new on the computer's own light or dark, and leaves everyone else on light", () => {
+  expect(parseSettings(null)).toMatchObject({ mode: "system", theme: "forest" });
+  expect(parseSettings(JSON.stringify({ host: "studio-pc" }))).toMatchObject({ mode: "light", theme: "forest" });
+  expect(parseSettings(JSON.stringify({ mode: "dark", theme: "coast" }))).toMatchObject({ mode: "dark", theme: "coast" });
+});
+
+it("replaces a mode or a theme it doesn't know, one without the other", () => {
+  expect(parseSettings(JSON.stringify({ mode: "sepia", theme: "canyon" }))).toMatchObject({ mode: "light", theme: "canyon" });
+  expect(parseSettings(JSON.stringify({ mode: "system", theme: "neon" }))).toMatchObject({ mode: "system", theme: "forest" });
+  expect(parseSettings(JSON.stringify({ mode: 3, theme: null }))).toMatchObject({ mode: "light", theme: "forest" });
+});

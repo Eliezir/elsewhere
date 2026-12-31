@@ -1,4 +1,4 @@
-import { ALL_FEATURES, FeaturesSchema, type Features } from "@vmc/shared";
+import { ALL_FEATURES, FeaturesSchema, LookSchema, NEW_LOOK, type AppPrefs, type Features, type Look } from "@vmc/shared";
 import { useCallback, useSyncExternalStore } from "react";
 import { syncActive } from "./hosts";
 
@@ -13,7 +13,7 @@ export interface HostProfile {
   enabled?: boolean;
 }
 
-export interface Settings {
+export interface Settings extends Look {
   host: string;
   user: string;
   daemonPort: number;
@@ -61,8 +61,14 @@ export const DEFAULT_SETTINGS: Settings = {
   runInBackground: true,
   autoForward: true,
   features: ALL_FEATURES,
+  ...NEW_LOOK,
   onboarded: false,
 };
+
+/** The settings the main process needs. */
+export function prefsOf({ startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme }: Settings): AppPrefs {
+  return { startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme };
+}
 
 export function splitLines(value: string): string[] {
   return value
@@ -80,7 +86,7 @@ export function parseSettings(raw: string | null): Settings {
     if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
     const saved = parsed as Partial<Settings>;
     const features = FeaturesSchema.safeParse(saved.features);
-    return { ...DEFAULT_SETTINGS, onboarded: true, ...saved, features: features.success ? features.data : ALL_FEATURES };
+    return { ...DEFAULT_SETTINGS, onboarded: true, ...saved, features: features.success ? features.data : ALL_FEATURES, ...LookSchema.parse(saved) };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -105,12 +111,12 @@ if (typeof window !== "undefined" && window.location.hash === "#/popover") {
   });
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-function snapshot(): Settings {
+export function snapshot(): Settings {
   return current;
 }
 

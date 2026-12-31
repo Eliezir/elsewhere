@@ -1,12 +1,50 @@
-import { ChevronRight } from "lucide-react-native";
+import { MODES, THEMES, type Look } from "@vmc/shared/theme";
+import { Check, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { askToNotify, refreshNotification } from "./background";
 import { showPart } from "./check";
-import { hiddenStore, notifyStore } from "./pair";
+import { usePaper } from "./look";
+import { hiddenStore, lookStore, notifyStore } from "./pair";
 import type { Notify, Part } from "./state";
 import { color } from "./theme";
-import { Group, Press, Radio, Row, Toggle } from "./ui";
+import { Group, Press, Radio, Row, Text, Toggle } from "./ui";
+
+export function LookChoice() {
+  const paper = usePaper();
+  const look = lookStore.use();
+  if (!look) return null;
+  const choose = (change: Partial<Look>) => void lookStore.update((now) => ({ ...look, ...now, ...change }));
+  return (
+    <Group title="Theme">
+      <View style={{ padding: 12, gap: 14 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Light or dark" style={{ flexDirection: "row", borderRadius: 16, borderWidth: 1, borderColor: paper.line, overflow: "hidden" }}>
+          {MODES.map(({ id, name }) => {
+            const on = look.mode === id;
+            return (
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => choose({ mode: id })} android_ripple={{ color: `${paper.accent}22` }} style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: on ? paper.accent : undefined }}>
+                <Text kind="strong" style={on && { color: paper.card }}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Colours" style={{ flexDirection: "row" }}>
+          {THEMES.map(({ id, name, swatch }) => {
+            const on = look.theme === id;
+            return (
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => choose({ theme: id })} android_ripple={{ color: `${paper.accent}22`, borderless: true }} style={{ flex: 1, alignItems: "center", gap: 6, paddingVertical: 4 }}>
+                <View style={{ borderRadius: 18, borderWidth: 2, padding: 3, borderColor: on ? paper.accent : "transparent" }}>
+                  <View style={{ width: 46, height: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: swatch }}>{on && <Check size={20} strokeWidth={3} color={color.light} />}</View>
+                </View>
+                <Text kind="small" style={on && { color: paper.text }}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Group>
+  );
+}
 
 const WHEN: { id: Notify; title: string; detail: string }[] = [
   { id: "away", title: "When I'm out", detail: "While the PC is on and this phone isn't on its network" },
@@ -15,6 +53,7 @@ const WHEN: { id: Notify; title: string; detail: string }[] = [
 ];
 
 export function NotifyChoice() {
+  const paper = usePaper();
   const notify = notifyStore.use() ?? "away";
   const [blocked, setBlocked] = useState(false);
   const choose = async (next: Notify) => {
@@ -31,7 +70,7 @@ export function NotifyChoice() {
           </Press>
         ))}
       </View>
-      {blocked && <Press onPress={() => void Linking.openSettings()}><Row lines={3} title="Android is blocking it" detail="Open this app's settings to allow notifications" end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
+      {blocked && <Press onPress={() => void Linking.openSettings()}><Row lines={3} title="Android is blocking it" detail="Open this app's settings to allow notifications" end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>}
     </Group>
   );
 }

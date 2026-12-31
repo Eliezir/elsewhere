@@ -136,7 +136,7 @@ function Option({ active, label, hint, onClick }: { active: boolean; label: stri
       role="radio"
       aria-checked={active}
       onClick={onClick}
-      className={`no-drag flex w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-150 ${active ? "bg-[var(--status-positive-fill)]" : "hover:bg-[var(--state-subtle-hover)]"}`}
+      className={`no-drag flex w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-150 ${active ? "bg-[var(--color-muted)]" : "hover:bg-[var(--state-subtle-hover)]"}`}
     >
       <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${active ? "border-[var(--accent)]" : "border-[var(--hairline)]"}`}>
         <span className={`size-1.5 rounded-full bg-[var(--accent)] transition-[scale,opacity] duration-150 ease-[var(--ease-out)] ${active ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
@@ -168,11 +168,11 @@ export function FilterBar({ mode, days, query, sort, counts, onMode, onDays, onQ
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <div className="flex gap-1 rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] p-1" role="radiogroup" aria-label="Show">
-        <button type="button" role="radio" aria-checked={!staleOn} onClick={() => onMode("all")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${!staleOn ? "bg-[var(--accent)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+        <button type="button" role="radio" aria-checked={!staleOn} onClick={() => onMode("all")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${!staleOn ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
           All
           <span className="text-[10px] tabular-nums opacity-70">{counts.all}</span>
         </button>
-        <button type="button" role="radio" aria-checked={staleOn} onClick={() => onMode(staleOn ? mode : "either")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${staleOn ? "bg-[var(--accent)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+        <button type="button" role="radio" aria-checked={staleOn} onClick={() => onMode(staleOn ? mode : "either")} className={`no-drag flex cursor-default items-center gap-1.5 rounded-full px-3 py-1 text-xs outline-none transition-colors duration-200 ${staleOn ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
           Stale
           <span className="text-[10px] tabular-nums opacity-70">{counts[staleOn ? mode : "either"]}</span>
         </button>
@@ -199,7 +199,7 @@ export function FilterBar({ mode, days, query, sort, counts, onMode, onDays, onQ
                     <div className="px-2.5 pb-1.5 text-[11px] uppercase tracking-wider text-[var(--text-muted)]">Old after</div>
                     <div className="flex gap-1 px-1.5 pb-1" role="radiogroup" aria-label="Old after">
                       {DAY_OPTIONS.map((option) => (
-                        <button key={option} type="button" role="radio" aria-checked={days === option} onClick={() => onDays(option)} className={`no-drag flex-1 cursor-default rounded-full py-1 text-xs tabular-nums outline-none transition-colors duration-200 ${days === option ? "bg-[var(--accent)] text-white" : "bg-[var(--inset)] text-[var(--text-secondary)] hover:bg-[var(--state-subtle-press)]"}`}>
+                        <button key={option} type="button" role="radio" aria-checked={days === option} onClick={() => onDays(option)} className={`no-drag flex-1 cursor-default rounded-full py-1 text-xs tabular-nums outline-none transition-colors duration-200 ${days === option ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--inset)] text-[var(--text-secondary)] hover:bg-[var(--state-subtle-press)]"}`}>
                           {`${option} d`}
                         </button>
                       ))}
@@ -237,7 +237,7 @@ export function FilterBar({ mode, days, query, sort, counts, onMode, onDays, onQ
           placeholder="Search"
           spellCheck={false}
           aria-label="Search worktrees"
-          className="no-drag w-40 rounded-full border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-1.5 text-xs outline-none transition-[box-shadow] duration-200 focus:shadow-[0_0_0_3px_oklch(0.62_0.24_285/0.45)]"
+          className="no-drag w-40 rounded-full border border-[var(--hairline)] bg-[var(--inset)] px-3.5 py-1.5 text-xs outline-none transition-[box-shadow] duration-200 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ring)_45%,transparent)]"
         />
       </div>
     </div>

@@ -14,14 +14,12 @@ import { app, BrowserWindow, Menu, nativeImage, nativeTheme, Tray } from "electr
 import { IPC, type LinkStatus } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
-import { createMainWindow, createPopover, togglePopover } from "./windows";
+import { createMainWindow, createPopover, paintWindows, togglePopover } from "./windows";
 
 
 const userDataPath = app.getPath("userData");
 app.setName("Elsewhere");
 app.setPath("userData", userDataPath);
-
-nativeTheme.themeSource = "dark";
 
 const screenshotPath = process.env.VMC_DEBUG_SCREENSHOT;
 const debugView = process.env.VMC_DEBUG_VIEW ?? "main";
@@ -51,7 +49,7 @@ function applyDock(): void {
 function showMainWindow(section?: string): void {
   if (process.platform === "darwin" && screenshotPath === undefined && !hidesFromDock(getPrefs())) void app.dock?.show();
   if (mainWindow === null || mainWindow.isDestroyed()) {
-    mainWindow = createMainWindow(screenshotPath !== undefined);
+    mainWindow = createMainWindow(screenshotPath !== undefined, getPrefs().theme);
     mainWindow.on("closed", () => {
       mainWindow = null;
       applyDock();
@@ -88,6 +86,11 @@ function trayImage(state: LinkStatus["state"]): Electron.NativeImage {
 
 let tray: Tray | null = null;
 
+/** Only "System" needs to know the computer's own setting. With the others, menus and previews stay dark, as they always were. */
+function syncNativeTheme(): void {
+  nativeTheme.themeSource = getPrefs().mode === "system" ? "system" : "dark";
+}
+
 function syncTray(popover: BrowserWindow): void {
   const wanted = getPrefs().showInMenuBar || screenshotPath !== undefined;
   if (!wanted) {
@@ -119,6 +122,7 @@ void app.whenReady().then(async () => {
   }
 
   await loadPrefs();
+  syncNativeTheme();
   syncAppMenu();
   app.dock?.setIcon(nativeImage.createFromPath(join(app.getAppPath(), "resources/icon.png")));
   beforeRgbQuit = registerIpc({ openMainWindow: showMainWindow });
@@ -127,13 +131,15 @@ void app.whenReady().then(async () => {
   startDiskWatch();
   startVersionCheck();
   void startHomeHelper();
-  const popover = createPopover();
+  const popover = createPopover(getPrefs().theme);
   syncTray(popover);
   onLinkChange((status) => {
     tray?.setToolTip(linkTooltip(status));
     tray?.setImage(trayImage(status.state));
   });
   onPrefsChange(() => {
+    syncNativeTheme();
+    paintWindows(mainWindow, popover, getPrefs().theme);
     syncTray(popover);
     syncAppMenu();
     applyDock();

@@ -42,7 +42,7 @@ export function Checkbox({ label, hint, checked, defaultChecked, indeterminate, 
         onCheckedChange={(next) => onCheckedChange?.(next)}
         aria-describedby={hint ? hintId : undefined}
         className={cn(
-          "ui-pressable mt-px grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px] border-[#8aa197] bg-[var(--glass-strong)] text-white outline-none",
+          "ui-pressable mt-px grid size-[18px] shrink-0 place-items-center rounded-[5px] border-[1.5px] border-[var(--control-border)] bg-[var(--glass-strong)] text-[var(--on-accent)] outline-none",
           "group-hover:border-[var(--accent)] data-[checked]:border-[var(--accent)] data-[checked]:bg-[var(--accent)] data-[indeterminate]:border-[var(--accent)] data-[indeterminate]:bg-[var(--accent)]",
         )}
       >

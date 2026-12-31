@@ -86,7 +86,7 @@ export function HoldButton({ children, holdingLabel, onConfirm, durationMs = 120
       onKeyUp={(event) => {
         if (event.key === " " || event.key === "Enter") release();
       }}
-      className={`ui-pressable no-drag relative cursor-default select-none overflow-hidden rounded-full px-4 py-2 font-medium outline-none disabled:cursor-not-allowed disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)] ${tone === "danger" ? "bg-[var(--down)] text-white hover:bg-[var(--state-danger-hover)]" : "border border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-primary)] hover:border-[var(--state-row-border-hover)] hover:bg-[var(--state-row-hover)]"} ${className}`}
+      className={`ui-pressable no-drag relative cursor-default select-none overflow-hidden rounded-full px-4 py-2 font-medium outline-none disabled:cursor-not-allowed disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)] ${tone === "danger" ? "bg-[var(--down)] text-[var(--on-down)] hover:bg-[var(--state-danger-hover)]" : "border border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-primary)] hover:border-[var(--state-row-border-hover)] hover:bg-[var(--state-row-hover)]"} ${className}`}
     >
       <span
         aria-hidden="true"

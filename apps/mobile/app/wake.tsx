@@ -2,16 +2,17 @@ import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePaper } from "../src/look";
 import { helperStore, wakeStore } from "../src/pair";
-import { color } from "../src/theme";
 import { BackButton, Group, Headline, Press, Row, Scenery, TopBar } from "../src/ui";
 
 /** The PC can't hear the phone while it sleeps, so something at home wakes it. */
 export default function Wake() {
+  const paper = usePaper();
   const insets = useSafeAreaInsets();
   const alexa = wakeStore.use();
   const helper = helperStore.use();
-  const go = <ChevronRight size={20} color={color.textSoft} />;
+  const go = <ChevronRight size={20} color={paper.textSoft} />;
   return (
     <Scenery scene="dawn" dim>
       <TopBar name="Wake the PC" action={<BackButton />} />

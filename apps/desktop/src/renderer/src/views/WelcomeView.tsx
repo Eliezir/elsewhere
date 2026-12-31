@@ -109,7 +109,7 @@ function Connect({ onNext }: { onNext: () => void }) {
               const chosen = host.trim() === peer.name;
               return (
                 <button key={peer.dnsName || peer.name} type="button" aria-pressed={chosen} onClick={() => setHost(peer.name)}
-                  className={cn("ui-pressable flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3.5 text-sm font-semibold", chosen ? "border-[var(--accent)] bg-[var(--status-positive-fill)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] hover:bg-[var(--state-subtle-hover)]")}>
+                  className={cn("ui-pressable flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3.5 text-sm font-semibold", chosen ? "border-[var(--accent)] bg-[var(--color-muted)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] hover:bg-[var(--state-subtle-hover)]")}>
                   <Network size={16} aria-hidden className="text-[var(--accent)]" />{peer.name}
                   {!peer.online && <span className="text-xs font-normal text-[var(--text-secondary)]">Offline</span>}
                 </button>

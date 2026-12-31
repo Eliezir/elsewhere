@@ -83,7 +83,7 @@ function HelperPanel({ status }: { status: HelperStatus }) {
           : "A sleeping PC only hears its own network. This computer can wake it for your phone and your other computers, so you don't need Alexa. Use a computer that stays on at home, not the PC itself."}
       </p>
       {code && (
-        <div className="flex flex-wrap items-center gap-4 rounded-[14px] border border-[var(--hairline)] bg-white p-4">
+        <div className="flex flex-wrap items-center gap-4 rounded-[14px] border border-[var(--hairline)] bg-[var(--glass-strong)] p-4">
           <img src={code} alt="Home helper code" width={176} height={176} className="rounded-lg" />
           <div className="min-w-0 flex-1 basis-52 text-xs leading-relaxed text-[var(--text-secondary)]">
             <p className="text-sm font-semibold text-[var(--text-primary)]">Scan this in the Elsewhere app</p>

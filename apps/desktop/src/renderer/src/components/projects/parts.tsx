@@ -225,7 +225,7 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
           "grid size-9 place-items-center rounded-[10px]",
           copy.tone === "error" ? "bg-[var(--status-error-fill)] text-[var(--status-error-text)]"
             : copy.tone === "rest" ? "bg-[var(--status-warning-fill)] text-[var(--status-warning-text)]"
-            : "bg-[var(--status-positive-fill)] text-[var(--accent)]",
+            : "bg-[var(--color-muted)] text-[var(--accent)]",
         )}
       >
         <Icon size={17} />

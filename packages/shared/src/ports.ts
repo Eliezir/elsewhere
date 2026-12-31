@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ALL_FEATURES, FeaturesSchema } from "./features";
+import { LookSchema } from "./theme";
 import { LinkSleepSchema } from "./hostSleep";
 import { VmTargetSchema } from "./worktree";
 
@@ -91,6 +92,7 @@ export const AppPrefsSchema = z.object({
   notifyPorts: z.boolean().default(true),
   diskWarn: z.number().int().min(50).max(95).default(80),
   features: FeaturesSchema.default(ALL_FEATURES),
+  ...LookSchema.shape,
 });
 export type AppPrefs = z.infer<typeof AppPrefsSchema>;
 
