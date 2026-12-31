@@ -1,24 +1,22 @@
 import { parsePairLink, type PhonePair } from "@vmc/shared/phone";
 import { useMutation } from "@tanstack/react-query";
-import { CameraView } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
 import { ScanLine } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useState } from "react";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { getStatus } from "../src/api";
 import { EMPTY } from "../src/state";
 import { memoryStore, pairStore, welcomedStore } from "../src/pair";
 import { Field } from "../src/Field";
 import { Dock, DockLine, DockText, Headline, Key, Keys, Scenery, TopBar } from "../src/ui";
+import { useScanner } from "../src/useScanner";
 
 /** Opened by the first run and by elsewhere://pair links. A link never pairs by itself: it only fills this screen. */
 export default function Pair() {
   const link = useLocalSearchParams<{ host?: string; port?: string; token?: string }>();
   const [code, setCode] = useState("");
-  const [pasting, setPasting] = useState(false);
-  const [scanned, setScanned] = useState<PhonePair | null>(null);
   const [dropped, setDropped] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
+  const { scanned, problem: scanError, pasting, paste, scan, reset } = useScanner(parsePairLink, "That isn't an Elsewhere pairing code.");
   const linked = link.host && !dropped ? parsePairLink(`elsewhere://pair?host=${link.host}&port=${link.port}&token=${link.token}`) : null;
   const found = scanned ?? parsePairLink(code) ?? linked;
   const invalid = code.trim() !== "" && parsePairLink(code) === null;
@@ -33,29 +31,9 @@ export default function Pair() {
     onSuccess: async () => router.replace((await welcomedStore.load()) ? "/" : "/setup"),
   });
 
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-    const subscription = CameraView.onModernBarcodeScanned(({ data }) => {
-      const next = parsePairLink(data);
-      setScanned(next);
-      setScanError(next ? null : "That isn't an Elsewhere pairing code.");
-    });
-    return () => subscription.remove();
-  }, []);
-
-  const scan = async () => {
-    setScanError(null);
-    const failed = () => {
-      setPasting(true);
-      setScanError("The scanner didn't open. Paste the pairing link instead.");
-    };
-    if (!CameraView.isModernBarcodeScannerAvailable) return failed();
-    // Going back from the scanner is reported as an error too.
-    await CameraView.launchScanner({ barcodeTypes: ["qr"] }).catch((error: unknown) => { if (!/cancel/i.test(String(error))) failed(); });
-  };
   const cancel = () => {
     pair.reset();
-    setScanned(null);
+    reset();
     setCode("");
     setDropped(true);
   };
@@ -86,7 +64,7 @@ export default function Pair() {
                 </View>
               )}
               <Keys><Key tone="main" label="Scan the code" icon={(ink) => <ScanLine size={19} color={ink} />} onPress={() => void scan()} /></Keys>
-              {!pasting && <Keys><Key label="Paste the link" onPress={() => setPasting(true)} /></Keys>}
+              {!pasting && <Keys><Key label="Paste the link" onPress={paste} /></Keys>}
             </>
           )}
         </Dock>

@@ -17,7 +17,7 @@ const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] =
 function backOn(action: Action, canWake: boolean): string {
   if (action === "restart") return "";
   if (canWake) return action === "shutdown" ? " You can turn it on again from here." : "";
-  return ` To ${action === "sleep" ? "wake it" : "turn it on again"} from here, set up Alexa first.`;
+  return ` To ${action === "sleep" ? "wake it" : "turn it on again"} from here, first choose what wakes it, in Settings.`;
 }
 
 /** The three power keys, or the question before one of them. */

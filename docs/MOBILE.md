@@ -1,6 +1,6 @@
 # Android app
 
-Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
+Early version. It shows what the PC is doing (free disk, memory, coding agents, running projects, what it will do when idle) and can put it to sleep, restart it, shut it down, cancel an idle shutdown or wake it through a home helper or Alexa. It also switches the PC's lights, frees disk space in WSL and sets what the PC does when idle.
 
 - **Shutting down or restarting:** the phone counts down the 30 seconds Windows gives, in the app, the notification and the widget. **Keep it on** stops it until then. After that it follows the PC until it stops answering, then says it's off, or that it didn't shut down. **Keep it on** needs an up to date phone server on the PC.
 - **Agents that wait for you** come first in the app, with their question. A tap opens the chat, which is where you answer. An approval says what kind of thing it's for, not the command.
@@ -66,7 +66,10 @@ A sleeping PC can't answer, so the app says **Asleep** or **Off** only after you
 
 ## Wake it from far away
 
-The server sleeps with the PC, so the phone asks [Voice Monkey](https://voicemonkey.io) to fire an Alexa routine that wakes it. The free plan allows 200 requests a month. In the app: **Settings → Wake with Alexa**, and follow the steps there.
+The server sleeps with the PC, so something else at home has to wake it. Choose it in **Settings → Wake the PC**, and follow the steps there. With both set up, the phone asks both at once.
+
+- **Home helper:** another computer that stays on at home and runs Elsewhere for Mac or Windows. The phone reaches it over Tailscale. See [Wake setup](wol/README.md#with-a-home-helper).
+- **Alexa:** the phone asks [Voice Monkey](https://voicemonkey.io) to fire an Alexa routine. The free plan allows 200 requests a month. It works without Tailscale.
 
 The Voice Monkey token stays in the phone's secure storage and is sent only to Voice Monkey. Waking from sleep needs a routine that already works by voice. Turning on a PC that is fully off also depends on its BIOS.
 

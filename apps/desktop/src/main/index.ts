@@ -5,6 +5,7 @@ import { appMenu } from "./appMenu";
 import { trayMenu } from "./trayMenu";
 import { startForwardLoop, stopForwardLoop } from "./services/forwardLoop";
 import { startVersionCheck, stopVersionCheck } from "./services/newVersion";
+import { startHomeHelper, stopHomeHelper } from "./services/homeHelper";
 import { installNotifications } from "./services/notifications";
 import { getLinkStatus, linkTooltip, onLinkChange } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
@@ -125,6 +126,7 @@ void app.whenReady().then(async () => {
   startForwardLoop();
   startDiskWatch();
   startVersionCheck();
+  void startHomeHelper();
   const popover = createPopover();
   syncTray(popover);
   onLinkChange((status) => {
@@ -171,5 +173,6 @@ app.on("before-quit", (event) => {
   stopForwardLoop();
   stopDiskWatch();
   stopVersionCheck();
+  stopHomeHelper();
   stopAllForwards();
 });

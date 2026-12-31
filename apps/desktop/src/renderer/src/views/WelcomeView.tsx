@@ -7,13 +7,15 @@ import { ApproveSshButton } from "@/components/ApproveSshButton";
 import { Button, TextField } from "@/components/controls";
 import { ExpandableRow } from "@/components/ExpandableRow";
 import { FeatureRows } from "@/components/Features";
+import { HelperWakeSetup } from "@/components/HelperWakeSetup";
+import { MacField } from "@/components/MacField";
 import { HostAppsRow } from "@/components/HostAppsCard";
 import { PcModeRow } from "@/components/PcModeSelectionCard";
 import { PhoneRow } from "@/components/PhoneRow";
 import { RgbRow } from "@/components/RgbCard";
 import { RgbRelayRow, RgbRemoteRow } from "@/components/RgbRemoteCards";
 import { ResultLine } from "@/components/ui";
-import { useAlexaWake, useLinkStatus } from "@/data/hooks";
+import { useFarWake, useLinkStatus } from "@/data/hooks";
 import { connectionState, selectedLink } from "@/lib/connection";
 import { activeOf, editActive } from "@/lib/hosts";
 import { useMotionPreset } from "@/lib/motion";
@@ -143,12 +145,14 @@ function Connect({ onNext }: { onNext: () => void }) {
 function Wake() {
   const [settings, update] = useSettings();
   const profile = activeOf(settings);
-  const alexa = useAlexaWake(profile.id);
-  const ready = [alexa && "from anywhere with Alexa", profile.mac.trim() && "at home"].filter(Boolean).join(" and ");
+  const far = useFarWake(profile.id);
+  const ready = [far?.length && `from anywhere with ${far.join(" and ")}`, profile.mac.trim() && "at home"].filter(Boolean).join(", and ");
   return (
     <ExpandableRow icon={<Laptop />} title="Wake the PC" description={ready ? `Works ${ready}.` : "Choose how Elsewhere can wake it."} actionLabel="View options">
       <div className="flex flex-col gap-4">
-        <TextField label="MAC address, to wake it from the same network" placeholder="aa:bb:cc:dd:ee:ff" value={profile.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />
+        <MacField label="MAC address, to wake it from the same network" value={profile.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />
+        <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">To wake it from anywhere, something at home has to help. Choose what you have, and do it now or later.</p>
+        <HelperWakeSetup profile={profile} />
         <AlexaWakeSetup profile={profile} />
       </div>
     </ExpandableRow>

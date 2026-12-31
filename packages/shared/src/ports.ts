@@ -109,7 +109,9 @@ export const WakeResultSchema = z.object({
   ok: z.boolean(),
   /** Alexa took the request. */
   alexa: z.boolean(),
-  /** What went wrong, also when the other way worked. */
+  /** The home helper sent the wake packet. */
+  helper: z.boolean(),
+  /** What went wrong. Null when Alexa or the home helper took it. */
   error: z.string().nullable(),
 });
 export type WakeResult = z.infer<typeof WakeResultSchema>;

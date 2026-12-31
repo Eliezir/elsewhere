@@ -103,7 +103,7 @@ If a host needs approval, open **Settings → Connection** and review the select
 - **No SSH response**: Check that the selected address and user work from Terminal with `ssh -o BatchMode=yes <user>@<host> echo ok`. Review Tailscale connectivity and SSH approval in Connection settings.
 - **Project missing**: Confirm the server runs under the selected SSH user, inside a Git checkout, with a supported launcher. Check that WSL has `ss`, `curl`, `git` and, for headless TSX detection, `python3`.
 - **Preview opens but edits do not appear**: Check the project's hot-reload WebSocket configuration. Hardcoded hostnames and ports can bypass the forwarded origin. See the [Dev Preview guide](docs/DEV-PREVIEW.md).
-- **Wake is greyed out**: Set up **Wake with Alexa** or save the PC's MAC address, in **Settings → Connection → Manage computers**. A MAC address alone only works on the PC's own network.
+- **Wake is greyed out**: Set up a home helper (another computer that stays on at home) or Alexa, or save the PC's MAC address, in **Settings → Connection → Manage computers**. A MAC address alone only works on the PC's own network.
 
 ## Development
 

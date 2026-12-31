@@ -4,7 +4,7 @@ import { WAKE_RECONNECT_TIMEOUT_MS, wakeThenWaitForConnection, waitForWakeConnec
 
 type Check = () => Promise<WakeCheckResult>;
 type Send = () => Promise<WakeResult>;
-const packetSent = { ok: true, alexa: false, error: null } as const;
+const packetSent = { ok: true, alexa: false, helper: false, error: null } as const;
 const unconfirmed = { status: "unconfirmed", message: "Starting", retryable: true } as const;
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -28,8 +28,8 @@ describe("sending a local wake request and checking SSH", () => {
   });
 
   it.each([
-    [{ ok: false, alexa: false, error: "fixture" }, "fixture"],
-    [{ ok: false, alexa: false, error: null }, "Couldn't send the wake request."],
+    [{ ok: false, alexa: false, helper: false, error: "fixture" }, "fixture"],
+    [{ ok: false, alexa: false, helper: false, error: null }, "Couldn't send the wake request."],
   ])("doesn't check SSH when nothing was sent, and says why", async (packet, message) => {
     const check = vi.fn<Check>();
     const onPacketSent = vi.fn();

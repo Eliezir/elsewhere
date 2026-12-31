@@ -4,7 +4,7 @@ import { check, checkUntil, keepOn, sendPower, shutDownWhenFinished, switchLight
 import { busyCard, cardOf, questionCard, type Category, type Shown } from "./card";
 import { fetchIcons, iconFile } from "./icons";
 import { native } from "./native";
-import { memoryStore, notifyStore, wakeStore } from "./pair";
+import { memoryStore, notifyStore, wakeWays } from "./pair";
 import { leavesAt, noticeOf, showsNotification } from "./state";
 import type { TileAction } from "./tile";
 
@@ -65,7 +65,8 @@ const isUp = async () => (await Notifications.getPresentedNotificationsAsync().c
 
 /** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because it can be swiped away. */
 export async function showNotification({ state: found, memory, at, net }: Pick<Checked, "state" | "memory" | "at"> & Partial<Pick<Checked, "net">>, fresh: boolean): Promise<void> {
-  const state = noticeOf(found, memory);
+  const { alexa, helper } = await wakeWays();
+  const state = noticeOf(found, memory, helper !== null && alexa === null);
   if (Date.now() < heldUntil) return;
   if (!showsNotification(state, memory, await notifyStore.load(), net?.mobile)) {
     if (shown !== "none") await Notifications.dismissNotificationAsync(ID);
@@ -75,7 +76,7 @@ export async function showNotification({ state: found, memory, at, net }: Pick<C
   const off = state === "tailscale-off";
   if (off && memory.toldOff && !(await isUp())) return;
   if (state === "on") await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
-  const next = cardOf(state, memory, at, (await wakeStore.load()) !== null, iconFile);
+  const next = cardOf(state, memory, at, alexa !== null || helper !== null, iconFile);
   // It may have been held while the pictures came in.
   if (Date.now() < heldUntil) return;
   if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);

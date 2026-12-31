@@ -52,7 +52,7 @@ function Setup({ profile }: { profile: HostProfile }) {
           {saved ? "On. Wake works from any network." : "Wakes the PC from any network, through a free service called Voice Monkey and an Echo at home."}
         </p>
       </div>
-      <details open={saved === null ? true : undefined} className="text-xs leading-relaxed text-[var(--text-secondary)]">
+      <details className="text-xs leading-relaxed text-[var(--text-secondary)]">
         <summary className="cursor-pointer">How to set it up</summary>
         <ol className="list-decimal space-y-1 pl-5 pt-1.5">{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
         <Button size="sm" variant="outline" className="mt-2.5" onClick={() => void window.api.openVoiceMonkey()}>Open Voice Monkey</Button>

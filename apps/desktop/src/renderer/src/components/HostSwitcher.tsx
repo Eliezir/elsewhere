@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AlexaWakeSetup } from "@/components/AlexaWakeSetup";
+import { HelperWakeSetup } from "@/components/HelperWakeSetup";
+import { MacField } from "@/components/MacField";
 import { Plus } from "lucide-react";
 import { Button, Segmented, SwitchControl, TextField } from "@/components/controls";
 import { WakeButton } from "@/components/WakeButton";
@@ -20,6 +22,7 @@ export function HostSwitcher() {
 
   const remove = () => {
     void window.api.removeAlexaWake(active.id).finally(() => queryClient.removeQueries({ queryKey: ["alexa-wake", active.id] }));
+    void window.api.removeHelperWake(active.id).finally(() => queryClient.removeQueries({ queryKey: ["helper-wake", active.id] }));
     update(removeActive(settings));
   };
 
@@ -42,8 +45,9 @@ export function HostSwitcher() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <TextField label="Name" value={active.name} onChange={(value) => update(editActive(settings, { name: value }))} />
-        {hostKind(active) === "pc" && <TextField label="MAC address (to wake it at home)" placeholder="aa:bb:cc:dd:ee:ff" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
+        {hostKind(active) === "pc" && <MacField key={active.id} label="MAC address (to wake it at home)" value={active.mac} onChange={(value) => update(editActive(settings, { mac: value }))} />}
       </div>
+      {hostKind(active) === "pc" && <HelperWakeSetup profile={active} />}
       {hostKind(active) === "pc" && <AlexaWakeSetup profile={active} />}
       {hostKind(active) === "pc" && <WakeButton profile={active} />}
     </div>

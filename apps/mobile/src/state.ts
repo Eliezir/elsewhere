@@ -33,7 +33,7 @@ export interface Memory {
   canFinish: boolean;
   /** An action the PC accepted but never carried out, for example because someone stopped it there. */
   stayed: { action: Action; at: number } | null;
-  /** When this phone last asked Alexa to wake the PC. */
+  /** When this phone last asked for the PC to be woken. */
   wakeAt: number | null;
   /** The last notification button that was handled. Android can deliver the same tap twice. */
   handledTap: string | null;
@@ -117,9 +117,12 @@ export function stateOf(memory: Memory, reply: Reply, net: Net, now: number): St
   return "no-answer";
 }
 
-/** What the notification talks about. Alexa wakes the PC without Tailscale, so after a sleep or shutdown from here the way back comes first. */
-export function noticeOf(state: State, { sent, wakeAt }: Pick<Memory, "sent" | "wakeAt">): State {
-  if (state !== "tailscale-off" || !sent?.gone || wakeAt !== null || sent.action === "restart") return state;
+/**
+ * What the notification talks about. Alexa wakes the PC without Tailscale, so after a sleep or shutdown from here the way back comes first.
+ * A home helper is only reached over Tailscale, so with nothing else (`needsTailscale`) turning that on comes first.
+ */
+export function noticeOf(state: State, { sent, wakeAt }: Pick<Memory, "sent" | "wakeAt">, needsTailscale = false): State {
+  if (needsTailscale || state !== "tailscale-off" || !sent?.gone || wakeAt !== null || sent.action === "restart") return state;
   return sent.action === "sleep" ? "asleep" : "off";
 }
 

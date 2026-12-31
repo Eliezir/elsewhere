@@ -13,7 +13,7 @@ import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
 import { native } from "../src/native";
 import { Now } from "../src/Now";
-import { hiddenStore, memoryStore, pairStore, skippedStore, wakeStore } from "../src/pair";
+import { hiddenStore, memoryStore, pairStore, skippedStore, useCanWake, wakeStore } from "../src/pair";
 import { Power } from "../src/Power";
 import { Bar, useNow } from "../src/Progress";
 import { Quick } from "../src/Quick";
@@ -37,7 +37,7 @@ function Pc({ pair }: { pair: PhonePair }) {
   const link = useLocalSearchParams<{ ask?: string; tour?: string }>();
   const [asking, setAsking] = useState<Action | null>(null);
   const [pulling, setPulling] = useState(false);
-  const canWake = Boolean(wakeStore.use());
+  const canWake = useCanWake();
   const turning = useTailscale().busy;
   const saved = memoryStore.use();
   const query = useChecked(pair);
@@ -251,6 +251,7 @@ function KeepOn({ pair, onDone }: { pair: PhonePair; onDone: () => void }) {
 function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Checked; busy: boolean; retry: () => void; wake: () => void; waking: boolean; problem: string | null }) {
   const { state, memory, at } = checked;
   const [failed, setFailed] = useState<string | null>(null);
+  const alexa = wakeStore.use();
   const open = (url: string, name: string) => void Linking.openURL(url).then(() => setFailed(null), () => setFailed(`${name} didn't open. Open it yourself.`));
   const again = <Key tone={state === "no-internet" ? "main" : "plain"} label="Try again" busy={busy} onPress={retry} />;
   const wakeKey = <Key tone="main" label="Wake the PC" icon={(ink) => <Sun size={19} color={ink} />} busy={waking} onPress={wake} />;
@@ -263,7 +264,7 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
   if (state === "problem") return <Keys>{again}<Key tone="main" label="Pair again" onPress={() => router.push("/pair")} /></Keys>;
   if (state === "asleep") return <>{error}<Keys>{wakeKey}</Keys></>;
   if (state === "off") return <>{error}<Keys>{again}<Key tone="main" label="Turn it on" icon={(ink) => <PowerIcon size={19} color={ink} />} busy={waking} onPress={wake} /></Keys></>;
-  if (state === "not-woken") return <>{error}<Keys><Key label="Open Alexa" onPress={() => open("alexa://", "Alexa")} /><Key tone="main" label="Try again" icon={(ink) => <RotateCcw size={19} color={ink} />} busy={waking} onPress={wake} /></Keys></>;
+  if (state === "not-woken") return <>{error}<Keys>{alexa && <Key label="Open Alexa" onPress={() => open("alexa://", "Alexa")} />}<Key tone="main" label="Try again" icon={(ink) => <RotateCcw size={19} color={ink} />} busy={waking} onPress={wake} /></Keys></>;
   if (state !== "no-answer") return <Keys>{again}</Keys>;
   return (
     <>

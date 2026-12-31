@@ -131,6 +131,9 @@ it("says Tailscale is off when the notification would be up, and keeps the way b
   expect(noticeOf("tailscale-off", { ...sent("sleep"), wakeAt: now })).toBe("tailscale-off");
   expect(noticeOf("tailscale-off", { sent: null, wakeAt: null })).toBe("tailscale-off");
   expect(noticeOf("on", sent("sleep"))).toBe("on");
+  // The home helper can't be reached without Tailscale either.
+  expect(noticeOf("tailscale-off", sent("sleep"), true)).toBe("tailscale-off");
+  expect(noticeOf("asleep", sent("sleep"), true)).toBe("asleep");
 });
 
 it("counts agents and lists each project once, worktrees included", () => {

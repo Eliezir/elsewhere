@@ -50,7 +50,7 @@ it("counts down with a way back, then waits for Windows", () => {
 
 it("answers a tap before the PC does", () => {
   expect(busyCard("shutdown", memory)).toMatchObject({ card: { title: "Shutting down PC", text: "Asking PC", progress: "busy" } });
-  expect(busyCard("wake", memory).card).toMatchObject({ scene: "dawn", title: "Waking PC", text: "Asking Alexa" });
+  expect(busyCard("wake", memory).card).toMatchObject({ scene: "dawn", title: "Waking PC", text: "Sending the wake request" });
   expect(busyCard("keep", memory)).toEqual({ card: expect.not.objectContaining({ buttons: expect.anything() }) as unknown });
 });
 

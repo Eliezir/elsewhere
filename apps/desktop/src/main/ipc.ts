@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
 import { TAILSCALE_APP } from "./config";
-import { AlexaWakeInputSchema, DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type AlexaWakeSaved, type DeleteResult, type MoveResult } from "@vmc/shared";
+import { HelperControlSchema, HelperSaveInputSchema, type HelperSaved, AlexaWakeInputSchema, DeleteRequestSchema, AppPrefsSchema, ForwardConfigSchema, IPC, ShutdownArmSchema, HostAppInputSchema, LanMouseInputSchema, GamingInputSchema, PowerInputSchema, ShutdownTargetSchema, TwinSyncInputSchema, VmStorageInputSchema, PathsInputSchema, ToolOpenInputSchema, IconInputSchema, IconRepoSchema, PruneInputSchema, SizeInputSchema, MacInputSchema, MoveRequestSchema, TerminalInputSchema, VmInputSchema, VmTargetSchema, WakeInputSchema, RemoteT3InputSchema, type AlexaWakeSaved, type DeleteResult, type MoveResult } from "@vmc/shared";
 import { runMove, writeMoveRecord, defaultRecordDir } from "./services/move/flow";
 import { sshRemote } from "./services/move/remote";
 import { isAllowedLoginUrl } from "./services/urls";
@@ -36,7 +36,11 @@ import { getT3Threads, getToolsInfo, openInTool } from "./services/tools";
 import { sizeService } from "./services/sizes";
 import { listMacWorktrees } from "./services/worktrees";
 import { triggerWake } from "@vmc/shared/voice-monkey";
+import { checkHelper, helperLink, parseHelperLink, type HelperPair } from "@vmc/shared/helper";
 import { wakeHost } from "./services/wake";
+import { controlHelper, helperStatus } from "./services/homeHelper";
+import { findMac } from "./services/pcMac";
+import { createProfileStore } from "./services/privateFile";
 import { createVoiceMonkeyStore } from "./services/voiceMonkeyStore";
 import { checkWakeConnection } from "./services/wakeConnection";
 import { DevPreviewRequestSchema, PhoneControlSchema, NpmMaintenanceInputSchema, RoutineInputSchema, SpaceCleanInputSchema, SpaceTargetSchema, type SpaceReady } from "@vmc/shared";
@@ -61,6 +65,10 @@ function broadcast(channel: string, payload: unknown): void {
 
 export function registerIpc(actions: IpcActions) {
   const voiceMonkey = createVoiceMonkeyStore(join(app.getPath("userData"), "voice-monkey.json"));
+  const helpers = createProfileStore<HelperPair>(join(app.getPath("userData"), "wake-helpers.json"), (saved) => {
+    const helper = saved as HelperPair | null;
+    return helper ? parseHelperLink(helperLink(helper)) : null;
+  });
   ipcMain.handle(IPC.tailscaleStatus, (_event, name: unknown) => getTailscaleStatus(typeof name === "string" && /^[A-Za-z0-9-]{1,63}$/.test(name) ? name : undefined));
   ipcMain.handle(IPC.tailscaleConnect, () => connectTailscale());
   ipcMain.handle(IPC.tailscaleDisconnect, () => disconnectTailscale());
@@ -105,8 +113,8 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.wakeHost, (event, input: unknown) => {
     const { profileId } = WakeInputSchema.parse(input);
     const pc = isTrustedAppFrame(event) ? wakeableHost(profileId) : null;
-    if (!pc) return { ok: false, alexa: false, error: "This PC isn't the selected one, or it's already on." };
-    return wakeHost({ mac: pc.mac, key: voiceMonkey.get(profileId) });
+    if (!pc) return { ok: false, alexa: false, helper: false, error: "This PC isn't the selected one, or it's already on." };
+    return wakeHost({ mac: pc.mac, key: voiceMonkey.get(profileId), helper: helpers.get(profileId) });
   });
   ipcMain.handle(IPC.alexaWake, (event, profileId: unknown) =>
     isTrustedAppFrame(event) && typeof profileId === "string" ? voiceMonkey.get(profileId)?.device ?? null : null);
@@ -133,6 +141,35 @@ export function registerIpc(actions: IpcActions) {
   });
   ipcMain.handle(IPC.alexaWakeRemove, (event, profileId: unknown) => {
     if (isTrustedAppMainFrame(event) && typeof profileId === "string") voiceMonkey.remove(profileId);
+  });
+  ipcMain.handle(IPC.helperWake, (event, profileId: unknown) => {
+    const helper = isTrustedAppFrame(event) && typeof profileId === "string" ? helpers.get(profileId) : null;
+    return helper && { host: helper.host };
+  });
+  ipcMain.handle(IPC.helperWakeSave, async (event, input: unknown): Promise<HelperSaved> => {
+    const parsed = HelperSaveInputSchema.safeParse(input);
+    const helper = parsed.success ? parseHelperLink(parsed.data.link) : null;
+    if (!isTrustedAppMainFrame(event) || !parsed.success || !helper) return { ok: false, error: "That isn't a home helper link. Copy it again on the helper." };
+    try {
+      const name = await checkHelper(helper);
+      helpers.set(parsed.data.profileId, helper);
+      return { ok: true, name };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "Couldn't save the home helper on this computer." };
+    }
+  });
+  ipcMain.handle(IPC.helperWakeRemove, (event, profileId: unknown) => {
+    if (isTrustedAppMainFrame(event) && typeof profileId === "string") helpers.remove(profileId);
+  });
+  ipcMain.handle(IPC.helperStatus, () => helperStatus());
+  ipcMain.handle(IPC.helperControl, (event, input: unknown) => {
+    const parsed = HelperControlSchema.safeParse(input);
+    if (!isTrustedAppMainFrame(event)) return helperStatus();
+    return parsed.success ? controlHelper(parsed.data) : { ...helperStatus(), problem: "Write the PC's MAC address like aa:bb:cc:dd:ee:ff." };
+  });
+  ipcMain.handle(IPC.findMac, (event, input: unknown) => {
+    const parsed = VmTargetSchema.safeParse(input);
+    return isTrustedAppMainFrame(event) && parsed.success ? findMac(parsed.data) : { ok: false, error: "Connect to the PC first." };
   });
   ipcMain.handle(IPC.checkWakeConnection, (event, input: unknown) => {
     const parsed = VmTargetSchema.safeParse(input);

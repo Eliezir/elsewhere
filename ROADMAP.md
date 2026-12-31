@@ -38,6 +38,8 @@ Elsewhere is the Mac companion for a Windows development PC running WSL. **Dev P
 
 ### 4. Wake
 - **Available for validation:** One Wake button on the Mac and the phone. It runs an Alexa routine through Voice Monkey from any network, and the Mac also sends a wake packet on its own network. Neither is verified on the real PC yet, from sleep or from a full shutdown.
+- **New, not released:** A **home helper** for people without Alexa: a Mac or Windows computer that stays on at home and wakes the PC for the phone and the other computers over Tailscale. Checked with tests, a separate copy of the app on Linux over a real Tailscale address, and the packet read back on an isolated network. Not checked: a helper on a real Mac or Windows computer, their firewalls and permissions, and a PC that really wakes.
+- **Next ideas:** a web address that wakes the PC through any smart-home device, a PC that checks in while asleep, and the phone sending the packet itself at home.
 - **Accept:** Distinguish “packet sent” from “PC reachable”; verify fresh SSH after wake, and clear state when switching hosts. Test Alexa separately from outside the home network and from the intended Windows sleep state; successful resume from sleep does not establish wake from full shutdown. Do not claim unattended remote wake until it works in practice. See [Wake setup](docs/wol/README.md).
 
 ### 5. Work Mode idle sleep
