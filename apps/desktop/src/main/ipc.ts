@@ -1,4 +1,6 @@
+import { findTowns, TownSchema, WEATHER_SOURCE } from "@vmc/shared/weather";
 import { newVersion } from "./services/newVersion";
+import { weatherOver } from "./services/weather";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
@@ -203,6 +205,11 @@ export function registerIpc(actions: IpcActions) {
   ipcMain.handle(IPC.newVersionOpen, async (event, what: unknown) => {
     const found = newVersion();
     if (found && isTrustedAppMainFrame(event)) await shell.openExternal(what === "download" && found.download ? found.download : found.url);
+  });
+  ipcMain.handle(IPC.weather, (_event, town: unknown) => weatherOver(TownSchema.parse(town)));
+  ipcMain.handle(IPC.weatherTowns, (_event, text: unknown) => findTowns(String(text)));
+  ipcMain.handle(IPC.weatherSource, async (event) => {
+    if (isTrustedAppMainFrame(event)) await shell.openExternal(WEATHER_SOURCE.url);
   });
   ipcMain.handle(IPC.appPrefs, (_event, input: unknown) => setPrefs(AppPrefsSchema.parse(input)));
   ipcMain.handle(IPC.forwardConfig, (_event, input: unknown) => setForwardConfig(ForwardConfigSchema.parse(input)));

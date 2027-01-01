@@ -1,4 +1,6 @@
 import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type Rectangle } from "electron";
+import { PALETTES, type SceneId } from "@vmc/shared";
+import { release } from "node:os";
 import { join } from "node:path";
 import { MAIN_WINDOW_SIZE, POPOVER_SIZE } from "./config";
 
@@ -25,15 +27,35 @@ function loadView(window: BrowserWindow, view: View): void {
 
 const IS_MAC = process.platform === "darwin";
 
-export function createMainWindow(opaque: boolean): BrowserWindow {
+const NOTHING = "#00000000";
+/** Windows 11 22H2 and later can blur the desktop behind a window. The preload tells the page the same. */
+const HAS_ACRYLIC = process.platform === "win32" && Number(release().split(".")[2]) >= 22621;
+const isClear = (scene: SceneId) => scene === "clear-light" || scene === "clear-dark";
+
+/** The picture runs under the window buttons on Windows, so they have no colour of their own behind them. */
+const titleBar = (scene: SceneId) => ({ color: NOTHING, symbolColor: PALETTES[scene].ink, height: 52 });
+const groundOf = (scene: SceneId) => (HAS_ACRYLIC && isClear(scene) ? NOTHING : PALETTES[scene].base);
+
+/** Follows a change of theme or weather. On the Mac the windows have no colour or buttons of their own to paint. */
+export function paintWindows(main: BrowserWindow | null, popover: BrowserWindow, scene: SceneId): void {
+  if (IS_MAC) return;
+  popover.setBackgroundColor(PALETTES[scene].base);
+  if (main === null || main.isDestroyed()) return;
+  if (HAS_ACRYLIC) main.setBackgroundMaterial(isClear(scene) ? "acrylic" : "none");
+  main.setBackgroundColor(groundOf(scene));
+  main.setTitleBarOverlay(titleBar(scene));
+}
+
+export function createMainWindow(opaque: boolean, scene: SceneId): BrowserWindow {
   const window = new BrowserWindow({
     ...MAIN_WINDOW_SIZE,
     minWidth: 860,
     minHeight: 600,
     show: false,
     titleBarStyle: IS_MAC ? "hiddenInset" : "hidden",
-    ...(IS_MAC ? { trafficLightPosition: { x: 22, y: 31 } } : { titleBarOverlay: { color: "#10392f", symbolColor: "#d8cffb", height: 52 } }),
-    backgroundColor: opaque || !IS_MAC ? "#10392f" : "#00000000",
+    ...(IS_MAC ? { trafficLightPosition: { x: 25, y: 26 } } : { titleBarOverlay: titleBar(scene) }),
+    backgroundColor: opaque ? PALETTES[scene].base : IS_MAC ? NOTHING : groundOf(scene),
+    ...(HAS_ACRYLIC && isClear(scene) ? { backgroundMaterial: "acrylic" as const } : {}),
     vibrancy: opaque || !IS_MAC ? undefined : "under-window",
     visualEffectState: "active",
     webPreferences: SHARED_PREFERENCES,
@@ -43,7 +65,7 @@ export function createMainWindow(opaque: boolean): BrowserWindow {
   return window;
 }
 
-export function createPopover(): BrowserWindow {
+export function createPopover(scene: SceneId): BrowserWindow {
   const popover = new BrowserWindow({
     ...POPOVER_SIZE,
     show: false,
@@ -54,7 +76,7 @@ export function createPopover(): BrowserWindow {
     skipTaskbar: true,
     alwaysOnTop: true,
     transparent: IS_MAC,
-    backgroundColor: IS_MAC ? undefined : "#10392f",
+    backgroundColor: IS_MAC ? undefined : PALETTES[scene].base,
     hasShadow: true,
     vibrancy: IS_MAC ? "popover" : undefined,
     visualEffectState: "active",

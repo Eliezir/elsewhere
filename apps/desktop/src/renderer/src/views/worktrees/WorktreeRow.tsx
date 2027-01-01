@@ -112,7 +112,7 @@ function TerminalRow(props: WorktreeRowProps) {
       {...preset.staggerItem(index)}
       onClick={onSelect}
       aria-pressed={selected}
-      className={`ui-row no-drag grid w-full shrink-0 cursor-default items-center gap-3 rounded-lg border px-3 py-2 text-left font-mono text-xs outline-none ${TERMINAL_COLUMNS} ${selected ? "border-[var(--accent)] bg-[var(--status-positive-fill)]" : "border-transparent hover:bg-[var(--state-row-hover)]"}`}
+      className={`ui-row no-drag grid w-full shrink-0 cursor-default items-center gap-3 rounded-lg border px-3 py-2 text-left font-mono text-xs outline-none ${TERMINAL_COLUMNS} ${selected ? "border-[var(--accent)] bg-[var(--color-muted)]" : "border-transparent hover:bg-[var(--state-row-hover)]"}`}
     >
       <span className="size-2 rounded-full" style={{ background: meta.color }} />
       <span className="flex min-w-0 items-center gap-2">

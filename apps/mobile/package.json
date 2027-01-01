@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@expo-google-fonts/figtree": "^0.4.1",
     "@expo/metro-runtime": "~58.0.19",
     "@tanstack/react-query": "^5.104.2",
     "@vmc/shared": "workspace:*",

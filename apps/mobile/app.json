@@ -19,7 +19,7 @@
     },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#021f13",
     "android": {
       "package": "dev.elsewhere.mobile",

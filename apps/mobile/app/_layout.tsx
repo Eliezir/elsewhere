@@ -1,28 +1,26 @@
-import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold } from "@expo-google-fonts/figtree";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { startBackground } from "../src/background";
+import { LookProvider } from "../src/look";
 import { openedApp } from "../src/tailscale";
-import { helperStore, hiddenStore, memoryStore, notifyStore, pairStore, skippedStore, wakeStore, welcomedStore } from "../src/pair";
-import { color } from "../src/theme";
+import { helperStore, hiddenStore, lookStore, memoryStore, notifyStore, pairStore, skippedStore, townStore, wakeStore, weatherStore, welcomedStore } from "../src/pair";
+import { SPLASH } from "../src/theme";
 import { useAppUpdates } from "../src/updates";
 
 void SplashScreen.preventAutoHideAsync();
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 export default function Layout() {
-  const [fonts, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold });
   const pair = pairStore.use();
+  const look = lookStore.use();
   useAppUpdates();
-  const ready = (fonts || fontError !== null) && pair !== undefined;
+  const ready = pair !== undefined && look !== undefined;
 
   useEffect(() => {
-    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load(), helperStore.load(), hiddenStore.load(), skippedStore.load(), welcomedStore.load()]);
+    void Promise.all([pairStore.load(), memoryStore.load(), notifyStore.load(), wakeStore.load(), helperStore.load(), hiddenStore.load(), skippedStore.load(), welcomedStore.load(), lookStore.load(), townStore.load(), weatherStore.load()]);
     void startBackground();
   }, []);
   useEffect(() => {
@@ -42,8 +40,7 @@ export default function Layout() {
   if (!ready) return null;
   return (
     <QueryClientProvider client={client}>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background } }} />
+      <LookProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: SPLASH } }} /></LookProvider>
     </QueryClientProvider>
   );
 }

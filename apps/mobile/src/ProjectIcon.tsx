@@ -22,7 +22,7 @@ export function ProjectIcon({ name, icon }: { name: string; icon?: string | null
   if (path) return <Image source={{ uri: `file://${encodeURI(path)}` }} resizeMode="contain" fadeDuration={0} accessible={false} style={tile} />;
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={[tile, { alignItems: "center", justifyContent: "center", backgroundColor: `hsl(${hue}, 43%, 29%)` }]}>
-      <Text maxFontSizeMultiplier={1} style={{ fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: `hsl(${hue}, 100%, 91%)` }}>{letterOf(name)}</Text>
+      <Text maxFontSizeMultiplier={1} style={{ fontWeight: font.bold, fontSize: 17, lineHeight: 22, color: `hsl(${hue}, 100%, 91%)` }}>{letterOf(name)}</Text>
     </View>
   );
 }

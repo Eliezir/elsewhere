@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { DevPreviewCandidate } from "@vmc/shared";
 import type { RgbAction } from "@vmc/shared/rgb";
 import { ChevronDown, ChevronRight, CircleArrowUp, ExternalLink, HardDrive, Keyboard, Lightbulb, LoaderCircle, Power, RefreshCw, Settings2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { hostSleepText, useHostSleep } from "@/components/AutoSleep";
 import { Meter } from "@/components/charts";
 import { Button } from "@/components/controls";
@@ -10,6 +10,7 @@ import { FinishShutdown } from "@/components/FinishShutdown";
 import { LightsSwitch } from "@/components/LightsSwitch";
 import { PopoverGamingMode } from "@/components/PopoverGamingMode";
 import { PowerControls } from "@/components/PowerControls";
+import { pictureOf, placeOf } from "@/components/Backdrop";
 import { useProjectsModel, type ProjectsModel } from "@/components/projects/model";
 import { Monogram, stateCopy } from "@/components/projects/parts";
 import { SwapText } from "@/components/projects/motion";
@@ -23,6 +24,7 @@ import { activeOf, hostKind } from "@/lib/hosts";
 import type { Destination } from "@/lib/nav";
 import { projectIdentity } from "@/lib/preview";
 import { useSettings } from "@/lib/settings";
+import { useShowing } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import mark from "@/assets/retro.png";
 
@@ -201,6 +203,7 @@ export function PopoverView() {
   const disk = health && health.diskTotalGb > 0 ? health : null;
   const latency = online ? snapshot.data?.latencyMs : null;
   const ref = useFittedWindow();
+  const place = placeOf(useShowing().scene);
   const refresh = useAction(async () => {
     const next = await window.api.refreshLinkStatus();
     if (next.state === "ok") await Promise.allSettled([snapshot.refetch(), model.canScan ? model.rescan() : null]);
@@ -211,7 +214,7 @@ export function PopoverView() {
 
   return (
     <div className="tray-window"><main className="tray" ref={ref}>
-      <header>
+      <header style={place ? { "--sky": `url("${pictureOf(place, "soft")}")` } as CSSProperties : undefined}>
         <img src={mark} alt="" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate">{state === "empty" ? "Elsewhere" : name}</h1>
@@ -251,7 +254,7 @@ export function PopoverView() {
         )}
         <Problem action={refresh} />
         {next && (
-          <button type="button" className="tray-row rounded-[14px] bg-[var(--status-positive-fill)]!" onClick={() => open("update")}>
+          <button type="button" className="tray-row rounded-[14px] bg-[var(--color-muted)]!" onClick={() => open("update")}>
             <CircleArrowUp size={17} aria-hidden />
             <RowText title={`Elsewhere ${next.version} is out`} detail="See how to update" /><ChevronRight size={14} aria-hidden />
           </button>

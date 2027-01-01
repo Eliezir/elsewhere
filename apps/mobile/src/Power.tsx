@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Hourglass, Moon, Power as PowerIcon, RotateCcw, ChevronRight } from "lucide-react-native";
 import { sendPower, shutDownWhenFinished } from "./check";
+import { usePaper } from "./look";
 import type { Action } from "./state";
-import { color } from "./theme";
 import { DockLine, DockText, Key, Keys, Press, Row } from "./ui";
 
 const ACTIONS: { id: Action; label: string; ask: string; icon: typeof Moon }[] = [
@@ -22,6 +22,7 @@ function backOn(action: Action, canWake: boolean): string {
 
 /** The three power keys, or the question before one of them. */
 export function Power({ asking, choose, canWake, canFinish, onSent }: { /** The PC can wait for everything to finish, and isn't doing that yet. */ canFinish: boolean; asking: Action | null; choose: (next: Action | null) => void; canWake: boolean; onSent: () => void }) {
+  const paper = usePaper();
   const send = useMutation({
     mutationFn: (input: { action: Action; force: boolean }) => sendPower(input.action, input.force),
     onSuccess: (result) => {
@@ -61,7 +62,7 @@ export function Power({ asking, choose, canWake, canFinish, onSent }: { /** The 
       </DockText>
       {action.id === "shutdown" && canFinish && (
         <Press disabled={send.isPending || finish.isPending} onPress={() => finish.mutate()}>
-          <Row dark first icon={<Hourglass size={20} color={color.mint} />} title={finish.isPending ? "Telling your PC…" : "When everything finishes"} detail={`Not now, but once no agent or build has run for ${FINISH_MINUTES} minutes`} end={<ChevronRight size={20} color={color.onDarkSoft} />} />
+          <Row lines={2} first icon={<Hourglass size={20} color={paper.accent} />} title={finish.isPending ? "Telling your PC…" : "When everything finishes"} detail={`Not now, but once no agent or build has run for ${FINISH_MINUTES} minutes`} end={<ChevronRight size={20} color={paper.textSoft} />} />
         </Press>
       )}
       <Keys>

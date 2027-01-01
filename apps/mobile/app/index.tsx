@@ -4,13 +4,14 @@ import * as Haptics from "expo-haptics";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Check, ChevronRight, Download, Ellipsis, ExternalLink, Power as PowerIcon, RotateCcw, Sun, X } from "lucide-react-native";
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { stayOn } from "../src/api";
 import { askToNotify, refreshNotification, seeOff } from "../src/background";
 import { openChat, tapOf } from "../src/chats";
 import { keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
 import { Controls } from "../src/Controls";
+import { usePaper } from "../src/look";
 import { native } from "../src/native";
 import { Now } from "../src/Now";
 import { hiddenStore, memoryStore, pairStore, skippedStore, useCanWake, wakeStore } from "../src/pair";
@@ -20,7 +21,7 @@ import { Quick } from "../src/Quick";
 import { ProjectIcon, useIcons } from "../src/ProjectIcon";
 import { leavesAt, secondsLeft, shows, WAKE_MS, type Action, type Sent, type State } from "../src/state";
 import { forgetTailscaleError, turnOnTailscale, useTailscale } from "../src/tailscale";
-import { color, font, sceneOf } from "../src/theme";
+import { font, sceneOf } from "../src/theme";
 import { Tour, type Spot, type TourStop } from "../src/Tour";
 import { Card, Dock, DockLine, DockText, Headline, Key, Keys, Press, RoundButton, Row, Scenery, Text, TopBar } from "../src/ui";
 import { openApk, useNewApk } from "../src/updates";
@@ -35,6 +36,7 @@ const isAction = (value: unknown): value is Action => value === "sleep" || value
 
 function Pc({ pair }: { pair: PhonePair }) {
   const link = useLocalSearchParams<{ ask?: string; tour?: string }>();
+  const paper = usePaper();
   const [asking, setAsking] = useState<Action | null>(null);
   const [pulling, setPulling] = useState(false);
   const canWake = useCanWake();
@@ -84,13 +86,13 @@ function Pc({ pair }: { pair: PhonePair }) {
   return (
     <View style={{ flex: 1 }}>
     <View style={{ flex: 1 }} importantForAccessibility={touring ? "no-hide-descendants" : "auto"} aria-hidden={touring}>
-    <Scenery scene={scene} turning={sent && { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) }} lift={status && !sent ? 130 : state === "no-answer" ? 60 : 0} dim={asking !== null && status !== null && !sent}>
-      <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<View ref={menu} collapsable={false}><RoundButton label="Settings" icon={<Ellipsis size={20} color={color.onDark} />} onPress={() => router.push("/settings")} /></View>} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 120 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[color.accent]} />}>
+    <Scenery scene={scene} turning={sent ? { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) } : state === "waking" && checked?.memory.wakeAt ? { into: "on", from: checked.memory.wakeAt, to: checked.memory.wakeAt + WAKE_MS } : null} dim={asking !== null && status !== null && !sent}>
+      <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<View ref={menu} collapsable={false}><RoundButton label="Settings" icon={(ink) => <Ellipsis size={20} color={ink} />} onPress={() => router.push("/settings")} /></View>} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 200 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[paper.accent]} progressBackgroundColor={paper.card} />}>
         {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. ${finishes(status.idle) ? "Everything has finished" : "Nobody is using it"}.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
         {status && !sent && asking === null && <Live pair={pair} status={status} quick={quick} onChange={refetch} />}
       </ScrollView>
-      <Dock scene={scene} spot={dock}>
+      <Dock spot={dock}>
         {!checked || !state ? <DockText title={turning ? "Turning Tailscale on" : "One moment…"} />
           : sent ? <LeavingDock sent={sent} canCancel={checked.memory.canCancel} onKept={refetch} />
           : status ? (counting && asking === null ? <KeepOn pair={pair} onDone={refetch} /> : <Power canFinish={status.can.includes("finish") && !finishes(status.idle)} asking={asking} choose={setAsking} canWake={canWake} onSent={refetch} />)
@@ -163,6 +165,7 @@ const gb = (value: number) => `${value >= 10 ? Math.round(value) : value.toFixed
 
 function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: PhoneStatus; quick: RefObject<Spot | null>; onChange: () => void }) {
   const { health } = status;
+  const paper = usePaper();
   const hidden = hiddenStore.use() ?? [];
   const [withAgents, withProjects] = [shows("agents", hidden), shows("projects", hidden)];
   const asks = withAgents ? status.asks : [];
@@ -181,7 +184,7 @@ function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: Phon
           {asks.map((ask, i) => (
             <Press key={ask.link} onPress={() => openChat(ask)}>
               <Row first={i === 0} titleLines={4} lines={2} icon={<ProjectIcon name={ask.project || ask.title} icon={ask.icon} />} title={ask.question} detail={askLine(ask)}
-                end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Now asks label={false} /><ExternalLink size={18} color={color.textSoft} /></View>} />
+                end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Now asks label={false} /><ExternalLink size={18} color={paper.textSoft} /></View>} />
             </Press>
           ))}
         </Card>
@@ -201,13 +204,13 @@ function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: Phon
           const asks = agent.chats?.some(({ state }) => state === "waiting") ?? false;
           const row = (
             <Row first={i === 0} icon={<ProjectIcon name={agent.repo ?? agent.project} icon={agent.icon} />} title={agent.repo ?? agent.project} detail={agentLine(agent)}
-              end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>{(asks || isWorking(agent.idleSeconds)) && <Now asks={asks} />}{tap && <ChevronRight size={20} color={color.textSoft} />}</View>} />
+              end={<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>{(asks || isWorking(agent.idleSeconds)) && <Now asks={asks} />}{tap && <ChevronRight size={20} color={paper.textSoft} />}</View>} />
           );
           const key = agent.id ?? `${agent.tool}:${agent.project}:${i}`;
           return tap ? <Press key={key} onPress={tap}>{row}</Press> : <Fragment key={key}>{row}</Fragment>;
         })}
         {projects.map((project, i) => <Row key={project.port} first={i === 0 && agents.length === 0} icon={<ProjectIcon name={project.repo ?? project.name} icon={project.icon} />} title={project.repo ?? project.name} detail={project.ref ? `Running on ${project.ref}` : "Running"} end={<Text kind="small">{`:${project.port}`}</Text>} />)}
-        {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: 1, borderTopColor: color.line }]}>{nothing}</Text>}
+        {nothing && projects.length === 0 && <Text kind="small" style={[{ paddingHorizontal: 18, paddingVertical: 15 }, agents.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: paper.line }]}>{nothing}</Text>}
       </Card>}
     </View>
   );
@@ -215,23 +218,25 @@ function Live({ pair, status, quick, onChange }: { pair: PhonePair; status: Phon
 
 /** A version that can't come over the air. Closing it hides it here until the next one; Settings keeps it. */
 function NewVersion() {
+  const paper = usePaper();
   const apk = useNewApk();
   const skipped = skippedStore.use();
   if (!apk || skipped === undefined || skipped === apk.version) return null;
   return (
     <Card style={{ flexDirection: "row", alignItems: "center" }}>
       <View style={{ flex: 1 }}>
-        <Press onPress={() => openApk(apk)}><Row first lines={2} icon={<Download size={20} color={color.accent} />} title={`Elsewhere ${apk.version} is out`} detail="Tap to download, then open the file" /></Press>
+        <Press onPress={() => openApk(apk)}><Row first lines={2} icon={<Download size={20} color={paper.accent} />} title={`Elsewhere ${apk.version} is out`} detail="Tap to download, then open the file" /></Press>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={() => void skippedStore.save(apk.version)} android_ripple={{ color: "#14664c22" }} style={{ width: 52, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}><X size={18} color={color.textSoft} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={() => void skippedStore.save(apk.version)} android_ripple={{ color: `${paper.accent}22` }} style={{ width: 52, alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}><X size={18} color={paper.textSoft} /></Pressable>
     </Card>
   );
 }
 
 function Figure({ value, label, low }: { value: string; label: string; low: boolean }) {
+  const paper = usePaper();
   return (
     <View style={{ flex: 1 }} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={{ fontFamily: font.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.4, color: low ? color.warning : color.text }}>{value}</Text>
+      <Text style={{ fontWeight: font.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.4, color: low ? paper.warning : paper.text }}>{value}</Text>
       <Text kind="small">{label}</Text>
     </View>
   );
@@ -250,6 +255,7 @@ function KeepOn({ pair, onDone }: { pair: PhonePair; onDone: () => void }) {
 /** The PC isn't answering: what this phone can tell about why, and what helps. */
 function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Checked; busy: boolean; retry: () => void; wake: () => void; waking: boolean; problem: string | null }) {
   const { state, memory, at } = checked;
+  const paper = usePaper();
   const [failed, setFailed] = useState<string | null>(null);
   const alexa = wakeStore.use();
   const open = (url: string, name: string) => void Linking.openURL(url).then(() => setFailed(null), () => setFailed(`${name} didn't open. Open it yourself.`));
@@ -269,9 +275,9 @@ function Silent({ checked, busy, retry, wake, waking, problem }: { checked: Chec
   return (
     <>
       <View>
-        <Row dark first icon={<Check size={20} color={color.mint} />} title="Phone's internet" detail="Working" />
-        <Row dark icon={<Check size={20} color={color.mint} />} title="Tailscale on this phone" detail="On" />
-        <Row dark icon={<X size={20} color={color.amber} />} title={memory.name ?? "Your PC"} detail={memory.seenAt ? `No answer. Last seen ${clock(memory.seenAt, at)}` : "No answer. It may be asleep or off."} />
+        <Row lines={2} first icon={<Check size={20} color={paper.accent} />} title="Phone's internet" detail="Working" />
+        <Row lines={2} icon={<Check size={20} color={paper.accent} />} title="Tailscale on this phone" detail="On" />
+        <Row lines={2} icon={<X size={20} color={paper.warning} />} title={memory.name ?? "Your PC"} detail={memory.seenAt ? `No answer. Last seen ${clock(memory.seenAt, at)}` : "No answer. It may be asleep or off."} />
       </View>
       {error}
       <Keys>{again}{wakeKey}</Keys>
@@ -301,8 +307,8 @@ function Waiting({ since }: { since: number }) {
   return (
     <View style={{ padding: 14, gap: 12 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text kind="strong" style={{ color: color.onDark }}>{`Waiting for ${Math.round(passed / 1000)} s`}</Text>
-        <Text style={{ color: color.onDarkSoft }}>{`up to ${WAKE_MS / 60_000} min`}</Text>
+        <Text kind="strong">{`Waiting for ${Math.round(passed / 1000)} s`}</Text>
+        <Text kind="small">{`up to ${WAKE_MS / 60_000} min`}</Text>
       </View>
       <Bar label="Waiting for the PC to wake" from={since} to={since + WAKE_MS} />
     </View>

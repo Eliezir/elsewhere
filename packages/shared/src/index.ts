@@ -7,6 +7,8 @@ export * from "./move";
 export * from "./move-plan";
 export * from "./bridge";
 export * from "./features";
+export * from "./theme";
+export * from "./weather";
 export * from "./ports";
 export * from "./shutdown";
 export * from "./hostSleep";

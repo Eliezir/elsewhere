@@ -47,7 +47,7 @@ export function Tour({ ask, onEnd }: { ask: boolean; onEnd: () => void }) {
       </Panel>
       {steps && (
         <Joyride run continuous steps={steps} tooltipComponent={Bubble}
-          options={{ skipBeacon: true, blockTargetInteraction: true, overlayClickAction: false, dismissKeyAction: false, overlayColor: "#0b2b24b3", arrowColor: "#f8f6ef", spotlightPadding: 6, spotlightRadius: 16, scrollDuration: 0, scrollOffset: 90, zIndex: 60 }}
+          options={{ skipBeacon: true, blockTargetInteraction: true, overlayClickAction: false, dismissKeyAction: false, overlayColor: "var(--tour-shade)", arrowColor: "var(--color-background)", spotlightPadding: 6, spotlightRadius: 16, scrollDuration: 0, scrollOffset: 90, zIndex: 60 }}
           onEvent={({ type }) => { if (type === EVENTS.TOUR_END) onEnd(); }} />
       )}
     </>

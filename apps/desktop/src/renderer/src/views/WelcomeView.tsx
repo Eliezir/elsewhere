@@ -22,6 +22,8 @@ import { useMotionPreset } from "@/lib/motion";
 import { useTailscaleStatus } from "@/lib/queries";
 import { useSettings, type Settings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import mark from "@/assets/retro.png";
+import { TopBar } from "@/components/TopBar";
 
 /** The tour of the app is the last one. It happens on Home. */
 const STEPS = ["Connect", "Choose", "Set up", "Look around"] as const;
@@ -109,7 +111,7 @@ function Connect({ onNext }: { onNext: () => void }) {
               const chosen = host.trim() === peer.name;
               return (
                 <button key={peer.dnsName || peer.name} type="button" aria-pressed={chosen} onClick={() => setHost(peer.name)}
-                  className={cn("ui-pressable flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3.5 text-sm font-semibold", chosen ? "border-[var(--accent)] bg-[var(--status-positive-fill)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] hover:bg-[var(--state-subtle-hover)]")}>
+                  className={cn("ui-pressable flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3.5 text-sm font-semibold", chosen ? "border-[var(--accent)] bg-[var(--color-muted)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] hover:bg-[var(--state-subtle-hover)]")}>
                   <Network size={16} aria-hidden className="text-[var(--accent)]" />{peer.name}
                   {!peer.online && <span className="text-xs font-normal text-[var(--text-secondary)]">Offline</span>}
                 </button>
@@ -183,8 +185,9 @@ export function WelcomeView({ onDone }: { onDone: (tour: boolean) => void }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <aside className="welcome-rail">
+    <>
+      <aside className={"app-rail welcome-rail " + window.api.platform}>
+        <div className={"rail-top drag " + window.api.platform}>{!mac() && <><img src={mark} alt="" /><strong>Elsewhere</strong></>}</div>
         <ol aria-label="First steps">
           {STEPS.map((label, i) => {
             // A connection left for later isn't done.
@@ -196,8 +199,9 @@ export function WelcomeView({ onDone }: { onDone: (tour: boolean) => void }) {
             );
           })}
         </ol>
-        <span className="rail-signature">by Done.</span>
       </aside>
+      <div className="shell-main">
+      <TopBar title="Welcome" />
       <main className="inset-content">
         <AnimatePresence initial={false} mode="popLayout">
           <motion.div key={step} {...preset.fadeRise} className="page-motion">
@@ -222,6 +226,7 @@ export function WelcomeView({ onDone }: { onDone: (tour: boolean) => void }) {
           </motion.div>
         </AnimatePresence>
       </main>
-    </div>
+      </div>
+    </>
   );
 }

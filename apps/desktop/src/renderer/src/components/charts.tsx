@@ -54,7 +54,7 @@ export function Meter({ value, color = "var(--accent)", track = "var(--inset)", 
   );
 }
 
-export function AreaChart({ values, color = "var(--ok)" }: { values: readonly number[]; color?: string }) {
+export function AreaChart({ values, color = "var(--accent)" }: { values: readonly number[]; color?: string }) {
   const reduce = useReducedMotion();
   const draw = useFirstDraw("area") && !reduce;
   const max = Math.max(...values, 1);

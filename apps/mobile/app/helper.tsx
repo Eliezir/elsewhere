@@ -6,8 +6,9 @@ import { useState } from "react";
 import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { refreshNotification } from "../src/background";
 import { Field } from "../src/Field";
+import { usePaper } from "../src/look";
 import { helperStore } from "../src/pair";
-import { color, font } from "../src/theme";
+import { font } from "../src/theme";
 import { BackButton, Card, Dock, DockLine, DockText, Headline, Key, Keys, Scenery, Text, TopBar } from "../src/ui";
 import { useScanner } from "../src/useScanner";
 
@@ -20,6 +21,7 @@ const STEPS = [
 
 /** Opened by the choice on the wake screen and by elsewhere://helper links. A link never saves by itself: it only fills this screen. */
 export default function Helper() {
+  const paper = usePaper();
   const link = useLocalSearchParams<{ host?: string; port?: string; token?: string }>();
   const saved = helperStore.use();
   const [code, setCode] = useState("");
@@ -56,7 +58,7 @@ export default function Helper() {
     void refreshNotification();
   };
   return (
-    <Scenery scene="dawn" dim>
+    <Scenery dim>
       <TopBar name="Home helper" action={<BackButton />} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18, paddingBottom: 12 }}>
@@ -65,14 +67,14 @@ export default function Helper() {
             <Card style={{ marginHorizontal: 16, padding: 18, gap: 14 }}>
               {STEPS.map((step, i) => (
                 <View key={step} style={{ flexDirection: "row", gap: 12 }}>
-                  <Text style={{ width: 16, fontFamily: font.bold, color: color.accent }}>{i + 1}</Text>
+                  <Text style={{ width: 16, fontWeight: font.bold, color: paper.accent }}>{i + 1}</Text>
                   <Text style={{ flex: 1 }}>{step}</Text>
                 </View>
               ))}
             </Card>
           )}
         </ScrollView>
-        <Dock scene="dawn">
+        <Dock>
           {found ? (
             <>
               <DockText title="Use this helper?">

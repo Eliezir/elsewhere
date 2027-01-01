@@ -35,7 +35,7 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function List({ children }: { children: ReactNode }) {
-  return <ul className="flex flex-col gap-2">{children}</ul>;
+  return <ul className="row-group">{children}</ul>;
 }
 
 /** Above each list: what ticking does, the filter, and choosing all of it at once. */
@@ -73,8 +73,8 @@ function Overview({ scan, space, go }: { scan: SpaceReady; space: Space; go: (se
     </Button>
   );
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3 rounded-[14px] bg-[var(--inset)] px-4 py-3 text-[13px] leading-relaxed">
+    <div className="row-group">
+      <div className="card flex items-center gap-3 px-4 py-3 text-[13px] leading-relaxed">
         <ClaudeMark size={16} className={cn(space.reviewing && "animate-pulse")} />
         <p className="min-w-0 flex-1" role="status">{space.reviewing ? "Claude is reviewing the list…" : space.reviewText ?? "Scan again to get Claude's advice."}</p>
         {!space.reviewing && picks.length > 0 && choose(picks, "Claude's picks")}

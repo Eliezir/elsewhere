@@ -1,4 +1,6 @@
 import { pairLink, parsePairLink, type PhonePair } from "@vmc/shared/phone";
+import { LookSchema, NEW_LOOK, type Look } from "@vmc/shared/theme";
+import { TownSchema, WeatherSchema, type Town, type Weather } from "@vmc/shared/weather";
 import { EMPTY, hiddenFrom, type Memory, type Notify, type Part } from "./state";
 import { createStore } from "./store";
 import { helperLink, parseHelperLink, type HelperPair } from "@vmc/shared/helper";
@@ -15,6 +17,15 @@ export const welcomedStore = createStore<boolean>("elsewhere.welcomed", false, (
 export const skippedStore = createStore<string>("elsewhere.skipped", "", String, String);
 /** Whether opening the app turns Tailscale on. */
 export const autoTailscaleStore = createStore<boolean>("elsewhere.auto-tailscale", true, (text) => text !== "false", String);
+/** The theme. */
+export const lookStore = createStore<Look>("elsewhere.look", NEW_LOOK, (text) => LookSchema.parse(JSON.parse(text)));
+/** The town the Weather theme follows, typed by hand. */
+export const townStore = createStore<Town | null>("elsewhere.town", null, (text) => TownSchema.parse(JSON.parse(text)));
+/** The last reading, kept so the app opens under the right sky. */
+export const weatherStore = createStore<{ town: string; weather: Weather } | null>("elsewhere.weather", null, (text) => {
+  const saved = JSON.parse(text) as { town?: unknown; weather?: unknown };
+  return typeof saved.town === "string" ? { town: saved.town, weather: WeatherSchema.parse(saved.weather) } : null;
+});
 export const wakeStore = createStore<WakeKey | null>("elsewhere.wake", null, (text) => JSON.parse(text) as WakeKey);
 /** A computer at home that wakes the PC. */
 export const helperStore = createStore<HelperPair | null>("elsewhere.helper", null, parseHelperLink, (helper) => (helper ? helperLink(helper) : ""));

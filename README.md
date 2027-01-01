@@ -73,6 +73,17 @@ Click the macOS menu bar icon to open a running project's preview, lend the keyb
 
 If a host needs approval, open **Settings → Connection** and review the selected computer before approving in the browser. **Checking SSH** means a probe is pending. **No host configured** means you need to add a computer.
 
+### Choose a theme
+
+**Settings → Appearance → Theme** has four places, Forest, Lake, Meadow and Snow, and two more:
+
+- **Clear** has no picture, in light, dark, or the same as your computer. On a Mac, and on Windows 11 from version 22H2, your desktop shows through the window.
+- **Weather** changes with the sky of a town you choose: sun, clouds, fog, rain, snow, sunrise, sunset and night.
+
+The cabin in each place is your PC. Its light is on while the PC is. The menu bar panel follows the theme, and the Android app has its own choice in its settings.
+
+The weather comes from [Open-Meteo](https://open-meteo.com/), without an account. It gets the town you typed, rounded to about 11 km, and nothing else about you or your PC. Like any website, it sees your internet address. Without the Weather theme, Elsewhere never contacts it.
+
 ### Review storage
 
 **Home → Review storage** opens Cleanup. WSL free space excludes reserved filesystem blocks. The Windows drive can have a different amount available.

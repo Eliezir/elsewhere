@@ -66,7 +66,7 @@ export function ProjectRow({ project, model, variant }: { project: DevPreviewCan
           )}
         </div>
       </div>
-      <code className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">:{project.port}</code>
+      <code className="font-mono text-xs tabular-nums text-[var(--text-primary)]">:{project.port}</code>
       <Button
         variant="outline"
         size="sm"
@@ -89,7 +89,7 @@ export function ProjectRow({ project, model, variant }: { project: DevPreviewCan
 export function ProjectList({ projects, model, variant }: { projects: DevPreviewCandidate[]; model: ProjectsModel; variant: "home" | "table" }) {
   const first = useFirstLoad();
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="row-group">
       {projects.map((project, index) => (
         <StaggerItem key={project.port} index={index} first={first}>
           <ProjectRow project={project} model={model} variant={variant} />
@@ -216,7 +216,7 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
   return (
     <div
       className={home
-        ? "flex min-h-[180px] flex-1 flex-col items-center justify-center gap-3 rounded-[18px] border-[1.5px] border-dashed border-[var(--state-row-border-hover)] px-6 py-6 text-center"
+        ? "card flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 py-6 text-center"
         : cn(ROW_CLASS, "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5")}
     >
       <span
@@ -225,7 +225,7 @@ export function ProjectsState({ model, rows, variant, scan }: { model: ProjectsM
           "grid size-9 place-items-center rounded-[10px]",
           copy.tone === "error" ? "bg-[var(--status-error-fill)] text-[var(--status-error-text)]"
             : copy.tone === "rest" ? "bg-[var(--status-warning-fill)] text-[var(--status-warning-text)]"
-            : "bg-[var(--status-positive-fill)] text-[var(--accent)]",
+            : "bg-[var(--color-muted)] text-[var(--accent)]",
         )}
       >
         <Icon size={17} />

@@ -7,7 +7,6 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { space as send } from "../src/api";
 import { pairStore } from "../src/pair";
-import { color } from "../src/theme";
 import { BackButton, Card, Dock, DockLine, DockText, Group, Headline, Key, Keys, Press, Row, Scenery, Text, Tick, TopBar } from "../src/ui";
 import { lastUsed, size } from "../src/words";
 
@@ -59,7 +58,7 @@ export default function Cleanup() {
   const caches = chosen.length - projects;
 
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name="Free up space" action={<BackButton />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 22, paddingBottom: 12 }}>
         <Headline text={space?.scan ? `${size(space.scan.freeBytes)} free.` : "Make room."} detail={space?.scan ? `Of ${size(space.scan.totalBytes)} in WSL. Your code always stays.` : "Finds downloads and build files in WSL that your tools can bring back. Nothing goes until you choose it."} />
@@ -73,9 +72,9 @@ export default function Cleanup() {
             ))}
           </Group>
         ))}
-        {space?.scan && !busy && items.length === 0 && <Text style={{ color: color.onDarkSoft, paddingHorizontal: 24 }}>Nothing worth clearing right now.</Text>}
+        {space?.scan && !busy && items.length === 0 && <Text style={{ paddingHorizontal: 24 }}>Nothing worth clearing right now.</Text>}
       </ScrollView>
-      <Dock scene="on">
+      <Dock>
         {problem && !busy && <View style={{ paddingHorizontal: 14, paddingTop: 10 }} accessibilityLiveRegion="polite"><DockLine tone="danger">{problem}</DockLine></View>}
         {!space ? (query.isError ? <Keys><Key label="Try again" tone="main" busy={query.isFetching} onPress={() => void query.refetch()} /></Keys> : <DockText title="One moment…" />)
           : space.state === "scanning" ? <Working title="Looking…" detail="Usually under a minute. You can leave this screen." />

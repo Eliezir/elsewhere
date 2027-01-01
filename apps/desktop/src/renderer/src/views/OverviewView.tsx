@@ -118,14 +118,14 @@ export function OverviewView() {
         {features.devPreview && <Projects />}
         {features.cleanup && <section data-tour="cleanup" className="cleanup-card" aria-labelledby="home-cleanup-title">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="home-cleanup-title" className="home-heading !text-white">Cleanup</h2>
-            <HardDrive size={20} aria-hidden className="text-[#b8d4c7]" />
+            <h2 id="home-cleanup-title" className="text-[13px]! font-medium! text-[var(--text-secondary)]!">Cleanup</h2>
+            <HardDrive size={18} aria-hidden className="text-[var(--text-secondary)]" />
           </div>
           {diskLoading ? (
             <div className="flex flex-col gap-2.5 py-1" aria-hidden>
-              <SkeletonBar width="62%" height={26} className="!bg-white/15" />
-              <SkeletonBar height={8} radius={999} className="!bg-white/15" />
-              <SkeletonBar width="45%" height={10} className="!bg-white/15" />
+              <SkeletonBar width="62%" height={26} />
+              <SkeletonBar height={8} radius={999} />
+              <SkeletonBar width="45%" height={10} />
             </div>
           ) : (
             <>
@@ -133,7 +133,7 @@ export function OverviewView() {
                 <SwapText value={disk ? formatDiskGb(disk.diskTotalGb - disk.diskUsedGb) + " free" : state === "empty" ? "Local storage" : "Space unknown"} />
               </strong>
               {disk ? <>
-                <Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="#aae9ba" track="#ffffff26" height={8} />
+                <Meter label="Disk used or reserved" value={(disk.diskUsedGb / disk.diskTotalGb) * 100} color="var(--accent)" track="var(--inset)" height={8} />
                 <p><SwapText value={`${formatDiskGb(disk.diskUsedGb)} of ${formatDiskGb(disk.diskTotalGb)} used${pc ? " in WSL" : ""}`} /></p>
               </> : <>
                 <div className="meter-ghost" aria-hidden><span /></div>
@@ -144,8 +144,8 @@ export function OverviewView() {
           <div className="cleanup-review">
             {pc && review.isLoading ? (
               <span className="flex flex-col gap-1.5" aria-hidden>
-                <SkeletonBar width="55%" height={11} className="!bg-white/15" />
-                <SkeletonBar width="40%" height={9} className="!bg-white/15" />
+                <SkeletonBar width="55%" height={11} />
+                <SkeletonBar width="40%" height={9} />
               </span>
             ) : <>
               <span>{review.data && pc ? `${candidates} ${candidates === 1 ? "cache" : "caches"} to review` : pc ? "Review WSL caches" : "Review disk usage"}</span>
@@ -204,7 +204,7 @@ export function OverviewView() {
       <section className="flex flex-col gap-3" aria-labelledby="home-shortcuts-title">
         <div className="flex items-center justify-between gap-3">
           <h2 id="home-shortcuts-title" className="home-heading">Shortcuts</h2>
-          {vm && <small className="text-xs text-[var(--text-secondary)]">Updated {lastReading(snapshot.dataUpdatedAt)}</small>}
+          {vm && <small className="text-xs text-[var(--text-primary)]">Updated {lastReading(snapshot.dataUpdatedAt)}</small>}
         </div>
         {pc ? (
           <div className={cn("grid gap-3 max-[760px]:grid-cols-1", ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Number(features.lights) + Number(features.keyboard)])}>

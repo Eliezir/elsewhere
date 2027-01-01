@@ -4,14 +4,15 @@ import { useState } from "react";
 import { Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { canPinWidget, pinWidget, refreshNotification } from "../src/background";
-import { NotifyChoice, PartsChoice } from "../src/Choices";
+import { LookChoice, NotifyChoice, PartsChoice } from "../src/Choices";
+import { usePaper } from "../src/look";
 import { native } from "../src/native";
 import { autoTailscaleStore, forgetPair, useCanWake } from "../src/pair";
-import { color } from "../src/theme";
 import { openApk, useNewApk, useVersion } from "../src/updates";
 import { BackButton, Group, Headline, Press, Row, Scenery, Toggle, TopBar } from "../src/ui";
 
 export default function Settings() {
+  const paper = usePaper();
   const insets = useSafeAreaInsets();
   const canWake = useCanWake();
   const auto = autoTailscaleStore.use() ?? true;
@@ -25,26 +26,27 @@ export default function Settings() {
     { text: "Forget", style: "destructive", onPress: () => void forgetPair().then(refreshNotification).then(() => router.replace("/pair")) },
   ]);
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name="Elsewhere" action={<BackButton />} />
-      <ScrollView contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
         <Headline text="Settings." />
+        <LookChoice />
         <NotifyChoice />
         <PartsChoice />
         <Group title="From far away">
-          <Press onPress={() => router.push("/wake")}><Row lines={3} first title="Wake the PC" detail={canWake ? "Set up" : "Choose what wakes it: a home helper or Alexa"} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>
+          <Press onPress={() => router.push("/wake")}><Row lines={3} first title="Wake the PC" detail={canWake ? "Set up" : "Choose what wakes it: a home helper or Alexa"} end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>
           {native && <Press role="switch" selected={auto} onPress={() => void autoTailscaleStore.save(!auto)}><Row lines={3} titleLines={2} title="Turn Tailscale on by itself" detail="When you open Elsewhere and it's off" end={<Toggle on={auto} />} /></Press>}
-          {native && <Press onPress={() => native?.openTailscale() || setTailscale("It isn't on this phone")}><Row lines={3} title="Open Tailscale" detail={tailscale} end={<ExternalLink size={18} color={color.textSoft} />} /></Press>}
-          {canPinWidget && <Press onPress={() => void pinWidget().then((ok) => setNote(ok ? null : "This launcher can't add it from here. Hold the home screen and choose Widgets."))}><Row lines={3} title="Add the widget" detail={note ?? "Resize it on the home screen: it shows more when it's larger"} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
-          {native && <Press onPress={() => native?.addTile() || setTile("Pull down the quick settings, tap the pencil, and drag PC in")}><Row lines={3} title="Add to the quick settings" detail={tile} end={<ChevronRight size={20} color={color.textSoft} />} /></Press>}
+          {native && <Press onPress={() => native?.openTailscale() || setTailscale("It isn't on this phone")}><Row lines={3} title="Open Tailscale" detail={tailscale} end={<ExternalLink size={18} color={paper.textSoft} />} /></Press>}
+          {canPinWidget && <Press onPress={() => void pinWidget().then((ok) => setNote(ok ? null : "This launcher can't add it from here. Hold the home screen and choose Widgets."))}><Row lines={3} title="Add the widget" detail={note ?? "Resize it on the home screen: it shows more when it's larger"} end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>}
+          {native && <Press onPress={() => native?.addTile() || setTile("Pull down the quick settings, tap the pencil, and drag PC in")}><Row lines={3} title="Add to the quick settings" detail={tile} end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>}
         </Group>
         <Group title="This PC">
           <Press onPress={forget}><Row lines={3} first title="Forget this PC" detail="Removes the pairing from this phone" /></Press>
         </Group>
         <Group title="This app">
-          <Press onPress={() => router.push("/setup")}><Row lines={3} first title="Tutorial" detail="Choose what you use, then see where everything is" end={<ChevronRight size={20} color={color.textSoft} />} /></Press>
+          <Press onPress={() => router.push("/setup")}><Row lines={3} first title="Tutorial" detail="Choose what you use, then see where everything is" end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>
           {version && <Press onPress={version.press}><Row lines={3} title={version.title} detail={version.detail} /></Press>}
-          {apk && <Press onPress={() => openApk(apk)}><Row lines={3} title={`Version ${apk.version} is out`} detail="Download it, open the file and choose Update. The pairing stays" end={<Download size={20} color={color.textSoft} />} /></Press>}
+          {apk && <Press onPress={() => openApk(apk)}><Row lines={3} title={`Version ${apk.version} is out`} detail="Download it, open the file and choose Update. The pairing stays" end={<Download size={20} color={paper.textSoft} />} /></Press>}
         </Group>
       </ScrollView>
     </Scenery>

@@ -14,7 +14,7 @@ function Chip({ label, count, active }: { label: string; count: number; active?:
     <span
       className={cn(
         "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-xs font-semibold tabular-nums",
-        active ? "border-transparent bg-[var(--status-positive-fill)] text-[var(--accent)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-secondary)]",
+        active ? "border-transparent bg-[var(--color-muted)] text-[var(--accent)]" : "border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-secondary)]",
       )}
     >
       {label} · {count}
@@ -81,17 +81,17 @@ export function DevPreviewView() {
         </StateSwap>
       </section>
 
-      <aside className="mt-auto shrink-0 rounded-[18px] bg-[var(--forest)] px-5 py-4 text-white">
+      <aside className="mt-auto shrink-0 card px-5 py-4">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
             <ShieldCheck size={17} aria-hidden /> Isolated preview
           </span>
-          {model.lastScan && <small className="text-xs text-[#b8d4c7]">Last scan {model.lastScan}</small>}
+          {model.lastScan && <small className="text-xs text-[var(--text-secondary)]">Last scan {model.lastScan}</small>}
         </div>
-        <p className="mt-2 text-[13px] text-[#d8f1e0]">Only the renderer comes through the SSH tunnel. Main and preload scripts stay off the Mac.</p>
-        <div className="mt-3 flex gap-6 border-t border-white/10 pt-3 text-[13px]">
-          <strong className="shrink-0 font-semibold text-[#aae9ba]">Hot reload</strong>
-          <span className="text-[#d8f1e0]">Changes show only in that project's own window.</span>
+        <p className="mt-2 text-[13px] text-[var(--text-secondary)]">Only the renderer comes through the SSH tunnel. Main and preload scripts stay off the Mac.</p>
+        <div className="mt-3 flex gap-6 border-t border-[var(--hairline)] pt-3 text-[13px]">
+          <strong className="shrink-0 font-semibold text-[var(--accent)]">Hot reload</strong>
+          <span className="text-[var(--text-secondary)]">Changes show only in that project's own window.</span>
         </div>
       </aside>
     </div>

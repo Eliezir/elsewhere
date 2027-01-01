@@ -3,6 +3,8 @@ import { IPC, type Api } from "@vmc/shared/bridge";
 
 const api: Api = {
   platform: process.platform,
+  // Windows can do it from 11 22H2, which is build 22621.
+  seeThrough: process.platform === "darwin" || (process.platform === "win32" && Number(process.getSystemVersion().split(".")[2]) >= 22621),
   getTailscaleStatus: (vmName) => ipcRenderer.invoke(IPC.tailscaleStatus, vmName),
   getMacWorktrees: (repos) => ipcRenderer.invoke(IPC.macWorktrees, { repos }),
   getLinkStatus: () => ipcRenderer.invoke(IPC.linkStatus),
@@ -17,6 +19,9 @@ const api: Api = {
   getAppVersion: () => ipcRenderer.invoke(IPC.appVersion),
   getNewVersion: () => ipcRenderer.invoke(IPC.newVersion),
   openNewVersion: (what) => ipcRenderer.invoke(IPC.newVersionOpen, what),
+  getWeather: (town) => ipcRenderer.invoke(IPC.weather, town),
+  findTowns: (text) => ipcRenderer.invoke(IPC.weatherTowns, text),
+  openWeatherSource: () => ipcRenderer.invoke(IPC.weatherSource),
   setAppPrefs: (input) => ipcRenderer.invoke(IPC.appPrefs, input),
   setForwardConfig: (input) => ipcRenderer.invoke(IPC.forwardConfig, input),
   npmMaintenanceEnabled: () => ipcRenderer.invoke(IPC.npmMaintenanceEnabled),
