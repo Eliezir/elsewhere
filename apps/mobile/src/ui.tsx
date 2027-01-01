@@ -4,7 +4,7 @@ import type { ComponentRef, ReactNode, RefObject } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text as Base, useWindowDimensions, View, type TextProps, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import mascot from "../assets/mascot.png";
-import { usePaper } from "./look";
+import { usePaper, useShowing } from "./look";
 import { font } from "./theme";
 
 export { Scenery } from "./Scenery";
@@ -38,17 +38,19 @@ export function RoundButton({ label, icon, onPress }: { label: string; /** Drawn
 export const BackButton = () => <RoundButton label="Back" icon={(ink) => <ChevronLeft size={22} color={ink} />} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />;
 
 /** The state in one or two huge words. */
-export function Headline({ text, detail, live = false }: { text: string; detail?: string; live?: boolean }) {
-  const paper = usePaper();
+export function Headline({ text, detail, live = false, overPicture = false }: { text: string; detail?: string; live?: boolean; /** The picture isn't dimmed here. */ overPicture?: boolean }) {
+  const { scene, paper } = useShowing();
   const { width } = useWindowDimensions();
   // Android cuts the tails of letters like g at the end of the last line, so an empty thin line follows it. Browsers don't, and would make that line tall.
   // About half the letter height per letter: short states get big, long ones wrap to two lines.
   const size = Math.round(Math.max(52, Math.min(82, (width - 48) / (text.length * 0.52))));
   const tail = Platform.OS === "web" ? 0 : Math.round(size * 0.2);
+  // Light letters would vanish over the bright sun or moon, which is always on the right half.
+  const besideLight = overPicture && (scene === "forest" || scene === "snow" || scene === "night") ? width * 0.53 - 24 : undefined;
   return (
     <View style={{ paddingHorizontal: 24, paddingTop: 18, gap: 10 }} accessibilityLiveRegion={live ? "polite" : "none"}>
       <Base accessibilityRole="header" accessibilityLabel={text} maxFontSizeMultiplier={1.15} style={{ fontWeight: font.bold, fontSize: size, lineHeight: Math.round(size * 1.02), letterSpacing: size * -0.045, marginBottom: -tail, color: paper.text }}>{text}{tail > 0 && <Base style={{ fontSize: 1, lineHeight: tail }}>{"\n "}</Base>}</Base>
-      {detail ? <Text style={{ fontWeight: font.medium, fontSize: 17, lineHeight: 24 }}>{detail}</Text> : null}
+      {detail ? <Text style={{ fontWeight: font.medium, fontSize: 17, lineHeight: 24, maxWidth: besideLight }}>{detail}</Text> : null}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { ChevronRight, Download, ExternalLink } from "lucide-react-native";
-import { useState } from "react";
-import { Alert, ScrollView } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { Alert, KeyboardAvoidingView, ScrollView, type View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { canPinWidget, pinWidget, refreshNotification } from "../src/background";
 import { LookChoice, NotifyChoice, PartsChoice } from "../src/Choices";
@@ -21,6 +21,9 @@ export default function Settings() {
   const [tile, setTile] = useState("Sleep or wake the PC without opening anything");
   const version = useVersion();
   const apk = useNewApk();
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrolled = useRef(0);
+  const toTop = (view: ComponentRef<typeof View> | null) => view?.measureInWindow((_x, y) => page.current?.scrollTo({ y: scrolled.current + y - insets.top - 84 }));
   const forget = () => Alert.alert("Forget this PC?", "You'll need to scan its pairing code again. What you set up to wake it is removed too.", [
     { text: "Cancel", style: "cancel" },
     { text: "Forget", style: "destructive", onPress: () => void forgetPair().then(refreshNotification).then(() => router.replace("/pair")) },
@@ -28,9 +31,10 @@ export default function Settings() {
   return (
     <Scenery dim>
       <TopBar name="Elsewhere" action={<BackButton />} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView ref={page} onScroll={({ nativeEvent }) => { scrolled.current = nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
         <Headline text="Settings." />
-        <LookChoice />
+        <LookChoice toTop={toTop} />
         <NotifyChoice />
         <PartsChoice />
         <Group title="From far away">
@@ -49,6 +53,7 @@ export default function Settings() {
           {apk && <Press onPress={() => openApk(apk)}><Row lines={3} title={`Version ${apk.version} is out`} detail="Download it, open the file and choose Update. The pairing stays" end={<Download size={20} color={paper.textSoft} />} /></Press>}
         </Group>
       </ScrollView>
+      </KeyboardAvoidingView>
     </Scenery>
   );
 }

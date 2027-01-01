@@ -89,7 +89,7 @@ function Pc({ pair }: { pair: PhonePair }) {
     <Scenery scene={scene} turning={sent ? { into: sceneOf(AFTER[sent.action]), from: sent.at, to: leavesAt(sent) } : state === "waking" && checked?.memory.wakeAt ? { into: "on", from: checked.memory.wakeAt, to: checked.memory.wakeAt + WAKE_MS } : null} dim={asking !== null && status !== null && !sent}>
       <TopBar name={checked?.memory.name ?? saved?.name ?? "Your PC"} action={<View ref={menu} collapsable={false}><RoundButton label="Settings" icon={(ink) => <Ellipsis size={20} color={ink} />} onPress={() => router.push("/settings")} /></View>} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 200 }} refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} colors={[paper.accent]} progressBackgroundColor={paper.card} />}>
-        {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. ${finishes(status.idle) ? "Everything has finished" : "Nobody is using it"}.` : detailOf(checked)} /> : <Headline text="Looking." detail="Reaching your PC over Tailscale." />}
+        {sent ? <Leaving sent={sent} name={checked?.memory.name ?? "the PC"} /> : checked && state ? <Headline overPicture live={!counting} text={counting && status ? countdown(status.idle.secondsLeft ?? 0) : headline(state, checked.memory)} detail={counting && status ? `until the PC ${status.idle.action === "sleep" ? "sleeps" : "shuts down"}. ${finishes(status.idle) ? "Everything has finished" : "Nobody is using it"}.` : detailOf(checked)} /> : <Headline overPicture text="Looking." detail="Reaching your PC over Tailscale." />}
         {status && !sent && asking === null && <Live pair={pair} status={status} quick={quick} onChange={refetch} />}
       </ScrollView>
       <Dock spot={dock}>
@@ -115,10 +115,10 @@ function withSent(checked: Checked, sent: Sent | null): Checked {
 
 function Leaving({ sent, name }: { sent: Sent; name: string }) {
   const left = secondsLeft(sent, useNow(leavesAt(sent)));
-  if (sent.action === "sleep") return <Headline live text="Going to sleep." detail="Everything stays open." />;
+  if (sent.action === "sleep") return <Headline overPicture live text="Going to sleep." detail="Everything stays open." />;
   const word = sent.action === "restart" ? "restarts" : "shuts down";
-  return left > 0 ? <Headline text={countdown(left)} detail={`until ${name} ${word}. Windows is warning anyone who's using it.`} />
-    : <Headline live text={`${leaving(sent.action)}.`} detail="Windows is closing everything." />;
+  return left > 0 ? <Headline overPicture text={countdown(left)} detail={`until ${name} ${word}. Windows is warning anyone who's using it.`} />
+    : <Headline overPicture live text={`${leaving(sent.action)}.`} detail="Windows is closing everything." />;
 }
 
 function LeavingDock({ sent, canCancel, onKept }: { sent: Sent; canCancel: boolean; onKept: () => void }) {
