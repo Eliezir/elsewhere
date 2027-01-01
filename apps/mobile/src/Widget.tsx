@@ -1,15 +1,41 @@
 import type { ReactNode } from "react";
 import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from "react-native-android-widget";
-import dawn from "../assets/scenes/dawn-wide.jpg";
-import fog from "../assets/scenes/fog-wide.jpg";
-import night from "../assets/scenes/night-wide.jpg";
-import on from "../assets/scenes/on-wide.jpg";
+import type { Place, SceneId } from "@vmc/shared/theme";
+import forest from "../assets/scenery/forest-wide.webp";
+import forestOff from "../assets/scenery/forest-wide-off.webp";
+import lake from "../assets/scenery/lake-wide.webp";
+import lakeOff from "../assets/scenery/lake-wide-off.webp";
+import meadow from "../assets/scenery/meadow-wide.webp";
+import meadowOff from "../assets/scenery/meadow-wide-off.webp";
+import snow from "../assets/scenery/snow-wide.webp";
+import snowOff from "../assets/scenery/snow-wide-off.webp";
+import night from "../assets/scenery/night-wide.webp";
+import nightOff from "../assets/scenery/night-wide-off.webp";
+import clouds from "../assets/scenery/clouds-wide.webp";
+import cloudsOff from "../assets/scenery/clouds-wide-off.webp";
+import fog from "../assets/scenery/fog-wide.webp";
+import fogOff from "../assets/scenery/fog-wide-off.webp";
+import rain from "../assets/scenery/rain-wide.webp";
+import rainOff from "../assets/scenery/rain-wide-off.webp";
+import snowday from "../assets/scenery/snowday-wide.webp";
+import snowdayOff from "../assets/scenery/snowday-wide-off.webp";
 import type { Checked } from "./check";
 import { secondsLeft } from "./state";
-import { sceneOf } from "./theme";
+import { paperOf, sceneOf, type Paper } from "./theme";
 import { clock, headline as headlineOf, shortText } from "./words";
 
-const pictures = { on, night, fog, dawn };
+/** Each place, with the cabin's light on and off. */
+const pictures: Record<Place, [on: number, off: number]> = {
+  forest: [forest, forestOff],
+  lake: [lake, lakeOff],
+  meadow: [meadow, meadowOff],
+  snow: [snow, snowOff],
+  night: [night, nightOff],
+  clouds: [clouds, cloudsOff],
+  fog: [fog, fogOff],
+  rain: [rain, rainOff],
+  snowday: [snowday, snowdayOff],
+};
 const ICONS = {
   moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
   power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
@@ -20,6 +46,7 @@ const ICONS = {
   bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   no: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
+type Colour = `#${string}`;
 interface Key { icon: keyof typeof ICONS; label: string; action: string; uri?: string; /** Filled. The first one always is. */ lit?: boolean }
 
 const retry: Key = { icon: "retry", label: "Check again", action: "CHECK" };
@@ -44,6 +71,8 @@ export interface WidgetView {
   /** Null when no PC is paired. */
   checked: Checked | null;
   canWake: boolean;
+  /** What the chosen theme shows now. */
+  scene: SceneId;
   /** Asked in the widget itself, after the PC said it's busy. */
   question?: string;
   /** Replaces the short line, when an action failed. */
@@ -51,17 +80,16 @@ export interface WidgetView {
 }
 
 /** The picture's own size. The library stretches it to the size it's given, so that size must keep this shape. */
-const PICTURE = { width: 824, height: 730 };
-const white = "#ffffff";
+const PICTURE = { width: 900, height: 600 };
 const extrabold = "Figtree_800ExtraBold";
 const semibold = "Figtree_600SemiBold";
-const Line = ({ text, size = 13, bold = false, lines = 1 }: { text: string; size?: number; bold?: boolean; lines?: number }) => <TextWidget text={text} maxLines={lines} truncate="END" style={{ color: white, fontSize: size, fontFamily: bold ? semibold : "Figtree_500Medium" }} />;
+const Line = ({ text, ink, size = 13, bold = false, lines = 1 }: { text: string; ink: Paper["text"]; size?: number; bold?: boolean; lines?: number }) => <TextWidget text={text} maxLines={lines} truncate="END" style={{ color: ink as Colour, fontSize: size, fontFamily: bold ? semibold : "Figtree_500Medium" }} />;
 
-function RoundKey({ item, main }: { item: Key; main: boolean }) {
+function RoundKey({ item, main, paper }: { item: Key; main: boolean; paper: Paper }) {
   return (
     <FlexWidget accessibilityLabel={item.label} clickAction={item.action} clickActionData={item.uri ? { uri: item.uri } : {}}
-      style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: main ? "#fffefa" : "#08201fd9" }}>
-      <SvgWidget style={{ width: 21, height: 21 }} svg={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${main ? "#142f27" : white}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[item.icon]}</svg>`} />
+      style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: (main ? paper.main : `${paper.card}e6`) as Colour }}>
+      <SvgWidget style={{ width: 21, height: 21 }} svg={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${main ? paper.onMain : paper.text}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[item.icon]}</svg>`} />
     </FlexWidget>
   );
 }
@@ -71,7 +99,10 @@ function RoundKey({ item, main }: { item: Key; main: boolean }) {
  * It only shows what the last check found, so the time of that check is on it whenever there's room.
  */
 export function PcWidget({ view, width, height }: { view: WidgetView; width: number; height: number }): React.JSX.Element {
-  const { checked } = view;
+  const { checked, scene } = view;
+  const paper = paperOf(scene);
+  const ink = paper.text;
+  const place = scene === "clear-light" || scene === "clear-dark" ? null : scene;
   const bar = height < 120;
   const narrow = width < 250;
   const tall = height >= 260 && !narrow;
@@ -83,18 +114,18 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
   const size = Math.round(Math.min(tall ? 52 : bar ? 25 : narrow ? 30 : 42, room / (headline.length * 0.53)));
   const words = (
     <FlexWidget style={{ flexDirection: "column", width: room }}>
-      {!bar && <Line bold text={`${checked?.memory.name ?? "Elsewhere"}${checked && !narrow ? ` · Checked ${clock(checked.at)}` : ""}`} />}
-      <TextWidget text={headline} maxLines={1} allowFontScaling={false} style={{ color: white, fontSize: size, fontFamily: extrabold, letterSpacing: -0.04 }} />
-      {!(bar && narrow) && <Line text={line} lines={bar ? 1 : 2} />}
+      {!bar && <Line ink={ink} bold text={`${checked?.memory.name ?? "Elsewhere"}${checked && !narrow ? ` · Checked ${clock(checked.at)}` : ""}`} />}
+      <TextWidget text={headline} maxLines={1} allowFontScaling={false} style={{ color: ink as Colour, fontSize: size, fontFamily: extrabold, letterSpacing: -0.04 }} />
+      {!(bar && narrow) && <Line ink={ink} text={line} lines={bar ? 1 : 2} />}
     </FlexWidget>
   );
-  const buttons: ReactNode = <FlexWidget style={{ flexDirection: "row", flexGap: 8 }}>{keys.map((item, i) => <RoundKey key={item.action} item={item} main={i === 0 || item.lit === true} />)}</FlexWidget>;
+  const buttons: ReactNode = <FlexWidget style={{ flexDirection: "row", flexGap: 8 }}>{keys.map((item, i) => <RoundKey key={item.action} paper={paper} item={item} main={i === 0 || item.lit === true} />)}</FlexWidget>;
   const cover = Math.max(width / PICTURE.width, height / PICTURE.height);
   const details = tall && checked?.state === "on" ? checked : null;
   return (
-    <OverlapWidget clickAction="OPEN_APP" accessibilityLabel={`${checked?.memory.name ?? "Your PC"}: ${headline} ${line}`} style={{ width: "match_parent", height: "match_parent", borderRadius: 28, overflow: "hidden", backgroundColor: "#021f13" }}>
-      <ImageWidget image={pictures[checked ? sceneOf(checked.state) : "on"]} imageWidth={Math.ceil(PICTURE.width * cover)} imageHeight={Math.ceil(PICTURE.height * cover)} resizeMode="cover" radius={28} style={{ width: "match_parent", height: "match_parent" }} />
-      <FlexWidget style={{ width: "match_parent", height: "match_parent", borderRadius: 28, backgroundGradient: { from: "rgba(0, 13, 13, 0.62)", to: bar ? "rgba(0, 13, 13, 0.35)" : "rgba(0, 13, 13, 0.15)", orientation: bar ? "LEFT_RIGHT" : "TOP_BOTTOM" } }} />
+    <OverlapWidget clickAction="OPEN_APP" accessibilityLabel={`${checked?.memory.name ?? "Your PC"}: ${headline} ${line}`} style={{ width: "match_parent", height: "match_parent", borderRadius: 28, overflow: "hidden", backgroundColor: paper.base as Colour }}>
+      {place && <ImageWidget image={pictures[place][!checked || sceneOf(checked.state) === "on" ? 0 : 1]} imageWidth={Math.ceil(PICTURE.width * cover)} imageHeight={Math.ceil(PICTURE.height * cover)} resizeMode="cover" radius={28} style={{ width: "match_parent", height: "match_parent" }} />}
+      <FlexWidget style={{ width: "match_parent", height: "match_parent", borderRadius: 28, backgroundGradient: { from: `${paper.base}cc` as Colour, to: `${paper.base}${bar ? "80" : "38"}` as Colour, orientation: bar ? "LEFT_RIGHT" : "TOP_BOTTOM" } }} />
       {bar ? (
         <FlexWidget style={{ width: "match_parent", height: "match_parent", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>{words}{buttons}</FlexWidget>
       ) : (
@@ -102,9 +133,9 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
           {words}
           <FlexWidget style={{ width: "match_parent", flexDirection: "column", flexGap: 12 }}>
             {details && (
-              <FlexWidget style={{ width: "match_parent", flexDirection: "column", flexGap: 3, padding: 14, borderRadius: 18, backgroundColor: "#08201fd9" }}>
-                {details.memory.freeGb !== null && <Line bold size={15} text={`${Math.round(details.memory.freeGb)} GB free on disk`} />}
-                <Line lines={2} text={details.memory.working.length ? `Working: ${details.memory.working.join(", ")}` : "No agent is working"} />
+              <FlexWidget style={{ width: "match_parent", flexDirection: "column", flexGap: 3, padding: 14, borderRadius: 18, backgroundColor: `${paper.card}e6` as Colour }}>
+                {details.memory.freeGb !== null && <Line ink={ink} bold size={15} text={`${Math.round(details.memory.freeGb)} GB free on disk`} />}
+                <Line ink={ink} lines={2} text={details.memory.working.length ? `Working: ${details.memory.working.join(", ")}` : "No agent is working"} />
               </FlexWidget>
             )}
             <FlexWidget style={{ width: "match_parent", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

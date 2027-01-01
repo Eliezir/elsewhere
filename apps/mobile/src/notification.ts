@@ -5,7 +5,7 @@ import { busyCard, cardOf, questionCard, type Category, type Shown } from "./car
 import { fetchIcons, iconFile } from "./icons";
 import { native } from "./native";
 import { memoryStore, notifyStore, wakeWays } from "./pair";
-import { leavesAt, noticeOf, showsNotification } from "./state";
+import { goneKey, leavesAt, noticeOf, showsNotification } from "./state";
 import type { TileAction } from "./tile";
 
 const ID = "elsewhere-pc";
@@ -63,7 +63,7 @@ async function put({ card, category, sticky = false }: Shown, force = false): Pr
 
 const isUp = async () => (await Notifications.getPresentedNotificationsAsync().catch(() => [])).some(({ request }) => request.identifier === ID);
 
-/** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because it can be swiped away. */
+/** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because the one that says the PC is on can be swiped away. */
 export async function showNotification({ state: found, memory, at, net }: Pick<Checked, "state" | "memory" | "at"> & Partial<Pick<Checked, "net">>, fresh: boolean): Promise<void> {
   const { alexa, helper } = await wakeWays();
   const state = noticeOf(found, memory, helper !== null && alexa === null);
@@ -74,13 +74,16 @@ export async function showNotification({ state: found, memory, at, net }: Pick<C
     return;
   }
   const off = state === "tailscale-off";
-  if (off && memory.toldOff && !(await isUp())) return;
+  const gone = goneKey(state, memory);
+  // Said once, and swiped away since.
+  if ((off ? memory.toldOff : gone !== null && memory.toldGone === gone) && !(await isUp())) return;
   if (state === "on") await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
   const next = cardOf(state, memory, at, alexa !== null || helper !== null, iconFile);
   // It may have been held while the pictures came in.
   if (Date.now() < heldUntil) return;
   if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
   if (off) await memoryStore.update((current) => (current.toldOff ? current : { ...current, toldOff: true }));
+  else if (gone !== null && memory.toldGone !== gone) await memoryStore.update((current) => ({ ...current, toldGone: gone }));
 }
 
 let leaving: Promise<void> | null = null;

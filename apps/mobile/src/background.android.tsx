@@ -5,9 +5,10 @@ import { AppState } from "react-native";
 import { registerWidgetTaskHandler, requestPinWidget, requestWidgetUpdate, type WidgetInfo } from "react-native-android-widget";
 import { check, checkUntil, followChecks, keepOn, sendPower, shutDownWhenFinished, switchLights, wakePc, type Checked } from "./check";
 import { forgetIcons } from "./icons";
+import { refreshWeather, sceneNow } from "./look";
 import { native } from "./native";
 import { handleTap, setUpNotification, showNotification } from "./notification";
-import { pairStore, wakeWays } from "./pair";
+import { lookStore, pairStore, townStore, wakeWays, weatherStore } from "./pair";
 import { EMPTY } from "./state";
 import { tileOf } from "./tile";
 import { PcWidget, type WidgetView } from "./Widget";
@@ -25,7 +26,7 @@ let drawn = "";
 const draw = (view: WidgetView) => ({ width, height }: WidgetInfo) => <PcWidget view={view} width={width} height={height} />;
 const viewOf = async (checked: Checked | null, extra: Pick<WidgetView, "question" | "problem"> = {}): Promise<WidgetView> => {
   const { alexa, helper } = await wakeWays();
-  return { checked, canWake: alexa !== null || helper !== null, ...extra };
+  return { checked, canWake: alexa !== null || helper !== null, scene: await sceneNow(), ...extra };
 };
 
 function setTile({ checked, canWake }: WidgetView): void {
@@ -38,7 +39,7 @@ async function follow(checked: Checked): Promise<void> {
   last = checked;
   const view = await viewOf(checked);
   const { memory, state } = checked;
-  const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, memory.stayed, memory.finish, memory.canFinish, memory.lights, view.canWake, Math.floor(checked.at / 300_000)]);
+  const next = JSON.stringify([state, memory.name, memory.working, memory.agents, memory.freeGb && Math.round(memory.freeGb), memory.sent, memory.stayed, memory.finish, memory.canFinish, memory.lights, view.canWake, view.scene, Math.floor(checked.at / 300_000)]);
   const changed = next !== drawn;
   drawn = next;
   setTile(view);
@@ -92,6 +93,8 @@ registerWidgetTaskHandler(async ({ widgetAction, clickAction, widgetInfo, render
   await onWidget(clickAction, widgetInfo, renderWidget);
 });
 TaskManager.defineTask(CHECK_TASK, async () => {
+  // First, so the widget is drawn with the sky of now.
+  await refreshWeather();
   await check(10_000);
   return BackgroundTask.BackgroundTaskResult.Success;
 });
@@ -100,8 +103,19 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(TAP_TASK, async ({
 });
 const ready = setUpNotification().then(() => Notifications.registerTaskAsync(TAP_TASK)).catch(() => {});
 
+/** The widget wears the same theme as the app. */
+async function dressWidget(): Promise<void> {
+  const view = await viewOf(last);
+  const next = JSON.stringify([view.scene, last?.at]);
+  if (next === dressed) return;
+  dressed = next;
+  await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) });
+}
+let dressed = "";
+
 /** While the app is open. The background task covers the rest. */
 export async function startBackground(): Promise<void> {
+  for (const store of [lookStore, townStore, weatherStore]) store.onChange(() => void dressWidget().catch(() => {}));
   Notifications.addNotificationResponseReceivedListener((response) => void handleTap(response));
   await ready;
   await BackgroundTask.registerTaskAsync(CHECK_TASK, { minimumInterval: 15 }).catch(() => {});
@@ -109,8 +123,8 @@ export async function startBackground(): Promise<void> {
 
 export const pinWidget = (): Promise<boolean> => requestPinWidget({ widgetName: WIDGET }).catch(() => false);
 
-/** After the setting changed, or the PC was forgotten. */
-export async function refreshNotification(): Promise<void> {
+/** After the setting changed, or the PC was forgotten. `again` also brings back what was swiped away. */
+export async function refreshNotification(again = false): Promise<void> {
   if ((await pairStore.load()) === null) {
     last = null;
     drawn = "";
@@ -119,5 +133,5 @@ export async function refreshNotification(): Promise<void> {
     const view = await viewOf(null);
     setTile(view);
     await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) });
-  } else if (last) await showNotification(last, true);
+  } else if (last) await showNotification(again ? { ...last, memory: { ...last.memory, toldOff: false, toldGone: null } } : last, true);
 }
