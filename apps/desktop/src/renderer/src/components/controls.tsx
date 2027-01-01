@@ -27,12 +27,12 @@ export function Segmented<T extends string>({ id, label, options, value, onChang
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(option.value)}
-            className={`relative cursor-default rounded-full px-3 py-1 text-[11px] outline-none transition-colors duration-200 ${selected ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
+            className={`relative cursor-default rounded-full px-3 py-1 text-[11px] outline-none transition-colors duration-200 ${selected ? "font-medium text-[var(--on-main)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
           >
             {selected && (
               <motion.span
                 layoutId={`seg-${id}`}
-                className="absolute inset-0 rounded-full bg-[var(--accent)]/35"
+                className="absolute inset-0 rounded-full bg-[var(--main)]"
                 transition={{ type: "spring", stiffness: 500, damping: 38 }}
               />
             )}
@@ -161,7 +161,7 @@ export type ButtonState = "idle" | "loading" | "success";
 
 export interface ButtonProps extends ComponentProps<"button"> {
   children?: ReactNode;
-  /** primary: filled green. ghost (default): hairline border on a light tint. outline: hairline border on white. danger: filled red. */
+  /** primary: filled. ghost (default) and outline: a quiet capsule. danger: filled red. */
   variant?: ButtonVariant;
   /** md (default) keeps the app's current padding; sm is the compact `text-xs` size. */
   size?: ButtonSize;
@@ -181,13 +181,13 @@ export interface ButtonProps extends ComponentProps<"button"> {
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent)] text-[var(--on-accent)] hover:bg-[var(--state-primary-hover)] active:bg-[var(--state-primary-press)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
+    "bg-[var(--main)] text-[var(--on-main)] hover:bg-[var(--state-primary-hover)] active:bg-[var(--state-primary-press)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
   danger:
     "bg-[var(--down)] text-[var(--on-down)] hover:bg-[var(--state-danger-hover)] disabled:bg-[var(--inset)] disabled:text-[var(--text-muted)]",
   ghost:
-    "border border-[var(--hairline)] bg-white/5 hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-white/5",
+    "border border-transparent bg-[var(--control)] hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-[var(--control)]",
   outline:
-    "border border-[var(--hairline)] bg-[var(--glass-strong)] text-[var(--text-primary)] hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-[var(--glass-strong)]",
+    "border border-transparent bg-[var(--control)] text-[var(--text-primary)] hover:bg-[var(--state-subtle-hover)] active:bg-[var(--state-subtle-press)] disabled:text-[var(--text-muted)] disabled:hover:bg-[var(--control)]",
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {

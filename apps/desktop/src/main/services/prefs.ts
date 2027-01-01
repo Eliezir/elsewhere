@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { ALL_FEATURES, AppPrefsSchema, NEW_LOOK, type AppPrefs } from "@vmc/shared";
 
-const DEFAULTS: AppPrefs = { startAtLogin: false, runInBackground: true, showInMenuBar: true, hideFromDock: false, notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES, ...NEW_LOOK };
+const DEFAULTS: AppPrefs = { startAtLogin: false, runInBackground: true, showInMenuBar: true, hideFromDock: false, notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES, ...NEW_LOOK, scene: "forest" };
 
 let prefs: AppPrefs = DEFAULTS;
 const listeners = new Set<(prefs: AppPrefs) => void>();

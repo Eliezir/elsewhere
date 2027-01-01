@@ -26,9 +26,9 @@ export default function Settings() {
     { text: "Forget", style: "destructive", onPress: () => void forgetPair().then(refreshNotification).then(() => router.replace("/pair")) },
   ]);
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name="Elsewhere" action={<BackButton />} />
-      <ScrollView contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
         <Headline text="Settings." />
         <LookChoice />
         <NotifyChoice />

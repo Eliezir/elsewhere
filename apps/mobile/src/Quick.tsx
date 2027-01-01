@@ -8,7 +8,7 @@ import { otherLights, readLights, shutDownWhenFinished } from "./check";
 import { usePaper } from "./look";
 import { hiddenStore } from "./pair";
 import { shows } from "./state";
-import { color, font } from "./theme";
+import { font } from "./theme";
 import { Text } from "./ui";
 import { finishes, LIGHTS, waitsText } from "./words";
 
@@ -55,14 +55,14 @@ const tick = () => void Haptics.notificationAsync(Haptics.NotificationFeedbackTy
 /** A switch the size of a thumb, filled while it's on. */
 function Tile({ title, detail, icon, on, busy, disabled = false, onPress }: { title: string; detail: string; icon: (ink: string) => ReactNode; on: boolean; busy: boolean; disabled?: boolean; onPress: () => void }) {
   const paper = usePaper();
-  const ink = on ? color.light : paper.text;
+  const ink = on ? paper.onMain : paper.text;
   return (
-    <View style={{ flex: 1, borderRadius: 24, overflow: "hidden", backgroundColor: on ? paper.fill : paper.card }}>
-      <Pressable accessibilityRole="switch" accessibilityLabel={`${title}. ${detail}`} accessibilityState={{ checked: on, busy, disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress} android_ripple={{ color: on ? "#ffffff33" : `${paper.accent}22` }} style={{ flex: 1, minHeight: 148, padding: 16, gap: 10, justifyContent: "space-between" }}>
-        <View style={{ height: 24, justifyContent: "center", alignItems: "flex-start", opacity: disabled ? 0.45 : 1 }}>{busy ? <ActivityIndicator size="small" color={ink} /> : icon(on ? paper.tint : paper.accent)}</View>
+    <View style={{ flex: 1, borderRadius: 24, overflow: "hidden", backgroundColor: on ? paper.main : paper.sheet }}>
+      <Pressable accessibilityRole="switch" accessibilityLabel={`${title}. ${detail}`} accessibilityState={{ checked: on, busy, disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress} android_ripple={{ color: `${ink}22` }} style={{ flex: 1, minHeight: 148, padding: 16, gap: 10, justifyContent: "space-between" }}>
+        <View style={{ height: 24, justifyContent: "center", alignItems: "flex-start", opacity: disabled ? 0.45 : 1 }}>{busy ? <ActivityIndicator size="small" color={ink} /> : icon(on ? paper.onMain : paper.accent)}</View>
         <View>
-          <Text style={{ fontFamily: font.bold, color: ink }} numberOfLines={2}>{title}</Text>
-          <Text kind="small" numberOfLines={2} style={{ color: on ? `${color.light}cc` : paper.textSoft }}>{detail}</Text>
+          <Text style={{ fontWeight: font.bold, color: ink }} numberOfLines={2}>{title}</Text>
+          <Text kind="small" numberOfLines={2} style={{ color: on ? paper.onMain : paper.textSoft }}>{detail}</Text>
         </View>
       </Pressable>
     </View>

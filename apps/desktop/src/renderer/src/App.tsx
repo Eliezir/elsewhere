@@ -1,5 +1,7 @@
 import { AnimatedSidebarProvider } from "@/components/motion/animated-sidebar";
+import { Backdrop } from "@/components/Backdrop";
 import { Sidebar } from "@/components/Sidebar";
+import { useShowing } from "@/lib/theme";
 import { profileKey } from "@/lib/connection";
 import { VmTargetSchema } from "@vmc/shared";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
@@ -44,6 +46,7 @@ function MainWindow() {
     setPage((page) => (page.active === next ? page : { active: next, direction: navIndex(next) > navIndex(page.active) ? 1 : -1 }));
   }, [features]);
   const reduce = useReducedMotion();
+  const { scene } = useShowing();
   const [settings] = useSettings();
   const [wide, setWide] = useState(() => window.innerWidth >= 1000);
 
@@ -53,8 +56,8 @@ function MainWindow() {
   }, [settings]);
 
   useEffect(() => {
-    void window.api.setAppPrefs(prefsOf(settings));
-  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn, settings.features, settings.mode, settings.theme]);
+    void window.api.setAppPrefs(prefsOf(settings, scene));
+  }, [settings.startAtLogin, settings.runInBackground, settings.showInMenuBar, settings.hideFromDock, settings.notifyUnreachable, settings.notifyDisk, settings.notifyPorts, settings.diskWarn, settings.features, settings.mode, settings.theme, scene]);
 
   useEffect(
     () =>
@@ -67,7 +70,7 @@ function MainWindow() {
   if (!onboarded) {
     return (
       <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}>
-        <TopBar title="Welcome" sidebar={false} />
+        <Backdrop sharp={false} />
         <WelcomeView onDone={(tour) => { setActive("overview"); if (tour) setTour("first"); }} />
       </AnimatedSidebarProvider>
     );
@@ -76,10 +79,11 @@ function MainWindow() {
   return (
     <NavProvider value={setActive}>
       <AnimatedSidebarProvider className="app-shell" open={wide} onOpenChange={setWide}
-        style={{ "--sidebar-width": "218px", "--sidebar-width-icon": "68px" }}>
-        <TopBar title={NAV_ITEMS[navIndex(active)]?.label ?? ""} />
-        <div className="flex min-h-0 flex-1">
-          <Sidebar active={active} />
+        style={{ "--sidebar-width": "228px", "--sidebar-width-icon": "92px" }}>
+        <Backdrop sharp={active === "overview"} />
+        <Sidebar active={active} />
+        <div className="shell-main">
+          <TopBar title={NAV_ITEMS[navIndex(active)]?.label ?? ""} />
           <main className="inset-content">
             <AnimatePresence initial={false} custom={direction}>
               <motion.div key={active === "settings" ? active : `${active}:${profileKey(activeOf(settings))}`} className="page-motion"

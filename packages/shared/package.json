@@ -12,6 +12,7 @@
     "./rgb": "./src/rgb.ts",
     "./phone": "./src/phone.ts",
     "./theme": "./src/theme.ts",
+    "./weather": "./src/weather.ts",
     "./move-plan": "./src/move-plan.ts",
     "./voice-monkey": "./src/voiceMonkey.ts"
   },

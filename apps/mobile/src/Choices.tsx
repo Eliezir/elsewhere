@@ -1,48 +1,109 @@
-import { MODES, THEMES, type Look } from "@vmc/shared/theme";
+import { MODES, PALETTES, THEMES, type Look, type ThemeId } from "@vmc/shared/theme";
+import { findTowns, SKY_WORDS, skyOf, WEATHER_SOURCE } from "@vmc/shared/weather";
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight } from "lucide-react-native";
-import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
+import forest from "../assets/scenery/forest-thumb.webp";
+import lake from "../assets/scenery/lake-thumb.webp";
+import meadow from "../assets/scenery/meadow-thumb.webp";
+import rain from "../assets/scenery/rain-thumb.webp";
+import snow from "../assets/scenery/snow-thumb.webp";
+import snowday from "../assets/scenery/snowday-thumb.webp";
 import { askToNotify, refreshNotification } from "./background";
 import { showPart } from "./check";
-import { usePaper } from "./look";
-import { hiddenStore, lookStore, notifyStore } from "./pair";
+import { Field } from "./Field";
+import { usePaper, useShowing } from "./look";
+import { hiddenStore, lookStore, notifyStore, townStore } from "./pair";
 import type { Notify, Part } from "./state";
-import { color } from "./theme";
-import { Group, Press, Radio, Row, Text, Toggle } from "./ui";
+import { font } from "./theme";
+import { Group, Key, Keys, Press, Radio, Row, Text, Toggle } from "./ui";
+
+const PICTURES: Partial<Record<ThemeId, number[]>> = { forest: [forest], lake: [lake], meadow: [meadow], snow: [snow], weather: [meadow, rain, snowday] };
 
 export function LookChoice() {
-  const paper = usePaper();
+  const { paper } = useShowing();
   const look = lookStore.use();
   if (!look) return null;
-  const choose = (change: Partial<Look>) => void lookStore.update((now) => ({ ...look, ...now, ...change }));
+  const choose = (change: Partial<Look>) => void lookStore.update((now) => ({ ...now, ...change }));
   return (
     <Group title="Theme">
-      <View style={{ padding: 12, gap: 14 }}>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Light or dark" style={{ flexDirection: "row", borderRadius: 16, borderWidth: 1, borderColor: paper.line, overflow: "hidden" }}>
-          {MODES.map(({ id, name }) => {
-            const on = look.mode === id;
-            return (
-              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => choose({ mode: id })} android_ripple={{ color: `${paper.accent}22` }} style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: on ? paper.accent : undefined }}>
-                <Text kind="strong" style={on && { color: paper.card }}>{name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Colours" style={{ flexDirection: "row" }}>
-          {THEMES.map(({ id, name, swatch }) => {
+      <View style={{ padding: 14, gap: 14 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Theme" style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 12, marginHorizontal: -5 }}>
+          {THEMES.map(({ id, name }) => {
             const on = look.theme === id;
             return (
-              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => choose({ theme: id })} android_ripple={{ color: `${paper.accent}22`, borderless: true }} style={{ flex: 1, alignItems: "center", gap: 6, paddingVertical: 4 }}>
-                <View style={{ borderRadius: 18, borderWidth: 2, padding: 3, borderColor: on ? paper.accent : "transparent" }}>
-                  <View style={{ width: 46, height: 46, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: swatch }}>{on && <Check size={20} strokeWidth={3} color={color.light} />}</View>
+              <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={name} onPress={() => choose({ theme: id })} style={{ width: "33.33%", paddingHorizontal: 5, gap: 6 }}>
+                <View style={{ borderRadius: 20, borderWidth: 2, padding: 2, borderColor: on ? paper.accent : "transparent" }}>
+                  <View style={{ height: 76, borderRadius: 15, overflow: "hidden", flexDirection: "row", borderWidth: StyleSheet.hairlineWidth, borderColor: paper.line }}>
+                    {PICTURES[id]?.map((picture) => <Image key={picture} source={picture} resizeMode="cover" fadeDuration={0} accessible={false} style={{ flex: 1, width: undefined, height: "100%" }} />) ?? <><View style={{ flex: 1, backgroundColor: PALETTES["clear-light"].base }} /><View style={{ flex: 1, backgroundColor: PALETTES["clear-dark"].base }} /></>}
+                    {on && <View style={{ position: "absolute", right: 6, top: 6, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: paper.main }}><Check size={14} strokeWidth={3} color={paper.onMain} /></View>}
+                  </View>
                 </View>
-                <Text kind="small" style={on && { color: paper.text }}>{name}</Text>
+                <Text kind="small" style={{ textAlign: "center", ...(on && { color: paper.text, fontWeight: font.semibold }) }}>{name}</Text>
               </Pressable>
             );
           })}
         </View>
+        {look.theme === "clear" && (
+          <View accessibilityRole="radiogroup" accessibilityLabel="Light or dark" style={{ flexDirection: "row", borderRadius: 24, padding: 3, backgroundColor: paper.key }}>
+            {MODES.map(({ id, name }) => {
+              const on = look.mode === id;
+              return (
+                <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => choose({ mode: id })} style={{ flex: 1, minHeight: 48, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: on ? paper.main : undefined }}>
+                  <Text kind="strong" style={on && { color: paper.onMain }}>{name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {look.theme === "weather" && <TownChoice />}
       </View>
     </Group>
+  );
+}
+
+/** Typed by hand, so the app never needs to know where someone is. */
+function TownChoice() {
+  const { weather, paper } = useShowing();
+  const town = townStore.use();
+  const [changing, setChanging] = useState(false);
+  const [text, setText] = useState("");
+  const [name, setName] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setName(text.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const found = useQuery({ queryKey: ["towns", name], queryFn: () => findTowns(name), enabled: name.length > 1, staleTime: Infinity });
+  const note = found.isError ? "Couldn't look for towns. Check the internet and try again." : found.data?.length === 0 ? "No town with that name." : found.isLoading ? "Looking…" : null;
+  const done = () => { setChanging(false); setText(""); };
+  const source = <Text kind="small" accessibilityRole="link" onPress={() => void Linking.openURL(WEATHER_SOURCE.url).catch(() => {})} style={{ textDecorationLine: "underline", paddingVertical: 14, marginVertical: -8 }}>{`Weather by ${WEATHER_SOURCE.name}`}</Text>;
+  if (town && !changing) {
+    return (
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text kind="strong" numberOfLines={1}>{town.name}</Text>
+            <Text kind="small">{weather ? SKY_WORDS[skyOf(weather.code)] : "No reading yet, so it follows the time of day"}</Text>
+          </View>
+          <View style={{ width: 140, flexDirection: "row" }}><Key label="Change town" onPress={() => setChanging(true)} /></View>
+        </View>
+        {source}
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <Field label="Town whose weather you want" value={text} onChange={setText} placeholder="Type its name" />
+      {note && <View accessibilityLiveRegion="polite"><Text kind="small">{note}</Text></View>}
+      {found.data && found.data.length > 0 && (
+        <View style={{ borderRadius: 18, overflow: "hidden", backgroundColor: paper.key }}>
+          {found.data.map((each, i) => <Press key={`${each.lat},${each.lon},${each.area}`} onPress={() => void townStore.update(() => each).then(done)}><Row first={i === 0} title={each.name} detail={each.area} /></Press>)}
+        </View>
+      )}
+      {town && <Keys><Key label={`Keep ${town.name}`} onPress={done} /></Keys>}
+      <View style={{ gap: 2 }}><Text kind="small">Only the town is sent.</Text>{source}</View>
+    </View>
   );
 }
 

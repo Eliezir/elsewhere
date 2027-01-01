@@ -146,7 +146,7 @@ export function CleanupDialog({ open, onOpenChange, entries, sizes, icons, vmRea
               render={<motion.div {...preset.panelEnter} />}
             >
               <div className="mb-1 flex items-center justify-between gap-3">
-                <Dialog.Title className="font-normal text-[var(--heading)]" style={{ font: "20px/1.2 Caprasimo, Georgia, serif" }}>Clean up worktrees</Dialog.Title>
+                <Dialog.Title className="font-normal text-[var(--heading)]" style={{ font: "600 18px/1.3 var(--font-sans)" }}>Clean up worktrees</Dialog.Title>
                 <Dialog.Close
                   disabled={running}
                   className="ui-pressable no-drag rounded-full border border-[var(--hairline)] bg-[var(--glass-strong)] px-3 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--state-subtle-hover)] disabled:opacity-50"

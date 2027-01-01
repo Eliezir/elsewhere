@@ -1,4 +1,4 @@
-import { ALL_FEATURES, FeaturesSchema, LookSchema, NEW_LOOK, type AppPrefs, type Features, type Look } from "@vmc/shared";
+import { ALL_FEATURES, FeaturesSchema, LookSchema, NEW_LOOK, type AppPrefs, type Features, type Look, type SceneId, type Town, TownSchema } from "@vmc/shared";
 import { useCallback, useSyncExternalStore } from "react";
 import { syncActive } from "./hosts";
 
@@ -35,6 +35,8 @@ export interface Settings extends Look {
   runInBackground: boolean;
   autoForward: boolean;
   features: Features;
+  /** Whose sky the Weather theme follows. */
+  town: Town | null;
   /** The first steps are done, or were never needed. */
   onboarded: boolean;
 }
@@ -62,12 +64,13 @@ export const DEFAULT_SETTINGS: Settings = {
   autoForward: true,
   features: ALL_FEATURES,
   ...NEW_LOOK,
+  town: null,
   onboarded: false,
 };
 
 /** The settings the main process needs. */
-export function prefsOf({ startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme }: Settings): AppPrefs {
-  return { startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme };
+export function prefsOf({ startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme }: Settings, scene: SceneId): AppPrefs {
+  return { startAtLogin, runInBackground, showInMenuBar, hideFromDock, notifyUnreachable, notifyDisk, notifyPorts, diskWarn, features, mode, theme, scene };
 }
 
 export function splitLines(value: string): string[] {
@@ -86,7 +89,7 @@ export function parseSettings(raw: string | null): Settings {
     if (typeof parsed !== "object" || parsed === null) return DEFAULT_SETTINGS;
     const saved = parsed as Partial<Settings>;
     const features = FeaturesSchema.safeParse(saved.features);
-    return { ...DEFAULT_SETTINGS, onboarded: true, ...saved, features: features.success ? features.data : ALL_FEATURES, ...LookSchema.parse(saved) };
+    return { ...DEFAULT_SETTINGS, onboarded: true, ...saved, features: features.success ? features.data : ALL_FEATURES, ...LookSchema.parse(saved), town: TownSchema.nullable().catch(null).parse(saved.town ?? null) };
   } catch {
     return DEFAULT_SETTINGS;
   }

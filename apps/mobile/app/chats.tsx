@@ -21,7 +21,7 @@ export default function Chats() {
   const agent = query.data?.status?.agents.find((one) => one.id === id);
   const chats = waitingFirst(agent?.chats ?? []);
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name={agent?.repo ?? agent?.project ?? "Chats"} action={<BackButton />} />
       <ScrollView contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
         <Headline text="Chats." detail="From the last hour. They open in T3 Code." />

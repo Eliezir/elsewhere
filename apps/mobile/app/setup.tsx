@@ -16,7 +16,7 @@ export default function Setup() {
   // The first screen is already open below this one when it comes from Settings.
   const done = (tour?: "1") => void welcomedStore.save(true).catch(() => {}).then(() => router.dismissTo({ pathname: "/", params: { tour } }));
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name="Elsewhere" />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 22, paddingBottom: 24 }}>
         <Headline text={again ? "Choose." : "Paired."} detail="What do you want to use on this phone? You can change it later in Settings." />
@@ -26,7 +26,7 @@ export default function Setup() {
           <Press onPress={() => router.push("/wake")}><Row lines={3} first title="Wake the PC" detail={canWake ? "Set up" : "Needs a computer that stays on at home, or an Echo. You can do it later"} end={<ChevronRight size={20} color={paper.textSoft} />} /></Press>
         </Group>
       </ScrollView>
-      <Dock scene="on"><Keys><Key label="Skip the tour" onPress={() => done()} /><Key tone="main" label="Show me around" onPress={() => done("1")} /></Keys></Dock>
+      <Dock><Keys><Key label="Skip the tour" onPress={() => done()} /><Key tone="main" label="Show me around" onPress={() => done("1")} /></Keys></Dock>
     </Scenery>
   );
 }

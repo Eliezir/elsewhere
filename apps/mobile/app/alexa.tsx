@@ -39,7 +39,7 @@ export default function Alexa() {
     test.reset();
   };
   return (
-    <Scenery scene="dawn" dim>
+    <Scenery dim>
       <TopBar name="Wake with Alexa" action={<BackButton />} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18, paddingBottom: 12 }}>
@@ -47,14 +47,14 @@ export default function Alexa() {
           <Card style={{ marginHorizontal: 16, padding: 18, gap: 14 }}>
             {STEPS.map((step, i) => (
               <View key={step} style={{ flexDirection: "row", gap: 12 }}>
-                <Text style={{ width: 16, fontFamily: font.bold, color: paper.accent }}>{i + 1}</Text>
+                <Text style={{ width: 16, fontWeight: font.bold, color: paper.accent }}>{i + 1}</Text>
                 <Text style={{ flex: 1 }}>{step}</Text>
               </View>
             ))}
-            <Text accessibilityRole="link" onPress={() => void Linking.openURL("https://app.voicemonkey.io/routines").catch(() => {})} style={{ fontFamily: font.semibold, color: paper.accent, paddingVertical: 12, marginVertical: -8, textDecorationLine: "underline" }}>Open Voice Monkey</Text>
+            <Text accessibilityRole="link" onPress={() => void Linking.openURL("https://app.voicemonkey.io/routines").catch(() => {})} style={{ fontWeight: font.semibold, color: paper.accent, paddingVertical: 12, marginVertical: -8, textDecorationLine: "underline" }}>Open Voice Monkey</Text>
           </Card>
         </ScrollView>
-        <Dock scene="dawn">
+        <Dock>
           <View style={{ paddingHorizontal: 6, paddingTop: 6, gap: 10 }}>
             <Field label="Trigger ID" value={device ?? saved?.device ?? ""} onChange={(text) => { test.reset(); setDevice(text); }} placeholder="wake-pc-3f7k2" />
             <Field label={saved ? "Token (saved, paste a new one to replace it)" : "Token"} value={token} onChange={(text) => { test.reset(); setToken(text); }} secret />

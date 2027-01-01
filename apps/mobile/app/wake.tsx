@@ -14,7 +14,7 @@ export default function Wake() {
   const helper = helperStore.use();
   const go = <ChevronRight size={20} color={paper.textSoft} />;
   return (
-    <Scenery scene="dawn" dim>
+    <Scenery dim>
       <TopBar name="Wake the PC" action={<BackButton />} />
       <ScrollView contentContainerStyle={{ gap: 22, paddingBottom: insets.bottom + 24 }}>
         <Headline text="Wake it." detail="A sleeping PC can't hear this phone, so something at home has to wake it. Choose what you have." />

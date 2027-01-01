@@ -11,7 +11,7 @@ import { getLinkStatus, linkTooltip, onLinkChange } from "./services/link";
 import { getPrefs, hidesFromDock, keepsRunningInBackground, loadPrefs, onPrefsChange } from "./services/prefs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, Tray } from "electron";
-import { IPC, type LinkStatus } from "@vmc/shared";
+import { IPC, PALETTES, type LinkStatus } from "@vmc/shared";
 import { runScreenshotDebug } from "./debug";
 import { registerIpc } from "./ipc";
 import { createMainWindow, createPopover, paintWindows, togglePopover } from "./windows";
@@ -49,7 +49,7 @@ function applyDock(): void {
 function showMainWindow(section?: string): void {
   if (process.platform === "darwin" && screenshotPath === undefined && !hidesFromDock(getPrefs())) void app.dock?.show();
   if (mainWindow === null || mainWindow.isDestroyed()) {
-    mainWindow = createMainWindow(screenshotPath !== undefined, getPrefs().theme);
+    mainWindow = createMainWindow(screenshotPath !== undefined, getPrefs().scene);
     mainWindow.on("closed", () => {
       mainWindow = null;
       applyDock();
@@ -86,9 +86,10 @@ function trayImage(state: LinkStatus["state"]): Electron.NativeImage {
 
 let tray: Tray | null = null;
 
-/** Only "System" needs to know the computer's own setting. With the others, menus and previews stay dark, as they always were. */
+/** Menus, previews and the see-through window match what's on screen. Only Clear on "System" needs to hear the computer's own setting. */
 function syncNativeTheme(): void {
-  nativeTheme.themeSource = getPrefs().mode === "system" ? "system" : "dark";
+  const { theme, mode, scene } = getPrefs();
+  nativeTheme.themeSource = theme === "clear" && mode === "system" ? "system" : PALETTES[scene].dark ? "dark" : "light";
 }
 
 function syncTray(popover: BrowserWindow): void {
@@ -131,7 +132,7 @@ void app.whenReady().then(async () => {
   startDiskWatch();
   startVersionCheck();
   void startHomeHelper();
-  const popover = createPopover(getPrefs().theme);
+  const popover = createPopover(getPrefs().scene);
   syncTray(popover);
   onLinkChange((status) => {
     tray?.setToolTip(linkTooltip(status));
@@ -139,7 +140,7 @@ void app.whenReady().then(async () => {
   });
   onPrefsChange(() => {
     syncNativeTheme();
-    paintWindows(mainWindow, popover, getPrefs().theme);
+    paintWindows(mainWindow, popover, getPrefs().scene);
     syncTray(popover);
     syncAppMenu();
     applyDock();

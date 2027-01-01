@@ -40,13 +40,13 @@ export default function Pair() {
   const problem = scanError ?? (invalid ? "This isn't a valid pairing link." : null);
 
   return (
-    <Scenery scene="on">
+    <Scenery>
       <TopBar name="Elsewhere" />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
           {found ? <Headline text="Found your PC." detail={found.host} /> : <Headline text="Your PC, from anywhere." detail="See what it's doing and control its power, over Tailscale." />}
         </ScrollView>
-        <Dock scene="on">
+        <Dock>
           {found ? (
             <>
               <DockText title="Pair this phone?">

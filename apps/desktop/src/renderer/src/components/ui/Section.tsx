@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SectionProps {
-  /** Heading, in the serif display face. */
+  /** Heading, in the display weight. */
   title: ReactNode;
   /** Keep the title for screen readers only, when a tab or breadcrumb already shows it. */
   titleHidden?: boolean;
@@ -12,7 +12,7 @@ export interface SectionProps {
   action?: ReactNode;
   /** Heading level. Default 2. */
   level?: 2 | 3;
-  /** The rows (`SettingsRow`), 8 px apart. Anything else stacks the same way. */
+  /** The rows (`SettingsRow`) join into one list. Anything else stacks 8 px apart. */
   children: ReactNode;
   className?: string;
   id?: string;
@@ -20,14 +20,14 @@ export interface SectionProps {
 
 /**
  * A titled group in the one-column settings layout: heading (+ description and right action),
- * then a stack of white rows 8 px apart.
+ * then the rows as one list.
  */
 export function Section({ title, titleHidden = false, description, action, level = 2, children, className, id }: SectionProps) {
   const headingId = useId();
   const Heading = level === 3 ? "h3" : "h2";
   if (titleHidden) {
     return (
-      <section id={id} aria-labelledby={headingId} className={cn("flex flex-col gap-2", className)}>
+      <section id={id} aria-labelledby={headingId} className={cn("row-group", className)}>
         <Heading id={headingId} className="sr-only">{title}</Heading>
         {children}
       </section>
@@ -40,8 +40,8 @@ export function Section({ title, titleHidden = false, description, action, level
           {/* Inline font: index.css styles `.inset-content section h2` unlayered, which beats utilities. */}
           <Heading
             id={headingId}
-            className="font-normal text-[var(--heading)]"
-            style={{ font: `${level === 3 ? 17 : 20}px/1.2 Caprasimo, Georgia, serif` }}
+            className="text-[var(--heading)]"
+            style={{ font: `600 ${level === 3 ? 14 : 15}px/1.3 var(--font-sans)` }}
           >
             {title}
           </Heading>
@@ -49,7 +49,7 @@ export function Section({ title, titleHidden = false, description, action, level
         </div>
         {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
       </div>
-      <div className="flex flex-col gap-2">{children}</div>
+      <div className="row-group">{children}</div>
     </section>
   );
 }

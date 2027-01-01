@@ -514,7 +514,7 @@ function AppVersion() {
   const next = useNewVersion();
   const go = useNavigate();
   return (
-    <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-secondary)] select-text">
+    <p className="mt-6 min-h-4 pb-2 text-center text-xs text-[var(--text-primary)] select-text">
       {version && (version === "0.0.0" ? "Elsewhere, development build" : `Elsewhere ${version}`)}
       {next && <> · <button type="button" className="cursor-default underline underline-offset-2 hover:text-[var(--text-primary)]" onClick={() => go("update")}>{`Update to ${next.version}`}</button></>}
     </p>

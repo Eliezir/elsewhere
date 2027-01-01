@@ -46,7 +46,7 @@ export default function Idle() {
   const changed = now !== null && (action !== now.choice || (timed && wait !== now.minutes));
   const waits = MINUTES.includes(wait) ? MINUTES : [...MINUTES, wait].sort((a, b) => a - b);
   return (
-    <Scenery scene="on" dim>
+    <Scenery dim>
       <TopBar name="When it's idle" action={<BackButton />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 22, paddingBottom: 12 }}>
         <Headline text="When idle." detail="Idle means no agent is working, no build or test is running, and WSL is quiet. It doesn't notice games or videos in Windows." />
@@ -63,7 +63,7 @@ export default function Idle() {
           </Group>
         )}
       </ScrollView>
-      <Dock scene="on">
+      <Dock>
         {!now ? <DockText title="Reaching your PC…" /> : (
           <>
             {(save.isError || (action !== "stay" && !canWake)) && <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 6 }} accessibilityLiveRegion="polite">

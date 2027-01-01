@@ -1,3 +1,4 @@
+import type { Town, Weather } from "./weather";
 import type { NpmMaintenanceInput, NpmMaintenanceResult } from "./npmMaintenance";
 import type { RoutineInput, Routines, SpaceCleanInput, SpaceCleanResult, SpaceReview, SpaceScan, SpaceTarget } from "./space";
 import type { DevPreviewList, DevPreviewOpen, DevPreviewRequest } from "./devPreview";
@@ -64,6 +65,9 @@ export const IPC = {
   appVersion: "app:version",
   newVersion: "app:new-version",
   newVersionOpen: "app:new-version-open",
+  weather: "weather:read",
+  weatherTowns: "weather:towns",
+  weatherSource: "weather:source",
   linkStatus: "vm:link-status",
   linkRefresh: "vm:link-refresh",
   linkChanged: "vm:link-changed",
@@ -117,6 +121,8 @@ export interface NewVersion {
 
 export interface Api {
   platform: string;
+  /** Whether a window can let the desktop behind it through. */
+  seeThrough: boolean;
   getTailscaleStatus(vmName?: string): Promise<TailscaleStatus>;
   getMacWorktrees(repos: string[]): Promise<Worktree[]>;
   getVmSnapshot(input: VmInput): Promise<VmSnapshot>;
@@ -214,6 +220,11 @@ export interface Api {
   getNewVersion(): Promise<NewVersion | null>;
   /** Starts the download in the browser, or opens the page on GitHub. */
   openNewVersion(what: "download" | "page"): Promise<void>;
+  /** The sky over a town, for the Weather theme. Null when it couldn't be read. */
+  getWeather(town: Town): Promise<Weather | null>;
+  findTowns(text: string): Promise<Town[]>;
+  /** The page of the service the weather comes from. */
+  openWeatherSource(): Promise<void>;
   /** Fits the menu bar window to its content. */
   setPopoverHeight(height: number): Promise<void>;
   onNavigate(listener: (section: string) => void): () => void;

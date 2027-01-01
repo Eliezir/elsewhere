@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_FEATURES, NEW_LOOK, type AppPrefs, type LinkStatus, type VmPort } from "@vmc/shared";
 import { createNotifier, usedPercentFromDf } from "./notifier";
 
-const ON: AppPrefs = { startAtLogin: false, runInBackground: true, showInMenuBar: true, hideFromDock: false, notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES, ...NEW_LOOK };
+const ON: AppPrefs = { startAtLogin: false, runInBackground: true, showInMenuBar: true, hideFromDock: false, notifyUnreachable: true, notifyDisk: true, notifyPorts: true, diskWarn: 80, features: ALL_FEATURES, scene: "forest" as const, ...NEW_LOOK };
 const OFFLINE: LinkStatus = { state: "offline", approvalUrl: null, message: null };
 const OK: LinkStatus = { state: "ok", approvalUrl: null, message: null };
 
