@@ -2,7 +2,7 @@ import { MODES, PALETTES, THEMES, type Look, type ThemeId } from "@vmc/shared/th
 import { findTowns, SKY_WORDS, skyOf, WEATHER_SOURCE } from "@vmc/shared/weather";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import forest from "../assets/scenery/forest-thumb.webp";
 import lake from "../assets/scenery/lake-thumb.webp";
@@ -21,7 +21,7 @@ import { Group, Key, Keys, Press, Radio, Row, Text, Toggle } from "./ui";
 
 const PICTURES: Partial<Record<ThemeId, number[]>> = { forest: [forest], lake: [lake], meadow: [meadow], snow: [snow], weather: [meadow, rain, snowday] };
 
-export function LookChoice() {
+export function LookChoice({ toTop }: { /** Scrolls something to the top of the page. */ toTop: (view: ComponentRef<typeof View> | null) => void }) {
   const { paper } = useShowing();
   const look = lookStore.use();
   if (!look) return null;
@@ -57,14 +57,15 @@ export function LookChoice() {
             })}
           </View>
         )}
-        {look.theme === "weather" && <TownChoice />}
+        {look.theme === "weather" && <TownChoice toTop={toTop} />}
       </View>
     </Group>
   );
 }
 
 /** Typed by hand, so the app never needs to know where someone is. */
-function TownChoice() {
+function TownChoice({ toTop }: { toTop: (view: ComponentRef<typeof View> | null) => void }) {
+  const box = useRef<ComponentRef<typeof View>>(null);
   const { weather, paper } = useShowing();
   const town = townStore.use();
   const [changing, setChanging] = useState(false);
@@ -93,8 +94,9 @@ function TownChoice() {
     );
   }
   return (
-    <View style={{ gap: 10 }}>
-      <Field label="Town whose weather you want" value={text} onChange={setText} placeholder="Type its name" />
+    <View ref={box} collapsable={false} style={{ gap: 10 }}>
+      {/* The towns it finds come under it, where the keyboard would cover them. */}
+      <Field onFocus={() => setTimeout(() => toTop(box.current), 350)} label="Town whose weather you want" value={text} onChange={setText} placeholder="Type its name" />
       {note && <View accessibilityLiveRegion="polite"><Text kind="small">{note}</Text></View>}
       {found.data && found.data.length > 0 && (
         <View style={{ borderRadius: 18, overflow: "hidden", backgroundColor: paper.key }}>

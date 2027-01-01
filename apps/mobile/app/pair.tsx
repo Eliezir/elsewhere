@@ -44,7 +44,7 @@ export default function Pair() {
       <TopBar name="Elsewhere" />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-          {found ? <Headline text="Found your PC." detail={found.host} /> : <Headline text="Your PC, from anywhere." detail="See what it's doing and control its power, over Tailscale." />}
+          {found ? <Headline overPicture text="Found your PC." detail={found.host} /> : <Headline overPicture text="Your PC, from anywhere." detail="See what it's doing and control its power, over Tailscale." />}
         </ScrollView>
         <Dock>
           {found ? (
