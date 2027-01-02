@@ -65,7 +65,20 @@ export function useVersion(): { title: string; detail: string; press: () => void
   };
 }
 
-const LOOK_EVERY_MS = 6 * 60 * 60_000;
+export const LOOK_EVERY_MS = 6 * 60 * 60_000;
+
+/** Fails when GitHub can't be reached. */
+export async function findNewApk(): Promise<Apk | null> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 15_000);
+  try {
+    const response = await fetch(RELEASES, { headers: { accept: "application/vnd.github+json" }, signal: abort.signal });
+    if (!response.ok) throw new Error("GitHub didn't answer.");
+    return newestApk(await response.json(), Updates.runtimeVersion ?? "");
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** A newer app that has to be installed, because it changes more than an update over the air can. */
 export function useNewApk(): Apk | null {
@@ -75,11 +88,7 @@ export function useNewApk(): Apk | null {
     enabled: Boolean(current),
     staleTime: LOOK_EVERY_MS,
     gcTime: Infinity,
-    queryFn: async () => {
-      const response = await fetch(RELEASES, { headers: { accept: "application/vnd.github+json" } });
-      if (!response.ok) throw new Error("GitHub didn't answer.");
-      return newestApk(await response.json(), current ?? "");
-    },
+    queryFn: findNewApk,
   });
   return data ?? null;
 }

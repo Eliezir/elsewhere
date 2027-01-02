@@ -1,17 +1,26 @@
 import * as Notifications from "expo-notifications";
-import { AppRegistry, AppState } from "react-native";
+import { AppRegistry, AppState, Image } from "react-native";
 import { check, checkUntil, keepOn, sendPower, shutDownWhenFinished, switchLights, wakePc, type Checked } from "./check";
-import { busyCard, cardOf, questionCard, type Category, type Shown } from "./card";
+import { busyCard, cardOf, questionCard, type CardLook, type Category, type Shown } from "./card";
 import { fetchIcons, iconFile } from "./icons";
+import { sceneNow } from "./look";
 import { native } from "./native";
-import { memoryStore, notifyStore, wakeWays } from "./pair";
-import { leavesAt, noticeOf, showsNotification } from "./state";
+import { memoryStore, newsStore, notifyStore, skippedStore, wakeWays } from "./pair";
+import { pictureOf } from "./pictures";
+import { goneKey, leavesAt, noticeOf, showsNotification } from "./state";
+import { DANGER, paperOf } from "./theme";
 import type { TileAction } from "./tile";
+import { findNewApk, LOOK_EVERY_MS } from "./updates";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
 /** What went wrong with the last action. Gone once another one starts. */
 const PROBLEM = `${ID}-problem`;
+const NEWS = "elsewhere-new-version";
+const NEWS_CHANNEL = "new-versions";
+const PROBLEM_CHANNEL = "problems";
+/** As quiet as the PC's card, but not "low": Android 16 folds two low ones together, and the card loses its picture and buttons. */
+const QUIET = { importance: Notifications.AndroidImportance.DEFAULT, sound: null, enableVibrate: false, showBadge: false } as const;
 
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
@@ -38,6 +47,8 @@ export async function setUpNotification(): Promise<void> {
     // On the lock screen it follows the phone's own setting for hiding private notifications.
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, showBadge: false,
   });
+  await Notifications.setNotificationChannelAsync(NEWS_CHANNEL, { name: "New versions", description: "Once for each version you can install.", ...QUIET });
+  await Notifications.setNotificationChannelAsync(PROBLEM_CHANNEL, { name: "Problems", description: "When something you tapped didn't work.", ...QUIET });
   await Promise.all(Object.entries(BUTTONS).map(([category, actions]) => Notifications.setNotificationCategoryAsync(category, actions)));
 }
 
@@ -51,19 +62,31 @@ let shown = "";
 /** While a question or an answer to a tap is up, checks must not replace it. */
 let heldUntil = 0;
 
-async function put({ card, category, sticky = false }: Shown, force = false): Promise<void> {
-  shown = JSON.stringify([card, category]);
+/** Sent along with every card, so a new theme needs no new install. */
+async function lookOf(lit: boolean): Promise<CardLook> {
+  const scene = await sceneNow();
+  const { base, text, main, onMain, loneKey, accent } = paperOf(scene);
+  const picture = pictureOf(scene, lit);
+  return { picture: picture === null ? null : Image.resolveAssetSource(picture)?.uri ?? null, base, ink: text, main, onMain, key: loneKey, danger: DANGER, onDanger: "#ffffff", bar: accent };
+}
+
+const keyOf = ({ card, category }: Shown, look: CardLook) => JSON.stringify([card, category, look]);
+
+async function put(next: Shown, force = false): Promise<void> {
+  const { card, category, sticky = false } = next;
+  const look = await lookOf(card.lit);
+  shown = keyOf(next, look);
   await Notifications.scheduleNotificationAsync({
     identifier: ID,
     // The title and text are for the lock screen, a watch, or a phone that can't draw the card.
-    content: { title: card.title, body: card.detail, categoryIdentifier: category, sticky, autoDismiss: false, color: "#14664c", data: { force, card: { ...card } } },
+    content: { title: card.title, body: card.detail, categoryIdentifier: category, sticky, autoDismiss: false, color: "#14664c", data: { force, card: { ...card, look } } },
     trigger: { channelId: CHANNEL },
   });
 }
 
 const isUp = async () => (await Notifications.getPresentedNotificationsAsync().catch(() => [])).some(({ request }) => request.identifier === ID);
 
-/** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because it can be swiped away. */
+/** Puts up, changes or takes down the fixed notification. `fresh` posts it again even when nothing changed, because the one that says the PC is on can be swiped away. */
 export async function showNotification({ state: found, memory, at, net }: Pick<Checked, "state" | "memory" | "at"> & Partial<Pick<Checked, "net">>, fresh: boolean): Promise<void> {
   const { alexa, helper } = await wakeWays();
   const state = noticeOf(found, memory, helper !== null && alexa === null);
@@ -74,13 +97,34 @@ export async function showNotification({ state: found, memory, at, net }: Pick<C
     return;
   }
   const off = state === "tailscale-off";
-  if (off && memory.toldOff && !(await isUp())) return;
+  const gone = goneKey(state, memory);
+  // Said once, and swiped away since.
+  if ((off ? memory.toldOff : gone !== null && memory.toldGone === gone) && !(await isUp())) return;
   if (state === "on") await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
   const next = cardOf(state, memory, at, alexa !== null || helper !== null, iconFile);
+  const key = keyOf(next, await lookOf(next.card.lit));
   // It may have been held while the pictures came in.
   if (Date.now() < heldUntil) return;
-  if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
+  if (fresh || key !== shown) await put(next);
   if (off) await memoryStore.update((current) => (current.toldOff ? current : { ...current, toldOff: true }));
+  else if (gone !== null && memory.toldGone !== gone) await memoryStore.update((current) => ({ ...current, toldGone: gone }));
+}
+
+/** Says once that a version can be installed. For the background check: the open app has a card for it, and a tap here leads to that card. */
+export async function tellNewVersion(): Promise<void> {
+  const { lookedAt, told } = await newsStore.load();
+  // `abs`, because a clock that was once ahead would stop it for good.
+  if (AppState.currentState === "active" || (await notifyStore.load()) === "never" || Math.abs(Date.now() - lookedAt) < LOOK_EVERY_MS) return;
+  const version = (await findNewApk())?.version;
+  const isNew = version !== undefined && version !== told && version !== (await skippedStore.load());
+  await newsStore.update(() => ({ lookedAt: Date.now(), told: isNew ? version : told }));
+  if (isNew) await Notifications.scheduleNotificationAsync({ identifier: NEWS, content: { title: `Elsewhere ${version} is out`, body: "Open the app to download it", color: "#14664c" }, trigger: { channelId: NEWS_CHANNEL } });
+}
+
+/** The card was on screen, so the notification has nothing left to say. */
+export async function sawNewVersion(version: string): Promise<void> {
+  await newsStore.update((news) => (news.told === version ? news : { ...news, told: version }));
+  await Notifications.dismissNotificationAsync(NEWS).catch(() => {});
 }
 
 let leaving: Promise<void> | null = null;
@@ -130,7 +174,7 @@ async function send(action: "sleep" | "shutdown", force: boolean): Promise<void>
 
 /** Its own notification: the next check would replace the fixed one before it was read. */
 async function failed(error: unknown): Promise<void> {
-  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
+  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: PROBLEM_CHANNEL } });
 }
 
 /** After a tap on the quick settings tile. A question or a refusal goes into the notifications, because a tile has no room for one. */

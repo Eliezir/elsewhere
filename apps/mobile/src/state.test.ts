@@ -1,6 +1,6 @@
 import type { PhoneStatus } from "@vmc/shared/phone";
 import { expect, it } from "vitest";
-import { EMPTY, hiddenFrom, leavesAt, PARTS, shows, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
+import { EMPTY, goneKey, hiddenFrom, leavesAt, PARTS, shows, noticeOf, remember, secondsLeft, showsNotification, stateOf, tailscaleOn, type Memory, type Reply } from "./state";
 
 const now = 1_800_000_000_000;
 const status: PhoneStatus = {
@@ -158,4 +158,18 @@ it("shows a hidden part while it's about to turn the PC off", () => {
   expect(seen({ ...set, once: true })).toEqual(["finish"]);
   expect(seen(set)).toEqual(["idle"]);
   expect(PARTS.every((part) => shows(part, [], off))).toBe(true);
+});
+
+it("says once that the PC is gone, until it was on again or a wake failed", () => {
+  const sent = { action: "sleep" as const, at: now, gone: true };
+  const asleep = goneKey("asleep", { sent, wakeAt: null });
+  expect(asleep).not.toBeNull();
+  expect(goneKey("asleep", { sent: { ...sent, at: now + 1 }, wakeAt: null })).not.toBe(asleep);
+  const failed = goneKey("not-woken", { sent, wakeAt: now + 5 });
+  expect(failed).not.toBe(asleep);
+  // A while after a failed wake it's simply asleep again, which isn't news.
+  expect(goneKey("asleep", { sent, wakeAt: now + 5 })).toBe(failed);
+  for (const state of ["on", "leaving", "waking", "tailscale-off"] as const) expect(goneKey(state, { sent, wakeAt: null })).toBeNull();
+  // Without a request from this phone every shutdown has the same key, so an answer has to clear it.
+  expect(remember({ ...EMPTY, toldGone: goneKey("off", EMPTY) }, on, now).toldGone).toBeNull();
 });

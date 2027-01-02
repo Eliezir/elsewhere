@@ -41,8 +41,10 @@ export interface Memory {
   address: string | null;
   /** The notification already said Tailscale is off. Swiped away, it stays away until Tailscale was on again. */
   toldOff: boolean;
+  /** The sleep or shutdown the notification already told about, from `goneKey`. Swiped away, it stays away until the PC was on again. */
+  toldGone: string | null;
 }
-export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, finish: false, lights: false, canFinish: false, stayed: null, wakeAt: null, handledTap: null, address: null, toldOff: false };
+export const EMPTY: Memory = { name: null, seenAt: null, upSince: null, working: [], agents: 0, projects: [], quietSince: null, freeGb: null, place: null, sent: null, canCancel: false, finish: false, lights: false, canFinish: false, stayed: null, wakeAt: null, handledTap: null, address: null, toldOff: false, toldGone: null };
 
 /** `mobile` is mobile data, with or without Tailscale on top. */
 export interface Net { internet: boolean; tailscale: boolean; mobile: boolean }
@@ -96,6 +98,7 @@ export function remember(memory: Memory, reply: Reply, now: number): Memory {
     finish: idle.action === "shutdown" && finishes(idle),
     stayed: gaveUp && memory.seenAt !== null && now - memory.seenAt < WATCHED_MS ? { action: sent.action, at: now } : stayed && now - stayed.at < STAYED_MS ? stayed : null,
     wakeAt: null,
+    toldGone: null,
   };
 }
 
@@ -125,6 +128,10 @@ export function noticeOf(state: State, { sent, wakeAt }: Pick<Memory, "sent" | "
   if (needsTailscale || state !== "tailscale-off" || !sent?.gone || wakeAt !== null || sent.action === "restart") return state;
   return sent.action === "sleep" ? "asleep" : "off";
 }
+
+/** Tells one time the PC was away from another, and a wake that failed from the sleep before it. Null while there is nothing to remember. */
+export const goneKey = (state: State, { sent, wakeAt }: Pick<Memory, "sent" | "wakeAt">): string | null =>
+  state === "off" || state === "asleep" || state === "not-woken" ? `${sent?.at ?? 0}:${wakeAt ?? 0}` : null;
 
 export type Notify = "away" | "always" | "never";
 

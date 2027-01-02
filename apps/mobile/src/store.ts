@@ -40,6 +40,8 @@ export function createStore<T>(key: string, empty: T, parse: (text: string) => T
       await secure.setItemAsync(key, format(next)).catch(() => {});
       return next;
     },
+    /** For what isn't a screen. */
+    onChange: (listener: () => void): void => void listeners.add(listener),
     /** Undefined while it loads. */
     use: (): T | undefined => useSyncExternalStore((listener) => {
       listeners.add(listener);

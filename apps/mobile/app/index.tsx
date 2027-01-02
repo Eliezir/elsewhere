@@ -6,7 +6,7 @@ import { Check, ChevronRight, Download, Ellipsis, ExternalLink, Power as PowerIc
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { stayOn } from "../src/api";
-import { askToNotify, refreshNotification, seeOff } from "../src/background";
+import { askToNotify, refreshNotification, sawNewVersion, seeOff } from "../src/background";
 import { openChat, tapOf } from "../src/chats";
 import { keepOn, wakePc, type Checked } from "../src/check";
 import { useChecked } from "../src/checked";
@@ -221,7 +221,9 @@ function NewVersion() {
   const paper = usePaper();
   const apk = useNewApk();
   const skipped = skippedStore.use();
-  if (!apk || skipped === undefined || skipped === apk.version) return null;
+  const shown = apk && skipped !== undefined && skipped !== apk.version ? apk.version : null;
+  useEffect(() => { if (shown) void sawNewVersion(shown); }, [shown]);
+  if (!apk || !shown) return null;
   return (
     <Card style={{ flexDirection: "row", alignItems: "center" }}>
       <View style={{ flex: 1 }}>

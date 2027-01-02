@@ -26,7 +26,7 @@ export default function Settings() {
   const toTop = (view: ComponentRef<typeof View> | null) => view?.measureInWindow((_x, y) => page.current?.scrollTo({ y: scrolled.current + y - insets.top - 84 }));
   const forget = () => Alert.alert("Forget this PC?", "You'll need to scan its pairing code again. What you set up to wake it is removed too.", [
     { text: "Cancel", style: "cancel" },
-    { text: "Forget", style: "destructive", onPress: () => void forgetPair().then(refreshNotification).then(() => router.replace("/pair")) },
+    { text: "Forget", style: "destructive", onPress: () => void forgetPair().then(() => refreshNotification()).then(() => router.replace("/pair")) },
   ]);
   return (
     <Scenery dim>

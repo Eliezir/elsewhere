@@ -122,7 +122,7 @@ export function NotifyChoice() {
   const choose = async (next: Notify) => {
     await notifyStore.save(next);
     setBlocked(next !== "never" && !(await askToNotify()));
-    await refreshNotification();
+    await refreshNotification(true);
   };
   return (
     <Group title="Notification">

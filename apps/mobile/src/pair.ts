@@ -15,6 +15,11 @@ export const hiddenStore = createStore<Part[]>("elsewhere.hidden", [], hiddenFro
 export const welcomedStore = createStore<boolean>("elsewhere.welcomed", false, (text) => text === "true", String);
 /** The newest app version someone chose not to hear about again. */
 export const skippedStore = createStore<string>("elsewhere.skipped", "", String, String);
+/** When the phone last looked for a new version with the app closed, and the newest one it knows about. */
+export const newsStore = createStore<{ lookedAt: number; told: string }>("elsewhere.news", { lookedAt: 0, told: "" }, (text) => {
+  const saved = JSON.parse(text) as { lookedAt?: unknown; told?: unknown };
+  return { lookedAt: Number(saved.lookedAt) || 0, told: String(saved.told ?? "") };
+});
 /** Whether opening the app turns Tailscale on. */
 export const autoTailscaleStore = createStore<boolean>("elsewhere.auto-tailscale", true, (text) => text !== "false", String);
 /** The theme. */

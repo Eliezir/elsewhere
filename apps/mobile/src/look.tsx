@@ -1,7 +1,8 @@
-import { sceneOfLook, type SceneId } from "@vmc/shared/theme";
+import { NEW_LOOK, sceneOfLook, type Look as Choice, type SceneId } from "@vmc/shared/theme";
 import { readWeather, sceneryOf, WEATHER_EVERY_MS, type Scenery, type Town, type Weather } from "@vmc/shared/weather";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppState, useColorScheme } from "react-native";
+import { Appearance, AppState, useColorScheme } from "react-native";
+import { native } from "./native";
 import { lookStore, townStore, weatherStore } from "./pair";
 import { paperOf, type Paper } from "./theme";
 
@@ -14,8 +15,20 @@ export const useShowing = () => useContext(Look);
 export const usePaper = () => useContext(Look).paper;
 
 const keyOf = (town: Town) => `${town.lat},${town.lon}`;
+
+function showingOf(look: Choice, town: Town | null, last: { town: string; weather: Weather } | null, systemDark: boolean): Showing {
+  const weather = town && last?.town === keyOf(town) ? last.weather : null;
+  const sky = sceneryOf(weather);
+  const scene = sceneOfLook(look, { systemDark, weather: sky.place });
+  return { scene, falling: look.theme === "weather" ? sky.falling : null, weather, paper: paperOf(scene) };
+}
+
+/** For the widget and the notification, which Android can draw without any screen. */
+export const sceneNow = async (): Promise<SceneId> =>
+  showingOf(await lookStore.load(), await townStore.load(), await weatherStore.load(), native?.isDark() ?? Appearance.getColorScheme() === "dark").scene;
 let asking = "";
-async function refreshWeather(): Promise<void> {
+/** Asks at most every 20 minutes, and only in the Weather theme. */
+export async function refreshWeather(): Promise<void> {
   const [look, town, last] = await Promise.all([lookStore.load(), townStore.load(), weatherStore.load()]);
   if (look.theme !== "weather" || !town) return;
   const key = keyOf(town);
@@ -45,12 +58,7 @@ export function LookProvider({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener("change", (state) => { if (state === "active") check(); });
     return () => { clearInterval(timer); subscription.remove(); };
   }, [changes, town]);
-  const showing = useMemo<Showing>(() => {
-    const weather = town && last?.town === keyOf(town) ? last.weather : null;
-    const sky = sceneryOf(weather);
-    const scene = look ? sceneOfLook(look, { systemDark, weather: sky.place }) : "forest";
-    return { scene, falling: changes ? sky.falling : null, weather, paper: paperOf(scene) };
-    // `minute` asks for the sky of now.
-  }, [look, town, last, systemDark, changes, minute]);
+  // `minute` asks for the sky of now.
+  const showing = useMemo(() => showingOf(look ?? NEW_LOOK, town ?? null, last ?? null, systemDark), [look, town, last, systemDark, minute]);
   return <Look.Provider value={showing}>{children}</Look.Provider>;
 }

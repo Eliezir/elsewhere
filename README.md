@@ -44,7 +44,7 @@ Elsewhere is a remote for your own PC. See what it's doing, put it to sleep, and
 | Mac with Apple silicon | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-arm64.zip) |
 | Mac with Intel processor | [DMG](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.dmg) · [ZIP](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.zip) |
 | Windows x64 | [EXE installer](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-0.8.0-x64.exe) |
-| Android phone | [APK](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-Android-0.6.0.apk) |
+| Android phone | [APK](https://github.com/Eliezir/elsewhere/releases/download/v0.8.0/Elsewhere-Android-0.7.0.apk) |
 
 The Mac and Windows packages are unsigned, so the first start shows a warning. On macOS, open the DMG and drag Elsewhere into Applications. On Windows, run the installer. On Android, open the APK and allow the install when the phone asks. More in the [Android guide](docs/MOBILE.md#install-it).
 

@@ -12,8 +12,9 @@ function contrast(a: string, b: string): number {
 }
 
 it.each(Object.keys(PALETTES) as SceneId[])("keeps every text on a card readable in %s", (scene) => {
-  const { card, base, text, textSoft, accent, warning, danger, main, onMain } = paperOf(scene);
+  const { card, base, text, textSoft, accent, warning, danger, main, onMain, loneKey } = paperOf(scene);
   for (const ink of [text, textSoft, accent, warning, danger]) expect(contrast(ink, card)).toBeGreaterThan(4.5);
   for (const ink of [text, textSoft]) expect(contrast(ink, base)).toBeGreaterThan(4.5);
   expect(contrast(onMain, main)).toBeGreaterThan(4.5);
+  expect(contrast(text, loneKey)).toBeGreaterThan(4.5);
 });

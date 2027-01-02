@@ -1,11 +1,12 @@
-import { sceneOf, type Scene } from "./theme";
+import { sceneOf } from "./theme";
 import { leavesAt, secondsLeft, type Memory, type State } from "./state";
 import { agentCount, clock, duration, leavingText, STAYED } from "./words";
 
 export type Category = "pc_on" | "pc_on_lights" | "pc_finish" | "pc_finish_lights" | "pc_leaving" | "pc_asleep" | "pc_asleep_alexa" | "pc_tailscale" | "pc_ask_sleep" | "pc_ask_shutdown" | "pc_ask_shutdown_finish";
 /** Says what the notification's drawing shows. Read by `modules/pc-card` on Android. The buttons follow the order of the category's. */
 export interface Card {
-  scene: Scene;
+  /** Whether there's light in the cabin. */
+  lit: boolean;
   title: string;
   /** Closed. Empty when the project icons take its place. */
   text: string;
@@ -25,6 +26,12 @@ export interface Card {
   until?: number;
   /** Takes the card down after this long, in case nothing is left running to do it. */
   expiresIn?: number;
+}
+/** The chosen theme, for the drawing. */
+export interface CardLook {
+  /** What the app's own pictures are called on this phone. Null in Clear. */
+  picture: string | null;
+  base: string; ink: string; main: string; onMain: string; key: string; danger: string; onDanger: string; bar: string;
 }
 export interface Shown { card: Card; category?: Category; sticky?: boolean }
 
@@ -50,12 +57,12 @@ export function busyCard(doing: "sleep" | "shutdown" | "wake" | "keep" | "finish
   const name = memory.name ?? "your PC";
   const title = doing === "wake" ? `Waking ${name}` : doing === "keep" ? `Keeping ${name} on` : doing === "finish" ? "Shut down when finished" : doing === "lights" ? "Switching the lights" : doing === "tailscale" ? "Turning Tailscale on" : TITLES[doing](name);
   const text = doing === "wake" ? "Sending the wake request" : doing === "tailscale" ? `To reach ${name}` : `Asking ${name}`;
-  return { card: { scene: doing === "wake" ? "dawn" : doing === "tailscale" ? "fog" : "on", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
+  return { card: { lit: doing !== "wake" && doing !== "tailscale", title, text, detail: text, progress: "busy", expiresIn: EXPIRES_MS } };
 }
 
 export function cardOf(state: State, memory: Memory, at: number, canWake: boolean, picture: (icon: string) => string | null): Shown {
   const name = memory.name ?? "Your PC";
-  const plain = (title: string, text: string): Card => ({ scene: sceneOf(state), title, text, detail: text });
+  const plain = (title: string, text: string): Card => ({ lit: sceneOf(state) === "on", title, text, detail: text });
   if (state === "leaving" && memory.sent) {
     const { sent } = memory;
     const left = sent.action === "sleep" ? 0 : secondsLeft(sent, at);
@@ -85,8 +92,8 @@ export function cardOf(state: State, memory: Memory, at: number, canWake: boolea
   const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
   const buttons = { short: ["Sleep"], buttons: ["Sleep", memory.finish ? "Keep it on" : "Shut down", ...(memory.lights ? ["Lights"] : [])], time: clock(at, at) };
   const card: Card = memory.agents > 0
-    ? { scene: "on", title: `${agentCount(memory.agents)} working`, text: "", detail: finish ?? line(uptime && `${name} on for ${uptime}`, free), projects: tiles(memory, picture), ...buttons }
-    : { scene: "on", title: `${name} is on`, text: finish ?? quiet ?? line(uptime && `For ${uptime}`, free), detail: finish ?? quiet ?? line(uptime && `For ${uptime}`, free), ...buttons };
+    ? { lit: true, title: `${agentCount(memory.agents)} working`, text: "", detail: finish ?? line(uptime && `${name} on for ${uptime}`, free), projects: tiles(memory, picture), ...buttons }
+    : { lit: true, title: `${name} is on`, text: finish ?? quiet ?? line(uptime && `For ${uptime}`, free), detail: finish ?? quiet ?? line(uptime && `For ${uptime}`, free), ...buttons };
   return { card, category: `${memory.finish ? "pc_finish" : "pc_on"}${memory.lights ? "_lights" : ""}`, sticky: true };
 }
 
@@ -100,7 +107,7 @@ export function questionCard(action: "sleep" | "shutdown", reason: string | null
   return {
     category: sleep ? "pc_ask_sleep" : finish ? "pc_ask_shutdown_finish" : "pc_ask_shutdown",
     card: {
-      scene: "on", title: sleep ? `Put ${name} to sleep?` : `Shut down ${name}?`, danger: true,
+      lit: true, title: sleep ? `Put ${name} to sleep?` : `Shut down ${name}?`, danger: true,
       text: cuts ? `${agentCount(memory.agents)} working` : reason ? "It's still busy" : "Windows warns you first",
       detail: cuts ? `It cuts off ${agentCount(memory.agents)}${build}` : reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : "Windows warns for 30 seconds first",
       projects: cuts ? tiles(memory, picture) : undefined,

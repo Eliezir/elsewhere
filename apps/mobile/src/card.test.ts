@@ -10,7 +10,7 @@ const show = (state: State, change: Partial<Memory> = {}, canWake = true) => car
 
 it("counts the agents and shows their projects, never a name", () => {
   const { card, category, sticky } = show("on");
-  expect(card).toMatchObject({ scene: "on", title: "3 agents working", text: "", detail: "PC on for 4 h · 11 GB free", time: clock(now, now), short: ["Sleep"], buttons: ["Sleep", "Shut down"] });
+  expect(card).toMatchObject({ lit: true, title: "3 agents working", text: "", detail: "PC on for 4 h · 11 GB free", time: clock(now, now), short: ["Sleep"], buttons: ["Sleep", "Shut down"] });
   expect(card.projects).toEqual([{ letter: "A", hue: expect.any(Number) as number, icon: "/files/a1.png" }, { letter: "2", hue: expect.any(Number) as number, icon: null }, { letter: "É", hue: expect.any(Number) as number, icon: null }]);
   expect(JSON.stringify(card)).not.toMatch(/atlas|notes|fix/);
   expect([category, sticky]).toEqual(["pc_on", true]);
@@ -44,26 +44,26 @@ it("counts down with a way back, then waits for Windows", () => {
   expect(closing).toMatchObject({ category: undefined, card: { text: "Closing Windows", progress: "busy" } });
   expect(closing.card.until).toBeUndefined();
   expect(show("leaving", { sent: { action: "sleep", at: now }, canCancel: true })).toMatchObject({ category: undefined, card: { title: "Putting PC to sleep", progress: "busy" } });
-  expect(show("off", { sent })).toMatchObject({ category: "pc_asleep", card: { scene: "night", title: "PC is off", buttons: ["Turn on"] } });
+  expect(show("off", { sent })).toMatchObject({ category: "pc_asleep", card: { lit: false, title: "PC is off", buttons: ["Turn on"] } });
   expect(show("on", { stayed: { action: "shutdown", at: now } })).toMatchObject({ category: "pc_on", card: { title: "PC is still on", text: "It didn't shut down" } });
 });
 
 it("answers a tap before the PC does", () => {
   expect(busyCard("shutdown", memory)).toMatchObject({ card: { title: "Shutting down PC", text: "Asking PC", progress: "busy" } });
-  expect(busyCard("wake", memory).card).toMatchObject({ scene: "dawn", title: "Waking PC", text: "Sending the wake request" });
+  expect(busyCard("wake", memory).card).toMatchObject({ lit: false, title: "Waking PC", text: "Sending the wake request" });
   expect(busyCard("keep", memory)).toEqual({ card: expect.not.objectContaining({ buttons: expect.anything() }) as unknown });
 });
 
 it("offers one button after sleep and none while something is under way", () => {
   const sent = { action: "sleep" as const, at: now };
-  expect(show("asleep", { sent })).toMatchObject({ card: { scene: "night", title: "PC is asleep", text: `Since ${clock(now, now)}`, buttons: ["Wake"] }, category: "pc_asleep" });
+  expect(show("asleep", { sent })).toMatchObject({ card: { lit: false, title: "PC is asleep", text: `Since ${clock(now, now)}`, buttons: ["Wake"] }, category: "pc_asleep" });
   expect(show("asleep", { sent }, false).category).toBe("pc_asleep_alexa");
-  expect(show("not-woken")).toMatchObject({ card: { scene: "fog", title: "PC didn't wake" }, category: "pc_asleep" });
+  expect(show("not-woken")).toMatchObject({ card: { lit: false, title: "PC didn't wake" }, category: "pc_asleep" });
   for (const shown of [show("waking"), show("restarting"), show("leaving", { sent })]) expect([shown.category, shown.card.buttons, shown.card.projects]).toEqual([undefined, undefined, undefined]);
 });
 
 it("offers to turn Tailscale on", () => {
-  expect(show("tailscale-off")).toEqual({ category: "pc_tailscale", card: { scene: "fog", title: "Tailscale is off", text: "Turn it on to reach PC", detail: "Turn it on to reach PC", short: ["Turn it on"], buttons: ["Turn it on"], tap: "tailscale" } });
+  expect(show("tailscale-off")).toEqual({ category: "pc_tailscale", card: { lit: false, title: "Tailscale is off", text: "Turn it on to reach PC", detail: "Turn it on to reach PC", short: ["Turn it on"], buttons: ["Turn it on"], tap: "tailscale" } });
   expect(show("tailscale-off", { name: null }).card.text).toBe("Turn it on to reach your PC");
 });
 
