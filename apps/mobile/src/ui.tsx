@@ -5,7 +5,7 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text as Base
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import mascot from "../assets/mascot.png";
 import { usePaper, useShowing } from "./look";
-import { font } from "./theme";
+import { DANGER, font } from "./theme";
 
 export { Scenery } from "./Scenery";
 
@@ -128,7 +128,7 @@ export function Key({ label, onPress, tone = "plain", icon, busy = false, disabl
   const paper = usePaper();
   const ink = tone === "main" ? paper.onMain : tone === "danger" ? "#ffffff" : paper.text;
   return (
-    <View style={{ flexGrow: grow, flexBasis: 0, borderRadius: 26, overflow: "hidden", backgroundColor: tone === "main" ? paper.main : tone === "danger" ? "#9b3d2c" : paper.key, opacity: disabled ? 0.45 : 1 }}>
+    <View style={{ flexGrow: grow, flexBasis: 0, borderRadius: 26, overflow: "hidden", backgroundColor: tone === "main" ? paper.main : tone === "danger" ? DANGER : paper.key, opacity: disabled ? 0.45 : 1 }}>
       <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: disabled || busy }} disabled={disabled || busy} onPress={onPress} android_ripple={{ color: `${ink}22` }} style={[styles.key, stacked && styles.stacked]}>
         {busy ? <ActivityIndicator size="small" color={ink} /> : icon?.(ink)}
         <Text kind="strong" numberOfLines={stacked ? 1 : 2} style={{ color: ink, textAlign: "center", flexShrink: 1, ...(stacked ? { fontSize: 14 } : { fontWeight: font.bold }) }}>{label}</Text>

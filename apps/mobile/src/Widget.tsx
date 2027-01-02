@@ -1,41 +1,12 @@
 import type { ReactNode } from "react";
 import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from "react-native-android-widget";
-import type { Place, SceneId } from "@vmc/shared/theme";
-import forest from "../assets/scenery/forest-wide.webp";
-import forestOff from "../assets/scenery/forest-wide-off.webp";
-import lake from "../assets/scenery/lake-wide.webp";
-import lakeOff from "../assets/scenery/lake-wide-off.webp";
-import meadow from "../assets/scenery/meadow-wide.webp";
-import meadowOff from "../assets/scenery/meadow-wide-off.webp";
-import snow from "../assets/scenery/snow-wide.webp";
-import snowOff from "../assets/scenery/snow-wide-off.webp";
-import night from "../assets/scenery/night-wide.webp";
-import nightOff from "../assets/scenery/night-wide-off.webp";
-import clouds from "../assets/scenery/clouds-wide.webp";
-import cloudsOff from "../assets/scenery/clouds-wide-off.webp";
-import fog from "../assets/scenery/fog-wide.webp";
-import fogOff from "../assets/scenery/fog-wide-off.webp";
-import rain from "../assets/scenery/rain-wide.webp";
-import rainOff from "../assets/scenery/rain-wide-off.webp";
-import snowday from "../assets/scenery/snowday-wide.webp";
-import snowdayOff from "../assets/scenery/snowday-wide-off.webp";
+import type { SceneId } from "@vmc/shared/theme";
 import type { Checked } from "./check";
+import { pictureOf } from "./pictures";
 import { secondsLeft } from "./state";
 import { paperOf, sceneOf, type Paper } from "./theme";
 import { clock, headline as headlineOf, shortText } from "./words";
 
-/** Each place, with the cabin's light on and off. */
-const pictures: Record<Place, [on: number, off: number]> = {
-  forest: [forest, forestOff],
-  lake: [lake, lakeOff],
-  meadow: [meadow, meadowOff],
-  snow: [snow, snowOff],
-  night: [night, nightOff],
-  clouds: [clouds, cloudsOff],
-  fog: [fog, fogOff],
-  rain: [rain, rainOff],
-  snowday: [snowday, snowdayOff],
-};
 const ICONS = {
   moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
   power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
@@ -102,7 +73,7 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
   const { checked, scene } = view;
   const paper = paperOf(scene);
   const ink = paper.text;
-  const place = scene === "clear-light" || scene === "clear-dark" ? null : scene;
+  const picture = pictureOf(scene, !checked || sceneOf(checked.state) === "on");
   const bar = height < 120;
   const narrow = width < 250;
   const tall = height >= 260 && !narrow;
@@ -124,7 +95,7 @@ export function PcWidget({ view, width, height }: { view: WidgetView; width: num
   const details = tall && checked?.state === "on" ? checked : null;
   return (
     <OverlapWidget clickAction="OPEN_APP" accessibilityLabel={`${checked?.memory.name ?? "Your PC"}: ${headline} ${line}`} style={{ width: "match_parent", height: "match_parent", borderRadius: 28, overflow: "hidden", backgroundColor: paper.base as Colour }}>
-      {place && <ImageWidget image={pictures[place][!checked || sceneOf(checked.state) === "on" ? 0 : 1]} imageWidth={Math.ceil(PICTURE.width * cover)} imageHeight={Math.ceil(PICTURE.height * cover)} resizeMode="cover" radius={28} style={{ width: "match_parent", height: "match_parent" }} />}
+      {picture !== null && <ImageWidget image={picture} imageWidth={Math.ceil(PICTURE.width * cover)} imageHeight={Math.ceil(PICTURE.height * cover)} resizeMode="cover" radius={28} style={{ width: "match_parent", height: "match_parent" }} />}
       <FlexWidget style={{ width: "match_parent", height: "match_parent", borderRadius: 28, backgroundGradient: { from: `${paper.base}cc` as Colour, to: `${paper.base}${bar ? "80" : "38"}` as Colour, orientation: bar ? "LEFT_RIGHT" : "TOP_BOTTOM" } }} />
       {bar ? (
         <FlexWidget style={{ width: "match_parent", height: "match_parent", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>{words}{buttons}</FlexWidget>

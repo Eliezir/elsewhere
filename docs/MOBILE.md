@@ -41,13 +41,13 @@ Every request needs the secret from the pairing code. **Anyone with the code can
 
 ### How fresh it is
 
-With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back, except for **Tailscale is off**, which stays away until Tailscale was on again.
+With the app closed, Android lets it check about every 15 minutes, and less often when the phone saves battery. The widget shows the time of its last check. Android 14 and newer let you swipe the notification away; the next check puts it back while the PC is on. That the PC is off or asleep is said once: swiped away, it stays away until the PC was on again. The same goes for **Tailscale is off**.
 
 ### The notification card
 
 Android 12 and newer put their own frame around custom notifications, except for apps made for Android 11 or older. So `plugins/older-android.js` marks the app as made for Android 11 (API 30). The cost: Android may warn when you install it, and the Play Store wouldn't take it.
 
-`modules/pc-card` draws the card and `src/card.ts` decides what it says. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
+`modules/pc-card` draws the card and `src/card.ts` decides what it says. The theme's picture and colours come with every card from `src/notification.ts`, so a new theme only needs an update. Everything else, buttons included, is still `expo-notifications`. If the drawing fails, Android's own layout shows the same text and buttons.
 
 The card's clock is Android's own, so it keeps counting while the app sleeps. Android pauses an app that's put away, so `JsTaskService` keeps it going (2 minutes at most) while the PC leaves. If Android stops it anyway, the card takes itself down instead of showing something old.
 

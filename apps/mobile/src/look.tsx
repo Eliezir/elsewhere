@@ -2,6 +2,7 @@ import { NEW_LOOK, sceneOfLook, type Look as Choice, type SceneId } from "@vmc/s
 import { readWeather, sceneryOf, WEATHER_EVERY_MS, type Scenery, type Town, type Weather } from "@vmc/shared/weather";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Appearance, AppState, useColorScheme } from "react-native";
+import { native } from "./native";
 import { lookStore, townStore, weatherStore } from "./pair";
 import { paperOf, type Paper } from "./theme";
 
@@ -22,9 +23,9 @@ function showingOf(look: Choice, town: Town | null, last: { town: string; weathe
   return { scene, falling: look.theme === "weather" ? sky.falling : null, weather, paper: paperOf(scene) };
 }
 
-/** For the widget, which Android can draw without any screen. */
+/** For the widget and the notification, which Android can draw without any screen. */
 export const sceneNow = async (): Promise<SceneId> =>
-  showingOf(await lookStore.load(), await townStore.load(), await weatherStore.load(), Appearance.getColorScheme() === "dark").scene;
+  showingOf(await lookStore.load(), await townStore.load(), await weatherStore.load(), native?.isDark() ?? Appearance.getColorScheme() === "dark").scene;
 let asking = "";
 /** Asks at most every 20 minutes, and only in the Weather theme. */
 export async function refreshWeather(): Promise<void> {

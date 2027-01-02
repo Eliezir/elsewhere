@@ -1,11 +1,14 @@
 import * as Notifications from "expo-notifications";
-import { AppRegistry, AppState } from "react-native";
+import { AppRegistry, AppState, Image } from "react-native";
 import { check, checkUntil, keepOn, sendPower, shutDownWhenFinished, switchLights, wakePc, type Checked } from "./check";
-import { busyCard, cardOf, questionCard, type Category, type Shown } from "./card";
+import { busyCard, cardOf, questionCard, type CardLook, type Category, type Shown } from "./card";
 import { fetchIcons, iconFile } from "./icons";
+import { sceneNow } from "./look";
 import { native } from "./native";
 import { memoryStore, notifyStore, wakeWays } from "./pair";
+import { pictureOf } from "./pictures";
 import { goneKey, leavesAt, noticeOf, showsNotification } from "./state";
+import { DANGER, paperOf } from "./theme";
 import type { TileAction } from "./tile";
 
 const ID = "elsewhere-pc";
@@ -51,12 +54,24 @@ let shown = "";
 /** While a question or an answer to a tap is up, checks must not replace it. */
 let heldUntil = 0;
 
-async function put({ card, category, sticky = false }: Shown, force = false): Promise<void> {
-  shown = JSON.stringify([card, category]);
+/** Sent along with every card, so a new theme needs no new install. */
+async function lookOf(lit: boolean): Promise<CardLook> {
+  const scene = await sceneNow();
+  const { base, text, main, onMain, loneKey, accent } = paperOf(scene);
+  const picture = pictureOf(scene, lit);
+  return { picture: picture === null ? null : Image.resolveAssetSource(picture)?.uri ?? null, base, ink: text, main, onMain, key: loneKey, danger: DANGER, onDanger: "#ffffff", bar: accent };
+}
+
+const keyOf = ({ card, category }: Shown, look: CardLook) => JSON.stringify([card, category, look]);
+
+async function put(next: Shown, force = false): Promise<void> {
+  const { card, category, sticky = false } = next;
+  const look = await lookOf(card.lit);
+  shown = keyOf(next, look);
   await Notifications.scheduleNotificationAsync({
     identifier: ID,
     // The title and text are for the lock screen, a watch, or a phone that can't draw the card.
-    content: { title: card.title, body: card.detail, categoryIdentifier: category, sticky, autoDismiss: false, color: "#14664c", data: { force, card: { ...card } } },
+    content: { title: card.title, body: card.detail, categoryIdentifier: category, sticky, autoDismiss: false, color: "#14664c", data: { force, card: { ...card, look } } },
     trigger: { channelId: CHANNEL },
   });
 }
@@ -79,9 +94,10 @@ export async function showNotification({ state: found, memory, at, net }: Pick<C
   if ((off ? memory.toldOff : gone !== null && memory.toldGone === gone) && !(await isUp())) return;
   if (state === "on") await fetchIcons(memory.projects.flatMap(({ icon }) => icon ?? [])).catch(() => {});
   const next = cardOf(state, memory, at, alexa !== null || helper !== null, iconFile);
+  const key = keyOf(next, await lookOf(next.card.lit));
   // It may have been held while the pictures came in.
   if (Date.now() < heldUntil) return;
-  if (fresh || JSON.stringify([next.card, next.category]) !== shown) await put(next);
+  if (fresh || key !== shown) await put(next);
   if (off) await memoryStore.update((current) => (current.toldOff ? current : { ...current, toldOff: true }));
   else if (gone !== null && memory.toldGone !== gone) await memoryStore.update((current) => ({ ...current, toldGone: gone }));
 }

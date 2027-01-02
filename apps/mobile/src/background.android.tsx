@@ -103,19 +103,21 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(TAP_TASK, async ({
 });
 const ready = setUpNotification().then(() => Notifications.registerTaskAsync(TAP_TASK)).catch(() => {});
 
-/** The widget wears the same theme as the app. */
-async function dressWidget(): Promise<void> {
+/** The widget and the notification wear the same theme as the app. */
+async function dress(): Promise<void> {
   const view = await viewOf(last);
   const next = JSON.stringify([view.scene, last?.at]);
   if (next === dressed) return;
   dressed = next;
-  await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) });
+  await Promise.all([requestWidgetUpdate({ widgetName: WIDGET, renderWidget: draw(view) }), last && showNotification(last, false)]);
 }
 let dressed = "";
 
 /** While the app is open. The background task covers the rest. */
 export async function startBackground(): Promise<void> {
-  for (const store of [lookStore, townStore, weatherStore]) store.onChange(() => void dressWidget().catch(() => {}));
+  for (const store of [lookStore, townStore, weatherStore]) store.onChange(() => void dress().catch(() => {}));
+  // For Clear when it follows the phone.
+  native?.addListener("onDark", () => void dress().catch(() => {}));
   Notifications.addNotificationResponseReceivedListener((response) => void handleTap(response));
   await ready;
   await BackgroundTask.registerTaskAsync(CHECK_TASK, { minimumInterval: 15 }).catch(() => {});
