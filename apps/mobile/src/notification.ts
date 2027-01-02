@@ -5,16 +5,22 @@ import { busyCard, cardOf, questionCard, type CardLook, type Category, type Show
 import { fetchIcons, iconFile } from "./icons";
 import { sceneNow } from "./look";
 import { native } from "./native";
-import { memoryStore, notifyStore, wakeWays } from "./pair";
+import { memoryStore, newsStore, notifyStore, skippedStore, wakeWays } from "./pair";
 import { pictureOf } from "./pictures";
 import { goneKey, leavesAt, noticeOf, showsNotification } from "./state";
 import { DANGER, paperOf } from "./theme";
 import type { TileAction } from "./tile";
+import { findNewApk, LOOK_EVERY_MS } from "./updates";
 
 const ID = "elsewhere-pc";
 const CHANNEL = "pc";
 /** What went wrong with the last action. Gone once another one starts. */
 const PROBLEM = `${ID}-problem`;
+const NEWS = "elsewhere-new-version";
+const NEWS_CHANNEL = "new-versions";
+const PROBLEM_CHANNEL = "problems";
+/** As quiet as the PC's card, but not "low": Android 16 folds two low ones together, and the card loses its picture and buttons. */
+const QUIET = { importance: Notifications.AndroidImportance.DEFAULT, sound: null, enableVibrate: false, showBadge: false } as const;
 
 const button = (identifier: string, buttonTitle: string, options: Notifications.NotificationAction["options"] = {}): Notifications.NotificationAction => ({ identifier, buttonTitle, options: { opensAppToForeground: false, ...options } });
 const BUTTONS: Record<Category, Notifications.NotificationAction[]> = {
@@ -41,6 +47,8 @@ export async function setUpNotification(): Promise<void> {
     // On the lock screen it follows the phone's own setting for hiding private notifications.
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, showBadge: false,
   });
+  await Notifications.setNotificationChannelAsync(NEWS_CHANNEL, { name: "New versions", description: "Once for each version you can install.", ...QUIET });
+  await Notifications.setNotificationChannelAsync(PROBLEM_CHANNEL, { name: "Problems", description: "When something you tapped didn't work.", ...QUIET });
   await Promise.all(Object.entries(BUTTONS).map(([category, actions]) => Notifications.setNotificationCategoryAsync(category, actions)));
 }
 
@@ -102,6 +110,23 @@ export async function showNotification({ state: found, memory, at, net }: Pick<C
   else if (gone !== null && memory.toldGone !== gone) await memoryStore.update((current) => ({ ...current, toldGone: gone }));
 }
 
+/** Says once that a version can be installed. For the background check: the open app has a card for it, and a tap here leads to that card. */
+export async function tellNewVersion(): Promise<void> {
+  const { lookedAt, told } = await newsStore.load();
+  // `abs`, because a clock that was once ahead would stop it for good.
+  if (AppState.currentState === "active" || (await notifyStore.load()) === "never" || Math.abs(Date.now() - lookedAt) < LOOK_EVERY_MS) return;
+  const version = (await findNewApk())?.version;
+  const isNew = version !== undefined && version !== told && version !== (await skippedStore.load());
+  await newsStore.update(() => ({ lookedAt: Date.now(), told: isNew ? version : told }));
+  if (isNew) await Notifications.scheduleNotificationAsync({ identifier: NEWS, content: { title: `Elsewhere ${version} is out`, body: "Open the app to download it", color: "#14664c" }, trigger: { channelId: NEWS_CHANNEL } });
+}
+
+/** The card was on screen, so the notification has nothing left to say. */
+export async function sawNewVersion(version: string): Promise<void> {
+  await newsStore.update((news) => (news.told === version ? news : { ...news, told: version }));
+  await Notifications.dismissNotificationAsync(NEWS).catch(() => {});
+}
+
 let leaving: Promise<void> | null = null;
 /** Follows the PC until it's gone, also after the app is put away. Keeps the countdown moving and says how it ended. */
 export function seeOff(): Promise<void> {
@@ -149,7 +174,7 @@ async function send(action: "sleep" | "shutdown", force: boolean): Promise<void>
 
 /** Its own notification: the next check would replace the fixed one before it was read. */
 async function failed(error: unknown): Promise<void> {
-  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: CHANNEL } });
+  await Notifications.scheduleNotificationAsync({ identifier: PROBLEM, content: { title: "That didn't work", body: error instanceof Error ? error.message : "Something went wrong." }, trigger: { channelId: PROBLEM_CHANNEL } });
 }
 
 /** After a tap on the quick settings tile. A question or a refusal goes into the notifications, because a tile has no room for one. */

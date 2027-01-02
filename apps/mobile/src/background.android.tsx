@@ -7,13 +7,13 @@ import { check, checkUntil, followChecks, keepOn, sendPower, shutDownWhenFinishe
 import { forgetIcons } from "./icons";
 import { refreshWeather, sceneNow } from "./look";
 import { native } from "./native";
-import { handleTap, setUpNotification, showNotification } from "./notification";
+import { handleTap, setUpNotification, showNotification, tellNewVersion } from "./notification";
 import { lookStore, pairStore, townStore, wakeWays, weatherStore } from "./pair";
 import { EMPTY } from "./state";
 import { tileOf } from "./tile";
 import { PcWidget, type WidgetView } from "./Widget";
 
-export { askToNotify, seeOff } from "./notification";
+export { askToNotify, sawNewVersion, seeOff } from "./notification";
 export const canPinWidget = true;
 
 const WIDGET = "Pc";
@@ -96,6 +96,8 @@ TaskManager.defineTask(CHECK_TASK, async () => {
   // First, so the widget is drawn with the sky of now.
   await refreshWeather();
   await check(10_000);
+  // Without internet it looks again the next time.
+  await tellNewVersion().catch(() => {});
   return BackgroundTask.BackgroundTaskResult.Success;
 });
 TaskManager.defineTask<Notifications.NotificationTaskPayload>(TAP_TASK, async ({ data }) => {
